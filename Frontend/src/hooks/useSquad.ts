@@ -2,12 +2,17 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../services/supabaseClient';
 import {
   createSquad,
+  getCheersToday,
   getMySquads,
   getSquadBoard,
   joinSquad,
   leaveSquad,
+  removeCheer,
+  sendCheer,
   sendNudge,
   type BoardMember,
+  type CheerCount,
+  type CheerEmoji,
   type MealSlot,
   type Squad,
 } from '../services/squadService';
@@ -24,12 +29,16 @@ export interface SquadState {
   squads: Squad[];
   activeSquad: Squad | null;
   board: BoardMember[];
+  /** Today's reactions on the board, grouped by person, slot and emoji. */
+  cheers: CheerCount[];
   selectSquad: (squadId: string) => void;
   reload: () => Promise<void>;
   create: (name: string) => Promise<Result>;
   join: (code: string) => Promise<Result>;
   nudge: (member: BoardMember, slot: MealSlot) => Promise<Result>;
   leave: () => Promise<Result>;
+  /** Send an emoji, or take it back if it is already my reaction on that slot. */
+  cheer: (member: BoardMember, slot: MealSlot, emoji: CheerEmoji) => Promise<Result>;
 }
 
 function readableError(err: unknown): string {
@@ -44,9 +53,17 @@ export function useSquad(): SquadState {
   const [squads, setSquads] = useState<Squad[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [board, setBoard] = useState<BoardMember[]>([]);
+  const [cheers, setCheers] = useState<CheerCount[]>([]);
 
   const loadBoard = useCallback(async (squadId: string | null) => {
-    setBoard(squadId ? await getSquadBoard(squadId) : []);
+    if (!squadId) {
+      setBoard([]);
+      setCheers([]);
+      return;
+    }
+    const [members, todayCheers] = await Promise.all([getSquadBoard(squadId), getCheersToday(squadId)]);
+    setBoard(members);
+    setCheers(todayCheers);
   }, []);
 
   // preferId: the squad to show after loading (e.g. one just created or joined).
@@ -60,6 +77,7 @@ export function useSquad(): SquadState {
           setIsLive(false);
           setSquads([]);
           setBoard([]);
+          setCheers([]);
           return;
         }
         setIsLive(true);
@@ -147,7 +165,29 @@ export function useSquad(): SquadState {
     }
   }, [activeId, load]);
 
+  const cheer = useCallback(
+    async (member: BoardMember, slot: MealSlot, emoji: CheerEmoji): Promise<Result> => {
+      if (!activeId) return { success: false, message: 'No squad selected' };
+      const alreadyMine = cheers.some(
+        (c) => c.target_user_id === member.user_id && c.meal_slot === slot && c.emoji === emoji && c.mine,
+      );
+      try {
+        if (alreadyMine) await removeCheer(activeId, member.user_id, slot);
+        else await sendCheer(activeId, member.user_id, slot, emoji);
+        setCheers(await getCheersToday(activeId));
+        const name = (member.full_name ?? member.username ?? 'them').split(' ')[0];
+        return {
+          success: true,
+          message: alreadyMine ? 'Reaction removed' : `${emoji} sent to ${name} for ${slot.toLowerCase()}!`,
+        };
+      } catch (err) {
+        return { success: false, message: readableError(err) };
+      }
+    },
+    [activeId, cheers],
+  );
+
   const activeSquad = squads.find((s) => s.id === activeId) ?? null;
 
-  return { isLive, loading, error, squads, activeSquad, board, selectSquad, reload, create, join, nudge, leave };
+  return { isLive, loading, error, squads, activeSquad, board, cheers, selectSquad, reload, create, join, nudge, leave, cheer };
 }

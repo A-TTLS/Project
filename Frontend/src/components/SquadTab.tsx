@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, TextInput, Pressable } from 'react-native-web';
 import { useApp } from '../context/AppContext';
 import { useSquad } from '../hooks/useSquad';
-import type { BoardMember, MealSlot } from '../services/squadService';
+import { CHEER_EMOJIS, type BoardMember, type CheerCount, type CheerEmoji, type MealSlot } from '../services/squadService';
 import { Title, Row, Txt, Avatar, Ring, IconBox, Pill, Card, Btn, c } from '../ui';
 
 // Member 5 · Roomie Diet Squad (Social → Groups tab).
@@ -83,7 +83,13 @@ export default function SquadTab() {
           </Row>
 
           {squad.board.map((m) => (
-            <BoardRow key={m.user_id} member={m} onNudge={async (slot) => notify(await squad.nudge(m, slot))} />
+            <BoardRow
+              key={m.user_id}
+              member={m}
+              cheers={squad.cheers.filter((ch) => ch.target_user_id === m.user_id)}
+              onNudge={async (slot) => notify(await squad.nudge(m, slot))}
+              onCheer={async (slot, emoji) => notify(await squad.cheer(m, slot, emoji))}
+            />
           ))}
 
           {squad.board.length === 1 ? (
@@ -94,6 +100,9 @@ export default function SquadTab() {
 
           <Txt s={11} color={c.mute} style={{ textAlign: 'center', marginTop: 8 }}>
             Meal slots show main campus meals. Totals include daily snacks.
+          </Txt>
+          <Txt s={11} color={c.mute} style={{ textAlign: 'center', marginTop: 2 }}>
+            Tap a ✓ to cheer a squadmate · tap your reaction again to remove it.
           </Txt>
 
           <JoinOrCreate compact onCreate={async (n) => notify(await squad.create(n))} onJoin={async (code) => notify(await squad.join(code))} />
@@ -168,7 +177,17 @@ function SquadCard({
   );
 }
 
-function BoardRow({ member, onNudge }: { member: BoardMember; onNudge: (slot: MealSlot) => void }) {
+function BoardRow({
+  member,
+  cheers,
+  onNudge,
+  onCheer,
+}: {
+  member: BoardMember;
+  cheers: CheerCount[];
+  onNudge: (slot: MealSlot) => void;
+  onCheer: (slot: MealSlot, emoji: CheerEmoji) => void;
+}) {
   const pct = member.calorie_target > 0 ? Math.round((member.calories_today / member.calorie_target) * 100) : 0;
 
   return (
@@ -188,9 +207,11 @@ function BoardRow({ member, onNudge }: { member: BoardMember; onNudge: (slot: Me
             <View key={slot} style={{ flex: 1, alignItems: 'center', marginHorizontal: 3 }}>
               <Txt s={9} color={c.mute}>{slot}</Txt>
               {logged ? (
-                <View style={{ height: 75, alignSelf: 'stretch', backgroundColor: c.mint, borderRadius: 12, marginTop: 4, alignItems: 'center', justifyContent: 'center' }}>
-                  <Txt s={18}>✓</Txt>
-                </View>
+                <LoggedSlot
+                  isMe={member.is_me}
+                  cheers={cheers.filter((ch) => ch.meal_slot === slot)}
+                  onCheer={(emoji) => onCheer(slot, emoji)}
+                />
               ) : member.is_me ? (
                 <View style={{ height: 75, alignSelf: 'stretch', borderRadius: 12, borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.line, marginTop: 4, alignItems: 'center', justifyContent: 'center' }}>
                   <Txt s={11} color={c.mute}>Not yet</Txt>
@@ -221,6 +242,91 @@ function BoardRow({ member, onNudge }: { member: BoardMember; onNudge: (slot: Me
         })}
       </Row>
     </Card>
+  );
+}
+
+// SCRUM-38: a logged meal slot. Squadmates tap it to send a reaction;
+// the owner sees the reactions they received.
+function LoggedSlot({
+  isMe,
+  cheers,
+  onCheer,
+}: {
+  isMe: boolean;
+  cheers: CheerCount[];
+  onCheer: (emoji: CheerEmoji) => void;
+}) {
+  const [picking, setPicking] = useState(false);
+  const myEmoji = cheers.find((ch) => ch.mine)?.emoji;
+  const tile = {
+    height: 75,
+    alignSelf: 'stretch',
+    backgroundColor: c.mint,
+    borderRadius: 12,
+    marginTop: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: myEmoji ? 1.5 : 0,
+    borderColor: c.dark,
+  } as const;
+
+  const summary = cheers.length ? (
+    <Row style={{ flexWrap: 'wrap', justifyContent: 'center', marginTop: 2 }}>
+      {cheers.map((ch) => (
+        <Txt key={ch.emoji} s={11}>
+          {ch.emoji}
+          {ch.cheer_count > 1 ? ch.cheer_count : ''}{' '}
+        </Txt>
+      ))}
+    </Row>
+  ) : null;
+
+  // My own slot: just show what I received.
+  if (isMe) {
+    return (
+      <View style={tile}>
+        <Txt s={18}>✓</Txt>
+        {summary}
+      </View>
+    );
+  }
+
+  // Picking an emoji: 2 × 2 grid inside the tile.
+  if (picking) {
+    return (
+      <View style={{ ...tile, backgroundColor: '#fff', borderWidth: 1.5, borderColor: c.dark, padding: 4 }}>
+        <Row style={{ flexWrap: 'wrap', justifyContent: 'center' }}>
+          {CHEER_EMOJIS.map((emoji) => (
+            <Pressable
+              key={emoji}
+              onPress={() => {
+                setPicking(false);
+                onCheer(emoji);
+              }}
+              style={{
+                width: 28,
+                height: 28,
+                margin: 1,
+                borderRadius: 14,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: emoji === myEmoji ? c.yellow : 'transparent',
+                cursor: 'pointer' as any,
+              }}
+            >
+              <Txt s={15}>{emoji}</Txt>
+            </Pressable>
+          ))}
+        </Row>
+      </View>
+    );
+  }
+
+  return (
+    <Pressable onPress={() => setPicking(true)} style={{ ...tile, cursor: 'pointer' as any }}>
+      <Txt s={18}>✓</Txt>
+      {summary ?? <Txt s={9} color={c.dark} w="700">+ Cheer</Txt>}
+    </Pressable>
   );
 }
 
