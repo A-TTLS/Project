@@ -5,8 +5,10 @@ import {
   getCheersToday,
   getMySquads,
   getSquadBoard,
+  getSquadRoles,
   joinSquad,
   leaveSquad,
+  removeSquadMember,
   removeCheer,
   sendCheer,
   sendNudge,
@@ -15,6 +17,7 @@ import {
   type CheerEmoji,
   type MealSlot,
   type Squad,
+  type SquadRole,
 } from '../services/squadService';
 
 // Loads the signed-in user's squads and the board of the selected squad.
@@ -31,6 +34,8 @@ export interface SquadState {
   board: BoardMember[];
   /** Today's reactions on the board, grouped by person, slot and emoji. */
   cheers: CheerCount[];
+  /** user_id → role in the selected squad. */
+  roles: Record<string, SquadRole>;
   selectSquad: (squadId: string) => void;
   reload: () => Promise<void>;
   create: (name: string) => Promise<Result>;
@@ -39,6 +44,8 @@ export interface SquadState {
   leave: () => Promise<Result>;
   /** Send an emoji, or take it back if it is already my reaction on that slot. */
   cheer: (member: BoardMember, slot: MealSlot, emoji: CheerEmoji) => Promise<Result>;
+  /** SCRUM-39: admin removes a member. */
+  remove: (member: BoardMember) => Promise<Result>;
 }
 
 function readableError(err: unknown): string {
@@ -54,16 +61,23 @@ export function useSquad(): SquadState {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [board, setBoard] = useState<BoardMember[]>([]);
   const [cheers, setCheers] = useState<CheerCount[]>([]);
+  const [roles, setRoles] = useState<Record<string, SquadRole>>({});
 
   const loadBoard = useCallback(async (squadId: string | null) => {
     if (!squadId) {
       setBoard([]);
       setCheers([]);
+      setRoles({});
       return;
     }
-    const [members, todayCheers] = await Promise.all([getSquadBoard(squadId), getCheersToday(squadId)]);
+    const [members, todayCheers, squadRoles] = await Promise.all([
+      getSquadBoard(squadId),
+      getCheersToday(squadId),
+      getSquadRoles(squadId),
+    ]);
     setBoard(members);
     setCheers(todayCheers);
+    setRoles(squadRoles);
   }, []);
 
   // preferId: the squad to show after loading (e.g. one just created or joined).
@@ -187,7 +201,22 @@ export function useSquad(): SquadState {
     [activeId, cheers],
   );
 
+  const remove = useCallback(
+    async (member: BoardMember): Promise<Result> => {
+      if (!activeId) return { success: false, message: 'No squad selected' };
+      try {
+        await removeSquadMember(activeId, member.user_id);
+        await load(activeId);
+        const name = (member.full_name ?? member.username ?? 'Member').split(' ')[0];
+        return { success: true, message: `${name} was removed from the squad.` };
+      } catch (err) {
+        return { success: false, message: readableError(err) };
+      }
+    },
+    [activeId, load],
+  );
+
   const activeSquad = squads.find((s) => s.id === activeId) ?? null;
 
-  return { isLive, loading, error, squads, activeSquad, board, cheers, selectSquad, reload, create, join, nudge, leave, cheer };
+  return { isLive, loading, error, squads, activeSquad, board, cheers, roles, selectSquad, reload, create, join, nudge, leave, cheer, remove };
 }

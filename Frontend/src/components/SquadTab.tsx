@@ -87,8 +87,11 @@ export default function SquadTab() {
               key={m.user_id}
               member={m}
               cheers={squad.cheers.filter((ch) => ch.target_user_id === m.user_id)}
+              isAdmin={squad.roles[m.user_id] === 'admin'}
+              canRemove={squad.activeSquad?.my_role === 'admin' && !m.is_me}
               onNudge={async (slot) => notify(await squad.nudge(m, slot))}
               onCheer={async (slot, emoji) => notify(await squad.cheer(m, slot, emoji))}
+              onRemove={async () => notify(await squad.remove(m))}
             />
           ))}
 
@@ -107,9 +110,12 @@ export default function SquadTab() {
 
           <JoinOrCreate compact onCreate={async (n) => notify(await squad.create(n))} onJoin={async (code) => notify(await squad.join(code))} />
 
-          <Pressable onPress={async () => notify(await squad.leave())} style={{ alignItems: 'center', padding: 12, marginTop: 4 }}>
-            <Txt s={12} color={c.mute}>Leave {squad.activeSquad.name}</Txt>
-          </Pressable>
+          <LeaveSquad
+            squadName={squad.activeSquad.name}
+            isAdmin={squad.activeSquad.my_role === 'admin'}
+            memberCount={squad.activeSquad.member_count}
+            onLeave={async () => notify(await squad.leave())}
+          />
         </>
       ) : (
         <>
@@ -180,23 +186,40 @@ function SquadCard({
 function BoardRow({
   member,
   cheers,
+  isAdmin,
+  canRemove,
   onNudge,
   onCheer,
+  onRemove,
 }: {
   member: BoardMember;
   cheers: CheerCount[];
+  isAdmin: boolean;
+  canRemove: boolean;
   onNudge: (slot: MealSlot) => void;
   onCheer: (slot: MealSlot, emoji: CheerEmoji) => void;
+  onRemove: () => void;
 }) {
   const pct = member.calorie_target > 0 ? Math.round((member.calories_today / member.calorie_target) * 100) : 0;
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const firstName = displayName(member).split(' ')[0];
 
   return (
-    <Card style={{ flexDirection: 'row', marginBottom: 12, padding: 12 }}>
+    <Card style={{ marginBottom: 12, padding: 12 }}>
+    <Row style={{ alignItems: 'stretch' }}>
       <View style={{ alignItems: 'center', width: 75, borderRightWidth: 1, borderColor: c.line, paddingRight: 8 }}>
         <Avatar size={40} label={displayName(member).charAt(0)} />
         <Txt w="800" style={{ marginTop: 4, textAlign: 'center' }} numberOfLines={1}>{displayName(member).split(' ')[0]}</Txt>
         <Txt s={10} color={c.mute} style={{ textAlign: 'center', marginBottom: 4 }}>🔥 {member.streak_days} {member.streak_days === 1 ? 'day' : 'days'}</Txt>
         <Ring size={40} label={`${pct}%`} progress={Math.min(pct, 100) / 100} />
+        {isAdmin ? (
+          <Txt s={9} w="700" color={c.dark} style={{ marginTop: 4 }}>★ Admin</Txt>
+        ) : null}
+        {canRemove ? (
+          <Pressable onPress={() => setConfirmRemove(true)} style={{ marginTop: 4, cursor: 'pointer' as any }}>
+            <Txt s={9} color={c.mute}>Remove</Txt>
+          </Pressable>
+        ) : null}
       </View>
 
       <Row style={{ flex: 1, paddingLeft: 8 }}>
@@ -240,6 +263,72 @@ function BoardRow({
             </View>
           );
         })}
+      </Row>
+    </Row>
+
+      {confirmRemove ? (
+        <Row style={{ marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderColor: c.line, alignItems: 'center', gap: 8 }}>
+          <Txt s={12} style={{ flex: 1 }}>Remove {firstName} from this squad?</Txt>
+          <Pill onPress={() => setConfirmRemove(false)}>Cancel</Pill>
+          <Pill
+            bg={c.red}
+            onPress={() => {
+              setConfirmRemove(false);
+              onRemove();
+            }}
+          >
+            Remove
+          </Pill>
+        </Row>
+      ) : null}
+    </Card>
+  );
+}
+
+// SCRUM-39: leave with a confirmation step, explaining what happens next.
+function LeaveSquad({
+  squadName,
+  isAdmin,
+  memberCount,
+  onLeave,
+}: {
+  squadName: string;
+  isAdmin: boolean;
+  memberCount: number;
+  onLeave: () => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+
+  if (!confirming) {
+    return (
+      <Pressable onPress={() => setConfirming(true)} style={{ alignItems: 'center', padding: 12, marginTop: 4 }}>
+        <Txt s={12} color={c.mute}>Leave {squadName}</Txt>
+      </Pressable>
+    );
+  }
+
+  const note =
+    memberCount <= 1
+      ? "You're the last member, so the squad will be deleted."
+      : isAdmin
+        ? 'The member who joined earliest will become admin.'
+        : 'You can rejoin later with the invite code.';
+
+  return (
+    <Card style={{ marginTop: 8 }}>
+      <Txt w="800">Leave {squadName}?</Txt>
+      <Txt s={12} color={c.mute} style={{ marginTop: 4, marginBottom: 10 }}>{note}</Txt>
+      <Row style={{ gap: 8 }}>
+        <Pill onPress={() => setConfirming(false)}>Cancel</Pill>
+        <Pill
+          bg={c.red}
+          onPress={() => {
+            setConfirming(false);
+            onLeave();
+          }}
+        >
+          Leave squad
+        </Pill>
       </Row>
     </Card>
   );
