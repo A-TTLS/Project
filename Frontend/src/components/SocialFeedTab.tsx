@@ -1,19 +1,34 @@
 import React, { useState } from 'react';
 import { View, TextInput } from 'react-native-web';
-import { useApp } from '../context/AppContext';
+import { useApp, type SocialPost } from '../context/AppContext';
 import { useSocial } from '../hooks/useSocial';
 import type { FeedFilter, FeedTab, Visibility } from '../services/socialService';
-import FeedPostCard from './FeedPostCard';
+import FeedPostCard, { getFoodTags } from './FeedPostCard';
 import { Title, Row, Txt, Ring, Post, IconBox, Pill, Card, Btn, c } from '../ui';
 
 // Member 5 · Social → Following and Discover tabs (SCRUM-61).
 // Signed in: real posts from Supabase. Signed out: the original demo feed.
 
-const FILTERS: { key: FeedFilter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'under_500', label: 'Under 500 kcal' },
-  { key: 'high_protein', label: 'High Protein' },
-  { key: 'campus', label: 'Campus Eats' },
+type ExtendedFilter =
+  | FeedFilter
+  | 'light_300'
+  | 'balanced'
+  | 'breakfast'
+  | 'main_meal'
+  | 'snacks'
+  | 'malaysian';
+
+const FILTERS: { key: ExtendedFilter; rpcFilter: FeedFilter; label: string }[] = [
+  { key: 'all', rpcFilter: 'all', label: 'All' },
+  { key: 'under_500', rpcFilter: 'under_500', label: 'kcal < 500' },
+  { key: 'light_300', rpcFilter: 'all', label: 'Light (< 300 kcal)' },
+  { key: 'high_protein', rpcFilter: 'high_protein', label: 'High Protein' },
+  { key: 'balanced', rpcFilter: 'all', label: 'Balanced' },
+  { key: 'breakfast', rpcFilter: 'all', label: 'Breakfast' },
+  { key: 'main_meal', rpcFilter: 'all', label: 'Lunch & Dinner' },
+  { key: 'snacks', rpcFilter: 'all', label: 'Snacks' },
+  { key: 'malaysian', rpcFilter: 'all', label: 'Malaysian' },
+  { key: 'campus', rpcFilter: 'campus', label: 'Campus Eats' },
 ];
 
 const searchStyle = {
@@ -31,6 +46,7 @@ const searchStyle = {
 export default function SocialFeedTab({ tab }: { tab: FeedTab }) {
   const { showToast } = useApp();
   const feed = useSocial(tab);
+  const [selectedChip, setSelectedChip] = useState<ExtendedFilter>('all');
 
   const notify = (res: { success: boolean; message: string }) => {
     showToast(res.success ? `✅ ${res.message}` : `⚠️ ${res.message}`);
@@ -40,6 +56,32 @@ export default function SocialFeedTab({ tab }: { tab: FeedTab }) {
   if (!feed.isLive && !feed.loading) return <DemoFeed tab={tab} />;
 
   const isFollowing = tab === 'following';
+
+  const visiblePosts = isFollowing
+    ? feed.posts
+    : feed.posts.filter((post) => {
+        const q = feed.search.trim().toLowerCase();
+        if (q) {
+          const hay = `${post.caption || ''} ${post.author_name || ''} ${post.location_name || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        const tags = getFoodTags({
+          calories: post.calories,
+          protein_g: post.protein_g,
+          caption: post.caption,
+          location: post.location_name,
+        }).map((t) => t.label);
+        if (selectedChip === 'under_500') return (post.calories ?? 0) > 0 && (post.calories ?? 0) < 500;
+        if (selectedChip === 'high_protein') return tags.includes('High Protein');
+        if (selectedChip === 'light_300') return tags.includes('Light (< 300 kcal)');
+        if (selectedChip === 'campus') return tags.includes('Campus Eats');
+        if (selectedChip === 'balanced') return tags.includes('Balanced');
+        if (selectedChip === 'breakfast') return tags.includes('Breakfast');
+        if (selectedChip === 'main_meal') return tags.includes('Lunch & Dinner');
+        if (selectedChip === 'snacks') return tags.includes('Snacks');
+        if (selectedChip === 'malaysian') return tags.includes('Malaysian');
+        return true;
+      });
 
   return (
     <>
@@ -76,7 +118,7 @@ export default function SocialFeedTab({ tab }: { tab: FeedTab }) {
       {!isFollowing ? (
         <>
           <TextInput
-            placeholder="Search meals, people or campus spots..."
+            placeholder="Search food (e.g. Penang), people or spots..."
             placeholderTextColor="#94A3B8"
             value={feed.search}
             onChangeText={feed.setSearch}
@@ -84,7 +126,14 @@ export default function SocialFeedTab({ tab }: { tab: FeedTab }) {
           />
           <Row style={{ marginBottom: 14, gap: 6, flexWrap: 'wrap' }}>
             {FILTERS.map((f) => (
-              <Pill key={f.key} active={feed.filter === f.key} onPress={() => feed.setFilter(f.key)}>
+              <Pill
+                key={f.key}
+                active={selectedChip === f.key}
+                onPress={() => {
+                  setSelectedChip(f.key);
+                  feed.setFilter(f.rpcFilter);
+                }}
+              >
                 {f.label}
               </Pill>
             ))}
@@ -100,9 +149,9 @@ export default function SocialFeedTab({ tab }: { tab: FeedTab }) {
         </Card>
       ) : null}
 
-      {feed.loading && feed.posts.length === 0 ? <Txt color={c.mute}>Loading posts…</Txt> : null}
+      {feed.loading && visiblePosts.length === 0 ? <Txt color={c.mute}>Loading posts…</Txt> : null}
 
-      {feed.posts.map((post) => (
+      {visiblePosts.map((post) => (
         <FeedPostCard
           key={post.post_id}
           post={post}
@@ -113,7 +162,7 @@ export default function SocialFeedTab({ tab }: { tab: FeedTab }) {
         />
       ))}
 
-      {!feed.loading && feed.posts.length === 0 && !feed.error ? (
+      {!feed.loading && visiblePosts.length === 0 && !feed.error ? (
         <Card bg={c.green} style={{ marginBottom: 16 }}>
           {isFollowing ? (
             <>
@@ -212,8 +261,65 @@ function ShareCard({ onShare }: { onShare: (caption: string, visibility: Visibil
 // The original prototype feed, shown when nobody is signed in.
 function DemoFeed({ tab }: { tab: FeedTab }) {
   const { followingPosts, discoverPosts, toggleLikePost, addPostComment, showToast } = useApp();
+  const [demoSearch, setDemoSearch] = useState('');
+  const [demoFilter, setDemoFilter] = useState<ExtendedFilter>('all');
   const isDiscover = tab === 'discover';
-  const posts = isDiscover ? discoverPosts : followingPosts;
+
+  const demoPenangExtras: SocialPost[] = isDiscover
+    ? [
+        {
+          id: 'demo_penang_1',
+          user: 'Mei Ling · Penang Heritage',
+          place: 'Lunch snap · 1:05 PM',
+          kcal: '420 kcal',
+          pct: '23% of daily target',
+          caption: 'Penang Asam Laksa with fresh mackerel & pineapple — tangy, light, and high protein!',
+          likes: 34,
+          liked: false,
+          comments: ['Love Penang Asam Laksa!'],
+        },
+        {
+          id: 'demo_penang_2',
+          user: 'Daniel Tan · Campus Cafe',
+          place: 'Dinner · 7:15 PM',
+          kcal: '480 kcal',
+          pct: '26% of daily target',
+          caption: 'Penang White Curry Mee (less santan) + extra poached chicken breast.',
+          likes: 27,
+          liked: false,
+          comments: ['Great protein swap!'],
+        },
+      ]
+    : [];
+
+  const allPosts = isDiscover ? [...discoverPosts, ...demoPenangExtras] : followingPosts;
+
+  const filteredPosts = isDiscover
+    ? allPosts.filter((post) => {
+        const kcalNum = parseInt(String(post.kcal || '').replace(/[^0-9]/g, ''), 10) || 0;
+        const tags = getFoodTags({
+          calories: kcalNum,
+          caption: post.caption,
+          location: `${post.user} ${post.place}`,
+        }).map((t) => t.label);
+
+        const q = demoSearch.trim().toLowerCase();
+        if (q) {
+          const hay = `${post.caption || ''} ${post.user || ''} ${post.place || ''} ${tags.join(' ')}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        if (demoFilter === 'under_500') return kcalNum > 0 && kcalNum < 500;
+        if (demoFilter === 'high_protein') return tags.includes('High Protein');
+        if (demoFilter === 'light_300') return tags.includes('Light (< 300 kcal)');
+        if (demoFilter === 'campus') return tags.includes('Campus Eats');
+        if (demoFilter === 'balanced') return tags.includes('Balanced');
+        if (demoFilter === 'breakfast') return tags.includes('Breakfast');
+        if (demoFilter === 'main_meal') return tags.includes('Lunch & Dinner');
+        if (demoFilter === 'snacks') return tags.includes('Snacks');
+        if (demoFilter === 'malaysian') return tags.includes('Malaysian');
+        return true;
+      })
+    : allPosts;
 
   return (
     <>
@@ -222,27 +328,79 @@ function DemoFeed({ tab }: { tab: FeedTab }) {
         sub={isDiscover ? 'Fresh ideas, from campus and beyond.' : 'A little inspiration from your people.'}
         right={<IconBox label="bell" onPress={() => showToast('Sign in to see your own feed')} />}
       />
+      {isDiscover ? (
+        <>
+          <TextInput
+            placeholder="Search food (e.g. Penang), people or spots..."
+            placeholderTextColor="#94A3B8"
+            value={demoSearch}
+            onChangeText={setDemoSearch}
+            style={searchStyle}
+          />
+          <Row style={{ marginBottom: 14, gap: 6, flexWrap: 'wrap' }}>
+            {FILTERS.map((f) => (
+              <Pill key={f.key} active={demoFilter === f.key} onPress={() => setDemoFilter(f.key)}>
+                {f.label}
+              </Pill>
+            ))}
+          </Row>
+        </>
+      ) : null}
       <Txt s={12} color={c.mute} style={{ marginBottom: 12 }}>
         Showing demo data. Sign in to see your own feed.
       </Txt>
-      {posts.map((post) => (
-        <Post
-          key={post.id}
-          user={post.user}
-          place={post.place}
-          kcal={post.kcal}
-          pct={post.pct}
-          caption={post.caption}
-          streak={post.streak}
-          avatarUrl={post.avatarUrl}
-          image={post.image_url || post.image}
-          likes={post.likes}
-          liked={post.liked}
-          comments={post.comments}
-          onLike={() => toggleLikePost(post.id, isDiscover)}
-          onAddComment={(text) => addPostComment(post.id, text, isDiscover)}
-        />
-      ))}
+      {filteredPosts.map((post) => {
+        const kcalNum = parseInt(String(post.kcal || '').replace(/[^0-9]/g, ''), 10) || 0;
+        const tags = getFoodTags({
+          calories: kcalNum,
+          caption: post.caption,
+          location: `${post.user} ${post.place}`,
+        });
+        return (
+          <View key={post.id}>
+            {tags.length > 0 ? (
+              <Row style={{ gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
+                {tags.map((t) => (
+                  <View
+                    key={t.label}
+                    style={{
+                      backgroundColor: t.bg,
+                      paddingHorizontal: 8,
+                      paddingVertical: 3,
+                      borderRadius: 999,
+                    }}
+                  >
+                    <Txt s={10} w="700" color={t.color}>
+                      {t.label}
+                    </Txt>
+                  </View>
+                ))}
+              </Row>
+            ) : null}
+            <Post
+              user={post.user}
+              place={post.place}
+              kcal={post.kcal}
+              pct={post.pct}
+              caption={post.caption}
+              streak={post.streak}
+              avatarUrl={post.avatarUrl}
+              image={post.image_url || post.image}
+              likes={post.likes}
+              liked={post.liked}
+              comments={post.comments}
+              onLike={() => toggleLikePost(post.id, isDiscover)}
+              onAddComment={(text) => addPostComment(post.id, text, isDiscover)}
+            />
+          </View>
+        );
+      })}
+      {filteredPosts.length === 0 ? (
+        <Card bg={c.green} style={{ marginBottom: 16 }}>
+          <Txt w="800">No posts match.</Txt>
+          <Txt s={12} color={c.mute} style={{ marginTop: 2 }}>Try another search or filter.</Txt>
+        </Card>
+      ) : null}
     </>
   );
 }

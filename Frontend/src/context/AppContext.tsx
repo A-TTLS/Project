@@ -132,10 +132,10 @@ interface AppContextType {
   setEditingMeal: (meal: MealItem | null) => void;
   addWater: (amount?: number) => void;
   addSteps: (amount?: number) => Promise<void>;
-  logWeight: (weightKg: number, note?: string) => Promise<void>;
+  logWeight: (weightKg: number, note?: string) => Promise<any>;
   logWorkout: (minutes: number, kcalBurned: number, label?: string) => Promise<void>;
   logMeal: (meal: Omit<MealItem, 'id' | 'logged'>) => Promise<void>;
-  updateMeal: (id: string, updatedFields: Partial<Omit<MealItem, 'id' | 'logged'>>) => Promise<void>;
+  updateMeal: (id: string, updatedFields: Partial<Omit<MealItem, 'id' | 'logged'>>) => Promise<any>;
   deleteMeal: (id: string) => Promise<void>;
 
   // Rewards & Missions
@@ -1348,7 +1348,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         addWater,
         addSteps,
         logWeight,
-        logWorkout,
         logMeal,
         updateMeal,
         deleteMeal,
