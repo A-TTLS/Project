@@ -131,17 +131,12 @@ interface AppContextType {
   editingMeal: MealItem | null;
   setEditingMeal: (meal: MealItem | null) => void;
   addWater: (amount?: number) => void;
-  logWorkout?: (minutes: number, kcalBurned: number, label?: string) => Promise<void>;
-
+  addSteps: (amount?: number) => Promise<void>;
+  logWeight: (weightKg: number, note?: string) => Promise<void>;
+  logWorkout: (minutes: number, kcalBurned: number, label?: string) => Promise<void>;
   logMeal: (meal: Omit<MealItem, 'id' | 'logged'>) => Promise<void>;
-  updateMeal: (id: string, updatedFields: Partial<MealItem>) => Promise<{ success: boolean; error?: string }>;
-  deleteMeal: (id: string) => Promise<{ success: boolean; error?: string }>;
-
-  // Weight Tracking & History
-  weightLogs: WeightLog[];
-  fetchWeightLogs: (timeframe?: '7D' | '30D' | 'All') => Promise<WeightLog[]>;
-  logWeight: (weightKg: number, note?: string) => Promise<{ success: boolean; data?: WeightLog; error?: string }>;
-  deleteWeightLog: (id: string) => Promise<{ success: boolean; error?: string }>;
+  updateMeal: (id: string, updatedFields: Partial<Omit<MealItem, 'id' | 'logged'>>) => Promise<void>;
+  deleteMeal: (id: string) => Promise<void>;
 
   // Rewards & Missions
   claimedVouchers: ClaimedVoucher[];
@@ -554,18 +549,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
         .maybeSingle();
 
       if (metrics) {
-        setWaterMl(metrics.water_ml ?? 0);
-        setStepsCount(metrics.steps_count ?? 0);
-        setWorkoutMins(metrics.workout_minutes ?? 0);
-        setBurnedKcal(metrics.workout_calories_burned ?? 0);
-        if (metrics.workout_label) setWorkoutLabel(metrics.workout_label);
+        const wVal = metrics.water_ml ?? 0;
+        const sVal = metrics.steps_count ?? 0;
+        const wkVal = metrics.workout_minutes ?? 0;
+        const bVal = metrics.workout_calories_burned ?? 0;
+        const lblVal = metrics.workout_label || 'Afternoon strength';
+
+        setWaterMl(wVal);
+        setStepsCount(sVal);
+        setWorkoutMins(wkVal);
+        setBurnedKcal(bVal);
+        setWorkoutLabel(lblVal);
+
         try {
           localStorage.setItem('caloriesnap_today_metrics', JSON.stringify({
-            water: metrics.water_ml ?? 0,
-            steps: metrics.steps_count ?? 0,
-            workout: metrics.workout_minutes ?? 0,
-            burned: metrics.workout_calories_burned ?? 0,
-            workoutLabel: metrics.workout_label || 'Afternoon strength',
+            water: wVal,
+            steps: sVal,
+            workout: wkVal,
+            burned: bVal,
+            workoutLabel: lblVal,
           }));
         } catch {}
       } else {
@@ -654,14 +656,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
       // 4. Fetch All Public Posts
       await fetchPublicPosts(user.id);
-
-      // 5. Fetch Weight Tracking History
-      try {
-        const logs = await weightService.fetchWeightLogs(user.id, 'All');
-        setWeightLogs(logs);
-      } catch (err) {
-        console.warn('Failed to load weight logs from Supabase:', err);
-      }
     } catch (err) {
       console.warn('Failed to load user data from Supabase:', err);
     }
@@ -824,7 +818,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // Water Hydration Action (+250ml)
+  // Water Hydration Action (+250ml or undo delta)
   const addWater = async (amount = 250) => {
     const newWater = Math.max(0, waterMl + amount);
     setWaterMl(newWater);
@@ -848,7 +842,42 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  // Log Weight Action (updates currentWeight, BMI, weightHistory, weightLogs, and Supabase)
+  // Steps Action (+steps, persisted to localStorage and Supabase daily_metrics)
+  const addSteps = async (amount = 1000) => {
+    const cleanAmount = Math.round(Number(amount) || 0);
+    if (cleanAmount <= 0) return;
+
+    const newSteps = Math.max(0, stepsCount + cleanAmount);
+    setStepsCount(newSteps);
+
+    try {
+      const prevMetrics = JSON.parse(localStorage.getItem('caloriesnap_today_metrics') || '{}');
+      localStorage.setItem(
+        'caloriesnap_today_metrics',
+        JSON.stringify({ ...prevMetrics, steps: newSteps })
+      );
+    } catch {}
+
+    showToast(`👟 +${cleanAmount.toLocaleString()} steps logged (${newSteps.toLocaleString()} total)`);
+
+    if (isSupabaseConfigured && userId) {
+      try {
+        const todayStr = getLocalYYYYMMDD();
+        await supabase.from('daily_metrics').upsert(
+          {
+            user_id: userId,
+            metric_date: todayStr,
+            steps_count: newSteps,
+          },
+          { onConflict: 'user_id,metric_date' }
+        );
+      } catch (err) {
+        console.warn('Failed to persist steps to Supabase:', err);
+      }
+    }
+  };
+
+  // Log Weight Action (updates currentWeight, BMI, weightHistory, and Supabase weight_logs)
   const logWeight = async (weightKg: number, note?: string) => {
     const cleanWeight = Math.round(Number(weightKg) * 10) / 10;
     if (!cleanWeight || cleanWeight <= 0) return { success: false, error: 'Invalid weight' };
@@ -1025,32 +1054,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  // Update Steps Action
-  const updateSteps = async (steps: number) => {
-    const cleanSteps = Math.max(0, Math.round(steps));
-    setStepsCount(cleanSteps);
-    try {
-      const prevMetrics = JSON.parse(localStorage.getItem('caloriesnap_today_metrics') || '{}');
-      localStorage.setItem('caloriesnap_today_metrics', JSON.stringify({ ...prevMetrics, steps: cleanSteps }));
-    } catch {}
-    showToast(`👟 Steps updated: ${cleanSteps.toLocaleString()} steps`);
-
-    if (isSupabaseConfigured && userId) {
-      try {
-        const todayStr = getLocalYYYYMMDD();
-        await supabase.from('daily_metrics').upsert({
-          user_id: userId,
-          metric_date: todayStr,
-          steps_count: cleanSteps,
-        }, { onConflict: 'user_id,metric_date' });
-      } catch (err) {
-        console.warn('Failed to persist steps to Supabase:', err);
-      }
-    }
-  };
-
   // Delete Meal Action
-  const deleteMeal = async (id: string): Promise<{ success: boolean; error?: string }> => {
+  const deleteMeal = async (id: string) => {
     setTodayMeals((prev) => {
       const updated = prev.filter((m) => m.id !== id);
       try {
@@ -1058,61 +1063,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
       } catch {}
       return updated;
     });
-    showToast('Meal removed from diary.');
+    showToast('Meal removed from today.');
 
     if (isSupabaseConfigured && userId && !id.startsWith('m_')) {
       try {
-        const { error } = await supabase.from('meals').delete().eq('id', id).eq('user_id', userId);
-        if (error) {
-          console.warn('Supabase meal delete error:', error.message);
-          return { success: false, error: error.message };
-        }
-      } catch (err: any) {
+        await supabase.from('meals').delete().eq('id', id);
+      } catch (err) {
         console.warn('Failed to delete meal in Supabase:', err);
-        return { success: false, error: err?.message };
       }
     }
-    return { success: true };
   };
 
-  const updateMeal = async (id: string, updatedFields: Partial<MealItem>): Promise<{ success: boolean; error?: string }> => {
+  const updateMeal = async (id: string, updatedFields: Partial<Omit<MealItem, 'id' | 'logged'>>) => {
     const existing = todayMeals.find((meal) => meal.id === id);
-    if (!existing) return { success: false, error: 'Meal not found' };
-    const updatedMeal: MealItem = {
-      ...existing,
-      ...updatedFields,
-      id: existing.id,
-      logged: existing.logged,
-      imageUrl: updatedFields.imageUrl || updatedFields.image || existing.imageUrl || existing.image,
-    };
+    if (!existing) return;
+    const updatedMeal = { ...existing, ...updatedFields, id: existing.id, logged: existing.logged };
     setTodayMeals((prev) => {
       const updated = prev.map((meal) => meal.id === id ? updatedMeal : meal);
       try { localStorage.setItem('caloriesnap_today_meals', JSON.stringify(updated)); } catch {}
       return updated;
     });
-
     if (isSupabaseConfigured && userId && !id.startsWith('m_')) {
       try {
         const { error } = await supabase.from('meals').update({
-          name: updatedMeal.name,
-          category: updatedMeal.category,
-          calories: Math.round(updatedMeal.kcal),
-          protein_g: Number(updatedMeal.protein) || 0,
-          carbs_g: Number(updatedMeal.carbs) || 0,
-          fat_g: Number(updatedMeal.fat) || 0,
-          portion_multiplier: updatedMeal.portionMultiplier ?? 1.0,
-          image_url: updatedMeal.imageUrl || null,
+          name: updatedMeal.name, category: updatedMeal.category, calories: Math.round(updatedMeal.kcal),
+          protein_g: Number(updatedMeal.protein) || 0, carbs_g: Number(updatedMeal.carbs) || 0,
+          fat_g: Number(updatedMeal.fat) || 0, image_url: updatedMeal.imageUrl || updatedMeal.image || null,
         }).eq('id', id).eq('user_id', userId);
-
-        if (error) {
-          console.warn('Supabase meal update error:', error.message);
-          showToast(`⚠️ Saved locally (cloud sync: ${error.message})`);
-          return { success: false, error: error.message };
-        }
-      } catch (error: any) {
-        console.warn('Failed to update meal in Supabase:', error);
-        return { success: false, error: error?.message };
-      }
+        if (error) console.warn('Supabase meal update error:', error.message);
+      } catch (error) { console.warn('Failed to update meal in Supabase:', error); }
     }
     showToast(`🥗 Updated "${updatedMeal.name}" (${updatedMeal.kcal} kcal)`);
     return { success: true };
@@ -1367,15 +1346,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         editingMeal,
         setEditingMeal,
         addWater,
-
+        addSteps,
+        logWeight,
+        logWorkout,
         logMeal,
         updateMeal,
         deleteMeal,
-
-        weightLogs,
-        fetchWeightLogs,
-        logWeight,
-        deleteWeightLog,
 
         claimedVouchers,
         availableVouchers,
