@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "dev": "npm --prefix Frontend run dev",
+    "api": "node Backend/server.js",
     "build": "npm --prefix Frontend run build",
     "test": "echo \"Error: no test specified\" && exit 1"
   },

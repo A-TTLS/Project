@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, type ReactNode }
 import { supabase, isSupabaseConfigured } from '../services/supabaseClient';
 import { authService } from '../services/authService';
 import type { VisionRecognitionResult } from '../services/visionService';
+import { weightService, type WeightLog } from '../services/weightService';
 
 export interface CapturedMeal {
   name: string;
@@ -303,7 +304,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [waterMl, setWaterMl] = useState<number>(initialDay.water);
   const [stepsCount, setStepsCount] = useState<number>(initialDay.steps);
   const [workoutMins, setWorkoutMins] = useState<number>(initialDay.workout);
-  const [workoutLabel, setWorkoutLabel] = useState<string>(initialDay.workoutLabel);
+  const [workoutLabel, setWorkoutLabel] = useState<string>(initialDay.workoutLabel || 'Afternoon strength');
+  const [weightLogs, setWeightLogs] = useState<WeightLog[]>([]);
+
 
   // Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -877,13 +880,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Log Weight Action (updates currentWeight, BMI, weightHistory, and Supabase weight_logs)
   const logWeight = async (weightKg: number, note?: string) => {
     const cleanWeight = Math.round(Number(weightKg) * 10) / 10;
-    if (!cleanWeight || cleanWeight <= 0) return;
+    if (!cleanWeight || cleanWeight <= 0) return { success: false, error: 'Invalid weight' };
 
     const tempId = `w_${Date.now()}`;
+    const nowIso = new Date().toISOString();
     const newEntry: WeightLogItem = {
       id: tempId,
       weightKg: cleanWeight,
-      recordedAt: new Date().toISOString(),
+      recordedAt: nowIso,
       note: note?.trim() || null,
     };
 
@@ -908,41 +912,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
       );
     } catch {}
 
-    showToast(`⚖️ Weight updated to ${cleanWeight.toFixed(1)} kg`);
-
-    if (isSupabaseConfigured && userId) {
-      try {
-        const { data, error } = await supabase
-          .from('weight_logs')
-          .insert({
-            user_id: userId,
-            weight_kg: cleanWeight,
-            note: note?.trim() || null,
-            recorded_at: newEntry.recordedAt,
-          })
-          .select()
-          .single();
-
-        if (!error && data) {
-          setWeightHistory((prev) => {
-            const updated = prev.map((item) =>
-              item.id === tempId ? { ...item, id: data.id } : item
-            );
-            try {
-              localStorage.setItem('caloriesnap_weight_history', JSON.stringify(updated));
-            } catch {}
-            return updated;
-          });
-        }
-
-        await supabase
-          .from('profiles')
-          .update({ current_weight_kg: cleanWeight, updated_at: new Date().toISOString() })
-          .eq('id', userId);
-      } catch (err) {
-        console.warn('Failed to save weight log to Supabase:', err);
-      }
+    const res = await weightService.logWeight(userId || 'local_user', cleanWeight, note);
+    if (res.success && res.data) {
+      setWeightLogs((prev) => {
+        const withoutOld = prev.filter((l) => l.id !== res.data!.id);
+        const updated = [...withoutOld, res.data!].sort(
+          (a, b) => new Date(a.recorded_at).getTime() - new Date(b.recorded_at).getTime()
+        );
+        return updated;
+      });
+      setWeightHistory((prev) =>
+        prev.map((item) => (item.id === tempId ? { ...item, id: res.data!.id } : item))
+      );
+      showToast(`⚖️ Weight logged: ${cleanWeight.toFixed(1)} kg`);
+    } else {
+      showToast(`⚖️ Weight updated to ${cleanWeight.toFixed(1)} kg`);
     }
+    return res;
   };
 
   // Log Workout Action
@@ -1107,7 +1093,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (error) console.warn('Supabase meal update error:', error.message);
       } catch (error) { console.warn('Failed to update meal in Supabase:', error); }
     }
-    showToast(`Updated "${updatedMeal.name}".`);
+    showToast(`🥗 Updated "${updatedMeal.name}" (${updatedMeal.kcal} kcal)`);
+    return { success: true };
+  };
+
+  // Weight Tracking Actions
+  const fetchWeightLogs = async (timeframe: '7D' | '30D' | 'All' = '7D') => {
+    if (!userId) return weightLogs;
+    const logs = await weightService.fetchWeightLogs(userId, timeframe);
+    setWeightLogs(logs);
+    return logs;
+  };
+
+  const deleteWeightLog = async (id: string) => {
+    const ok = await weightService.deleteWeightLog(id, userId || '');
+    if (ok) {
+      setWeightLogs((prev) => prev.filter((l) => l.id !== id));
+      showToast('Weight log deleted.');
+      return { success: true };
+    }
+    return { success: false, error: 'Failed to delete weight log' };
   };
 
   // Profile Update Action
@@ -1334,6 +1339,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         stepsCount,
         workoutMins,
         workoutLabel,
+        logWorkout,
         todayMeals,
         capturedMeal,
         setCapturedMeal,

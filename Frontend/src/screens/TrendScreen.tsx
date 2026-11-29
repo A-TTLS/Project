@@ -41,13 +41,21 @@ export default function TrendScreen({
   const {
     currentWeight,
     targetWeight,
-    weightLogs,
+    weightHistory,
     logWeight,
     consumedKcal,
     waterMl,
     stepsCount,
     showToast,
   } = useApp();
+
+  const mappedWeightLogs = (weightHistory || []).map((w) => ({
+    id: w.id,
+    user_id: '',
+    weight_kg: w.weightKg,
+    note: w.note ?? null,
+    recorded_at: w.recordedAt,
+  }));
 
   const calendarDays = Array.from(
     {length:31},
@@ -101,12 +109,15 @@ export default function TrendScreen({
           {/* CALORIE INTAKE CHART (Member 5) */}
           <CalorieIntakeChart />
 
-                    {/* WEIGHT TREND GRAPH */}
+          {/* WEIGHT TREND GRAPH */}
           <WeightTrendCard
             currentWeight={currentWeight}
             targetWeight={targetWeight}
-            weightLogs={weightLogs}
-            onLogWeight={logWeight}
+            weightLogs={mappedWeightLogs}
+            onLogWeight={async (kg, note) => {
+              await logWeight(kg, note);
+              return { success: true };
+            }}
           />
 
 
@@ -543,7 +554,6 @@ export default function TrendScreen({
         </>
 
       )}
-
 
     </Screen>
 
