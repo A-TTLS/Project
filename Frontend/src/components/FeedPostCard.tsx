@@ -21,6 +21,104 @@ function timeAgo(iso: string): string {
   return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
+export interface FoodTag {
+  label: string;
+  bg: string;
+  color: string;
+}
+
+export function getFoodTags(opts: {
+  calories?: number | null;
+  protein_g?: number | null;
+  caption?: string | null;
+  location?: string | null;
+}): FoodTag[] {
+  const tags: FoodTag[] = [];
+  const kcal = Number(opts.calories) || 0;
+  const protein = Number(opts.protein_g) || 0;
+  const text = `${opts.caption || ''} ${opts.location || ''}`.toLowerCase();
+
+  if (kcal > 0 && kcal < 300) {
+    tags.push({ label: 'Light (< 300 kcal)', bg: '#ECFDF5', color: '#047857' });
+  } else if (kcal > 0 && kcal < 500) {
+    tags.push({ label: 'kcal < 500', bg: '#E0F2FE', color: '#0369A1' });
+  }
+
+  if (
+    protein >= 20 ||
+    text.includes('high protein') ||
+    text.includes('protein') ||
+    text.includes('chicken') ||
+    text.includes('salmon') ||
+    text.includes('egg')
+  ) {
+    tags.push({ label: 'High Protein', bg: '#FEF3C7', color: '#B45309' });
+  }
+
+  if (
+    text.includes('utm') ||
+    text.includes('campus') ||
+    text.includes('arked') ||
+    text.includes('sub6') ||
+    text.includes('scholar') ||
+    text.includes('cafe')
+  ) {
+    tags.push({ label: 'Campus Eats', bg: '#DCFCE7', color: '#15803D' });
+  }
+
+  if (kcal >= 300 && kcal <= 650) {
+    tags.push({ label: 'Balanced', bg: '#F3E8FF', color: '#7E22CE' });
+  }
+
+  if (
+    text.includes('breakfast') ||
+    text.includes('toast') ||
+    text.includes('oat') ||
+    text.includes('avocado') ||
+    text.includes('morning')
+  ) {
+    tags.push({ label: 'Breakfast', bg: '#FEF9C3', color: '#A16207' });
+  }
+
+  if (
+    text.includes('lunch') ||
+    text.includes('dinner') ||
+    text.includes('nasi') ||
+    text.includes('mee') ||
+    text.includes('laksa') ||
+    text.includes('bowl')
+  ) {
+    tags.push({ label: 'Lunch & Dinner', bg: '#FFE4E6', color: '#BE123C' });
+  }
+
+  if (
+    text.includes('snack') ||
+    text.includes('yogurt') ||
+    text.includes('fruit') ||
+    text.includes('chia') ||
+    text.includes('drink') ||
+    text.includes('americano')
+  ) {
+    tags.push({ label: 'Snacks', bg: '#FCE7F3', color: '#BE185D' });
+  }
+
+  if (
+    text.includes('penang') ||
+    text.includes('nasi') ||
+    text.includes('mee') ||
+    text.includes('laksa') ||
+    text.includes('roti') ||
+    text.includes('teh') ||
+    text.includes('kopi') ||
+    text.includes('ayam') ||
+    text.includes('santan')
+  ) {
+    tags.push({ label: 'Malaysian', bg: '#FFEDD5', color: '#C2410C' });
+  }
+
+  return tags;
+}
+
 interface Props {
   post: FeedPost;
   onLike: () => void;
@@ -103,6 +201,36 @@ export default function FeedPostCard({ post, onLike, onComment, onFollow, onVisi
         </Txt>
         <Txt s={11} color={c.mute}>{post.pct_daily_goal ?? 0}% of daily target</Txt>
       </Row>
+
+      {/* Food Tags */}
+      {(() => {
+        const tags = getFoodTags({
+          calories: post.calories,
+          protein_g: post.protein_g,
+          caption: post.caption,
+          location: post.location_name,
+        });
+        if (!tags.length) return null;
+        return (
+          <Row style={{ gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+            {tags.map((t) => (
+              <View
+                key={t.label}
+                style={{
+                  backgroundColor: t.bg,
+                  paddingHorizontal: 8,
+                  paddingVertical: 3,
+                  borderRadius: 999,
+                }}
+              >
+                <Txt s={10} w="700" color={t.color}>
+                  {t.label}
+                </Txt>
+              </View>
+            ))}
+          </Row>
+        );
+      })()}
 
       {/* Photo */}
       {post.image_url ? (
