@@ -516,9 +516,7 @@ export const Post = ({
             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
           />
         </View>
-      ) : (
-        <Ph h={180} r={16} label="MEAL PHOTO" />
-      )}
+      ) : null}
       <Row style={{ marginTop: 10, justifyContent: 'space-between' }}>
         <Pressable onPress={onLike} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Txt s={14}>{liked ? '❤️' : '🤍'}</Txt>
