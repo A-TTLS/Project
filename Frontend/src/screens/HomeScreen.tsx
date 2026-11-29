@@ -2,10 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { View, Pressable, TextInput, ScrollView, Image } from 'react-native-web';
 import { useApp, type MealItem, type WeightLogItem } from '../context/AppContext';
 import { loadLocalFoods, searchLocalFoods, LocalFood } from '../services/localFoodSearch';
+<<<<<<< Updated upstream
 import { EditMealModal } from '../components/EditMealModal';
 import { DeleteConfirmModal } from '../components/DeleteConfirmModal';
 import { WaterIntakeCard } from '../components/WaterIntakeCard';
 import { StepCounterCard } from '../components/StepCounterCard';
+=======
+>>>>>>> Stashed changes
 import { PortionWheelPicker } from '../components/PortionWheelPicker';
 import {
   Screen,
@@ -300,11 +303,33 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
     fat: number;
     servingSize: string;
   } | null>(null);
+<<<<<<< Updated upstream
   const [portionMode, setPortionMode] = useState<'fractions' | 'grams' | 'custom'>('fractions');
   const [portionMultiplier, setPortionMultiplier] = useState<number>(1.0);
   const [selectedFraction, setSelectedFraction] = useState<string>('1');
   const [selectedGrams, setSelectedGrams] = useState<number | null>(null);
   const [customServingText, setCustomServingText] = useState<string>('');
+=======
+  const [portionMode, setPortionMode] = useState<'fractions' | 'grams'>('fractions');
+  const [portionMultiplier, setPortionMultiplier] = useState<number>(1.0);
+  const [selectedFraction, setSelectedFraction] = useState<string>('1');
+  const [selectedGrams, setSelectedGrams] = useState<number | null>(null);
+
+  // Delete Meal Confirmation State
+  const [mealToDelete, setMealToDelete] = useState<MealItem | null>(null);
+  const [isDeletingMeal, setIsDeletingMeal] = useState(false);
+
+  const handleConfirmDeleteMeal = async () => {
+    if (!mealToDelete) return;
+    setIsDeletingMeal(true);
+    try {
+      await deleteMeal(mealToDelete.id);
+    } finally {
+      setIsDeletingMeal(false);
+      setMealToDelete(null);
+    }
+  };
+>>>>>>> Stashed changes
 
   // Food Search Dataset & Autocomplete State
   const [localFoods, setLocalFoods] = useState<LocalFood[]>([]);
@@ -357,6 +382,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
     recalculateFromBase(mult);
   };
 
+<<<<<<< Updated upstream
   const handleCustomServingChange = (text: string) => {
     setCustomServingText(text);
   };
@@ -369,6 +395,12 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
         : customServingText.trim()
           ? `${customServingText} (${portionMultiplier}x)`
           : `${portionMultiplier}x serving`;
+=======
+  const portionDisplayLabel =
+    portionMode === 'fractions'
+      ? `${selectedFraction || '1'} serving (${Math.round(portionMultiplier * 100) / 100}x)`
+      : `${selectedGrams || 100}g (${Math.round(portionMultiplier * 100) / 100}x)`;
+>>>>>>> Stashed changes
 
   const handleMealNameChange = (text: string) => {
     setMealName(text);
@@ -457,10 +489,17 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
       name: finalName,
       category: mealCategory,
       meta: `${mealCategory} · ${portionDisplayLabel} · Logged`,
+<<<<<<< Updated upstream
       kcal: finalKcal,
       protein: finalProtein,
       carbs: finalCarbs,
       fat: finalFat,
+=======
+      kcal: parseInt(mealKcal, 10) || 0,
+      protein: parseFloat(mealProtein) || 0,
+      carbs: parseFloat(mealCarbs) || 0,
+      fat: parseFloat(mealFat) || 0,
+>>>>>>> Stashed changes
       portionMultiplier,
     });
 
@@ -471,7 +510,10 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
     setMealCarbs('');
     setMealFat('');
     setBaseNutrients(null);
+<<<<<<< Updated upstream
     setCustomServingText('');
+=======
+>>>>>>> Stashed changes
     setPortionMultiplier(1.0);
     setSelectedFraction('1');
     setSelectedGrams(null);
@@ -910,10 +952,23 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
       </View>
 
       {/* Today's Meals Section */}
+<<<<<<< Updated upstream
       <SectionHead
         title="Today's Meals"
         right={`${todayMeals.length} logged`}
       />
+=======
+      <View style={{ marginBottom: 24 }}>
+        <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+          <Txt s={18} w="800">Today's Meals</Txt>
+          <Pressable
+            onPress={() => setShowAddMealModal(true)}
+            style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: c.yellow }}
+          >
+            <Txt s={12} w="700">+ Add Meal</Txt>
+          </Pressable>
+        </Row>
+>>>>>>> Stashed changes
 
       <Row style={{ gap: 8, marginBottom: 12 }}>
         <Btn
@@ -1248,7 +1303,23 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                 value={mealName}
                 onChangeText={handleMealNameChange}
                 onFocus={() => {
+<<<<<<< Updated upstream
                   if (mealName.trim()) setShowSuggestions(true);
+=======
+                  if (mealName.trim() && foodSuggestions.length > 0) {
+                    setShowSuggestions(true);
+                  }
+                }}
+                placeholder="e.g. Nasi Lemak"
+                placeholderTextColor="#94A3B8"
+                style={{
+                  borderWidth: 1,
+                  borderColor: c.line,
+                  borderRadius: 12,
+                  padding: 10,
+                  fontSize: 14,
+                  color: '#1E293B',
+>>>>>>> Stashed changes
                 }}
                 placeholder="e.g. Nasi Lemak"
                 placeholderTextColor="#9CA3AF"
@@ -1340,6 +1411,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
               )}
             </View>
 
+<<<<<<< Updated upstream
             {/* Mobile-Friendly Scroll Wheel Portion Picker */}
             {portionMode !== 'custom' ? (
               <PortionWheelPicker
@@ -1411,14 +1483,54 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                 </Row>
               </View>
             )}
+=======
+            <PortionWheelPicker
+              mode={portionMode}
+              onModeChange={(m) => {
+                setPortionMode(m);
+                if (m === 'grams' && !selectedGrams) {
+                  handleSelectGrams(100);
+                }
+              }}
+              fractionValue={portionMultiplier}
+              onFractionChange={(opt) => handleSelectFraction(opt.label, opt.value)}
+              gramsValue={selectedGrams || 100}
+              onGramsChange={(g) => handleSelectGrams(g)}
+              baseServingLabel={baseNutrients?.servingSize}
+            />
+>>>>>>> Stashed changes
 
             <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
               <Txt s={11} color={c.mute}>
                 Portion: <Txt s={11} w="700" color={c.ink}>{portionDisplayLabel}</Txt>
               </Txt>
+<<<<<<< Updated upstream
               <Txt s={11} color="#059669" w="700">
                 ⚡ Live Recalculating
               </Txt>
+=======
+              {baseNutrients ? (
+                <Txt s={11} color="#059669" w="700">⚡ Live Recalculating</Txt>
+              ) : null}
+            </Row>
+
+            <Row style={{ gap: 6 }}>
+              {(['Breakfast', 'Lunch', 'Dinner', 'Snacks'] as const).map((cat) => (
+                <Pressable
+                  key={cat}
+                  onPress={() => setMealCategory(cat)}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 7,
+                    borderRadius: 10,
+                    alignItems: 'center',
+                    backgroundColor: mealCategory === cat ? c.blue : '#F1F5F9',
+                  }}
+                >
+                  <Txt s={11} w={mealCategory === cat ? '800' : '600'}>{cat}</Txt>
+                </Pressable>
+              ))}
+>>>>>>> Stashed changes
             </Row>
 
             <View style={{ gap: 6 }}>
@@ -1451,8 +1563,20 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                 onChangeText={setMealKcal}
                 inputMode="numeric"
                 placeholder="520"
+<<<<<<< Updated upstream
                 placeholderTextColor="#9CA3AF"
                 style={{ borderWidth: 1, borderColor: c.line, borderRadius: 12, padding: 10, fontSize: 14, color: '#1E293B', backgroundColor: '#FFFFFF' }}
+=======
+                placeholderTextColor="#94A3B8"
+                style={{
+                  borderWidth: 1,
+                  borderColor: c.line,
+                  borderRadius: 12,
+                  padding: 10,
+                  fontSize: 14,
+                  color: '#1E293B',
+                }}
+>>>>>>> Stashed changes
               />
             </View>
 
@@ -1463,9 +1587,22 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                   value={mealProtein}
                   onChangeText={setMealProtein}
                   inputMode="decimal"
+<<<<<<< Updated upstream
                   placeholder="14"
                   placeholderTextColor="#9CA3AF"
                   style={{ borderWidth: 1, borderColor: c.line, borderRadius: 10, padding: 8, fontSize: 13, color: '#1E293B', backgroundColor: '#FFFFFF' }}
+=======
+                  placeholder="21"
+                  placeholderTextColor="#94A3B8"
+                  style={{
+                    borderWidth: 1,
+                    borderColor: c.line,
+                    borderRadius: 10,
+                    padding: 8,
+                    fontSize: 13,
+                    color: '#1E293B',
+                  }}
+>>>>>>> Stashed changes
                 />
               </View>
               <View style={{ flex: 1, gap: 4 }}>
@@ -1475,8 +1612,20 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                   onChangeText={setMealCarbs}
                   inputMode="decimal"
                   placeholder="68"
+<<<<<<< Updated upstream
                   placeholderTextColor="#9CA3AF"
                   style={{ borderWidth: 1, borderColor: c.line, borderRadius: 10, padding: 8, fontSize: 13, color: '#1E293B', backgroundColor: '#FFFFFF' }}
+=======
+                  placeholderTextColor="#94A3B8"
+                  style={{
+                    borderWidth: 1,
+                    borderColor: c.line,
+                    borderRadius: 10,
+                    padding: 8,
+                    fontSize: 13,
+                    color: '#1E293B',
+                  }}
+>>>>>>> Stashed changes
                 />
               </View>
               <View style={{ flex: 1, gap: 4 }}>
