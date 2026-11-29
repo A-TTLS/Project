@@ -778,6 +778,33 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return updated;
     });
 
+    // 1b. Immediately prepend to local Following & Discover social feeds with the meal photo
+    const rawImg = newMeal.imageUrl || newMeal.image;
+    const postImage =
+      rawImg && (/^https?:\/\//.test(rawImg) || rawImg.startsWith('/') || rawImg.startsWith('data:image/'))
+        ? rawImg
+        : null;
+    const dailyGoal = calorieGoal || 1850;
+    const pct = Math.round((newMeal.kcal / dailyGoal) * 100);
+    const caption = `Just logged ${newMeal.name} for ${newMeal.category.toLowerCase()} 🍽️ ${newMeal.kcal} kcal · ${newMeal.protein}g protein`;
+
+    const optimisticPost: SocialPost = {
+      id: `sp_${Date.now()}`,
+      user: userName || 'CalorieSnap User',
+      place: 'UTM Campus · just now',
+      kcal: `${newMeal.kcal} kcal`,
+      pct: `${pct}% of daily target`,
+      caption,
+      streak: streakDays,
+      image: postImage || undefined,
+      image_url: postImage || undefined,
+      likes: 0,
+      liked: false,
+      comments: [],
+    };
+    setFollowingPosts((prev) => [optimisticPost, ...prev]);
+    setDiscoverPosts((prev) => [optimisticPost, ...prev]);
+
     showToast(`🥗 Logged "${newMeal.name}" (+${newMeal.kcal} kcal)`);
 
     // 2. Persist to Supabase if configured and authenticated
@@ -791,7 +818,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           protein_g: Number(newMeal.protein) || 0,
           carbs_g: Number(newMeal.carbs) || 0,
           fat_g: Number(newMeal.fat) || 0,
-          image_url: newMeal.imageUrl || newMeal.image || null,
+          image_url: postImage,
           is_public: true, // Shared meals are viewable by all users under RLS
           logged_at: new Date().toISOString(),
         }).select().single();
@@ -810,14 +837,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
 
         // Auto-post to Discover feed after a successful meal log
-        const dailyGoal = calorieGoal || 1850;
-        const pct = Math.round((newMeal.kcal / dailyGoal) * 100);
-        // Use the meal's image if available, otherwise a food placeholder
-        const postImage =
-          newMeal.image && /^https?:\/\//.test(newMeal.image) ? newMeal.image : null;
-
-        const caption = `Just logged ${newMeal.name} for ${newMeal.category.toLowerCase()} 🍽️ ${newMeal.kcal} kcal · ${newMeal.protein}g protein`;
-
         await supabase.from('social_posts').insert({
           user_id: userId,
           meal_id: data?.id || null,

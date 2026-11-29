@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Pressable, TextInput, ScrollView, Image } from 'react-native-web';
 import { useApp } from '../context/AppContext';
-import { loadLocalFoods, searchLocalFoods, LocalFood } from '../services/localFoodSearch';
+import { loadLocalFoods, searchLocalFoods, resolveFoodImageUrl, LocalFood } from '../services/localFoodSearch';
 import {
   Screen,
   Row,
@@ -111,6 +111,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
   const [mealProtein, setMealProtein] = useState('');
   const [mealCarbs, setMealCarbs] = useState('');
   const [mealFat, setMealFat] = useState('');
+  const [mealImageUrl, setMealImageUrl] = useState<string | undefined>(undefined);
 
   // Food Search Dataset & Autocomplete State
   const [localFoods, setLocalFoods] = useState<LocalFood[]>([]);
@@ -160,6 +161,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
     setMealProtein(food.protein_g.toString());
     setMealCarbs(food.carbs_g.toString());
     setMealFat(food.fat_g.toString());
+    setMealImageUrl(food.image_url || resolveFoodImageUrl(food.name, food.category));
     setShowSuggestions(false);
   };
 
@@ -179,6 +181,8 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
       return;
     }
 
+    const resolvedImg = mealImageUrl || resolveFoodImageUrl(mealName.trim(), mealCategory);
+
     await logMeal({
       name: mealName.trim(),
       category: mealCategory,
@@ -187,6 +191,8 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
       protein: parseFloat(mealProtein) || 0,
       carbs: parseFloat(mealCarbs) || 0,
       fat: parseFloat(mealFat) || 0,
+      image: resolvedImg,
+      imageUrl: resolvedImg,
     });
 
     setShowAddMealModal(false);
@@ -195,6 +201,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
     setMealProtein('');
     setMealCarbs('');
     setMealFat('');
+    setMealImageUrl(undefined);
   };
 
   return (

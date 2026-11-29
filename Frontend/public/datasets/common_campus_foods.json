@@ -1,0 +1,1203 @@
+[
+  {
+    "id": "common_1",
+    "name": "Hawaiian Pizza (夏威夷披萨)",
+    "category": "Fast Food",
+    "calories": 260,
+    "protein_g": 11,
+    "carbs_g": 31,
+    "fat_g": 10,
+    "serving_size": "1 slice (115g)",
+    "aliases": [
+      "hawaiian pizza",
+      "pizza",
+      "夏威夷披萨",
+      "披萨"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_2",
+    "name": "Pepperoni Pizza (辣香肠披萨)",
+    "category": "Fast Food",
+    "calories": 298,
+    "protein_g": 13,
+    "carbs_g": 32,
+    "fat_g": 13,
+    "serving_size": "1 slice (115g)",
+    "aliases": [
+      "pepperoni pizza",
+      "pizza",
+      "辣香肠披萨",
+      "披萨"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_3",
+    "name": "Coca-Cola / Coke (可口可乐)",
+    "category": "Beverages",
+    "calories": 140,
+    "protein_g": 0,
+    "carbs_g": 35,
+    "fat_g": 0,
+    "serving_size": "1 can (330ml)",
+    "aliases": [
+      "coca-cola",
+      "coca cola",
+      "coke",
+      "可口可乐",
+      "可乐"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_4",
+    "name": "Coca-Cola Zero Sugar (无糖可乐)",
+    "category": "Beverages",
+    "calories": 0,
+    "protein_g": 0,
+    "carbs_g": 0,
+    "fat_g": 0,
+    "serving_size": "1 can (330ml)",
+    "aliases": [
+      "coke zero",
+      "coca-cola zero",
+      "zero coke",
+      "无糖可乐"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_5",
+    "name": "Roti Canai (印度煎饼)",
+    "category": "Malaysian Breakfast",
+    "calories": 300,
+    "protein_g": 7,
+    "carbs_g": 45,
+    "fat_g": 10,
+    "serving_size": "1 piece (95g)",
+    "aliases": [
+      "roti canai",
+      "prata",
+      "印度煎饼",
+      "煎饼"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_6",
+    "name": "Roti Telur (鸡蛋煎饼)",
+    "category": "Malaysian Breakfast",
+    "calories": 356,
+    "protein_g": 12,
+    "carbs_g": 46,
+    "fat_g": 14,
+    "serving_size": "1 piece (130g)",
+    "aliases": [
+      "roti telur",
+      "egg prata",
+      "鸡蛋煎饼"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_7",
+    "name": "Maggi Goreng (炒快熟面)",
+    "category": "Malaysian Noodles",
+    "calories": 480,
+    "protein_g": 14,
+    "carbs_g": 62,
+    "fat_g": 19,
+    "serving_size": "1 plate (250g)",
+    "aliases": [
+      "maggi goreng",
+      "maggie goreng",
+      "炒快熟面",
+      "炒面"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_8",
+    "name": "Maggi Goreng Ayam (炸鸡炒快熟面)",
+    "category": "Malaysian Noodles",
+    "calories": 610,
+    "protein_g": 26,
+    "carbs_g": 64,
+    "fat_g": 27,
+    "serving_size": "1 plate (320g)",
+    "aliases": [
+      "maggi goreng ayam",
+      "炸鸡炒快熟面"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_9",
+    "name": "Karipap / Curry Puff (咖喱角)",
+    "category": "Malaysian Snacks",
+    "calories": 130,
+    "protein_g": 3,
+    "carbs_g": 15,
+    "fat_g": 6.5,
+    "serving_size": "1 piece (45g)",
+    "aliases": [
+      "karipap",
+      "curry puff",
+      "咖喱角",
+      "咖喱卜"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_10",
+    "name": "Nasi Lemak (椰浆饭)",
+    "category": "Malaysian Rice",
+    "calories": 520,
+    "protein_g": 14,
+    "carbs_g": 68,
+    "fat_g": 21,
+    "serving_size": "1 plate (300g)",
+    "aliases": [
+      "nasi lemak",
+      "椰浆饭"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_11",
+    "name": "Nasi Lemak Ayam Goreng (炸鸡椰浆饭)",
+    "category": "Malaysian Rice",
+    "calories": 720,
+    "protein_g": 28,
+    "carbs_g": 72,
+    "fat_g": 34,
+    "serving_size": "1 plate (400g)",
+    "aliases": [
+      "nasi lemak ayam",
+      "炸鸡椰浆饭"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_12",
+    "name": "Nasi Goreng Kampung (家乡炒饭)",
+    "category": "Malaysian Rice",
+    "calories": 560,
+    "protein_g": 16,
+    "carbs_g": 74,
+    "fat_g": 22,
+    "serving_size": "1 plate (320g)",
+    "aliases": [
+      "nasi goreng kampung",
+      "fried rice",
+      "家乡炒饭",
+      "炒饭"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_13",
+    "name": "Penang Char Kway Teow (槟城炒粿条)",
+    "category": "Malaysian Noodles",
+    "calories": 650,
+    "protein_g": 21,
+    "carbs_g": 70,
+    "fat_g": 31,
+    "serving_size": "1 plate (320g)",
+    "aliases": [
+      "char kway teow",
+      "ckt",
+      "penang",
+      "炒粿条",
+      "槟城炒粿条"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_14",
+    "name": "Penang Asam Laksa (槟城亚参叻沙)",
+    "category": "Malaysian Noodles",
+    "calories": 420,
+    "protein_g": 20,
+    "carbs_g": 64,
+    "fat_g": 9,
+    "serving_size": "1 bowl (420g)",
+    "aliases": [
+      "asam laksa",
+      "penang laksa",
+      "亚参叻沙",
+      "叻沙"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_15",
+    "name": "Hainanese Chicken Rice (海南鸡饭)",
+    "category": "Chinese Malaysian",
+    "calories": 580,
+    "protein_g": 28,
+    "carbs_g": 66,
+    "fat_g": 22,
+    "serving_size": "1 plate (350g)",
+    "aliases": [
+      "chicken rice",
+      "hainanese chicken rice",
+      "海南鸡饭",
+      "鸡饭"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_16",
+    "name": "Roasted Chicken Rice (烧鸡饭)",
+    "category": "Chinese Malaysian",
+    "calories": 620,
+    "protein_g": 29,
+    "carbs_g": 66,
+    "fat_g": 26,
+    "serving_size": "1 plate (350g)",
+    "aliases": [
+      "roasted chicken rice",
+      "烧鸡饭",
+      "鸡饭"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_17",
+    "name": "Wonton Mee / Wantan Mee (云吞面)",
+    "category": "Chinese Malaysian",
+    "calories": 440,
+    "protein_g": 18,
+    "carbs_g": 56,
+    "fat_g": 15,
+    "serving_size": "1 bowl (280g)",
+    "aliases": [
+      "wonton mee",
+      "wantan mee",
+      "云吞面"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_18",
+    "name": "Bak Kut Teh (肉骨茶)",
+    "category": "Chinese Malaysian",
+    "calories": 490,
+    "protein_g": 32,
+    "carbs_g": 14,
+    "fat_g": 34,
+    "serving_size": "1 bowl (400g)",
+    "aliases": [
+      "bak kut teh",
+      "bkt",
+      "肉骨茶"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_19",
+    "name": "Pan Mee / Ban Mian Soup (板面汤)",
+    "category": "Chinese Malaysian",
+    "calories": 430,
+    "protein_g": 21,
+    "carbs_g": 62,
+    "fat_g": 10,
+    "serving_size": "1 bowl (420g)",
+    "aliases": [
+      "pan mee",
+      "ban mian",
+      "板面",
+      "板面汤"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_20",
+    "name": "Chilli Pan Mee (辣椒板面)",
+    "category": "Chinese Malaysian",
+    "calories": 530,
+    "protein_g": 22,
+    "carbs_g": 64,
+    "fat_g": 20,
+    "serving_size": "1 bowl (340g)",
+    "aliases": [
+      "chilli pan mee",
+      "dry pan mee",
+      "辣椒板面",
+      "干捞板面"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_21",
+    "name": "Yong Tau Foo (酿豆腐)",
+    "category": "Chinese Malaysian",
+    "calories": 340,
+    "protein_g": 22,
+    "carbs_g": 32,
+    "fat_g": 14,
+    "serving_size": "1 bowl (350g)",
+    "aliases": [
+      "yong tau foo",
+      "ytf",
+      "酿豆腐"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_22",
+    "name": "Claypot Chicken Rice (瓦煲鸡饭)",
+    "category": "Chinese Malaysian",
+    "calories": 640,
+    "protein_g": 28,
+    "carbs_g": 78,
+    "fat_g": 23,
+    "serving_size": "1 pot (420g)",
+    "aliases": [
+      "claypot chicken rice",
+      "瓦煲鸡饭",
+      "砂煲鸡饭"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_23",
+    "name": "Economy Rice / Mixed Rice (杂饭)",
+    "category": "Chinese Malaysian",
+    "calories": 550,
+    "protein_g": 24,
+    "carbs_g": 68,
+    "fat_g": 20,
+    "serving_size": "1 plate (380g)",
+    "aliases": [
+      "economy rice",
+      "mixed rice",
+      "chap fan",
+      "杂饭",
+      "经济饭"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_24",
+    "name": "Curry Laksa / Curry Mee (咖喱面)",
+    "category": "Malaysian Noodles",
+    "calories": 580,
+    "protein_g": 22,
+    "carbs_g": 58,
+    "fat_g": 28,
+    "serving_size": "1 bowl (450g)",
+    "aliases": [
+      "curry laksa",
+      "curry mee",
+      "咖喱面",
+      "咖喱叻沙"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_25",
+    "name": "Mee Goreng Mamak (嘛嘛炒面)",
+    "category": "Malaysian Noodles",
+    "calories": 590,
+    "protein_g": 19,
+    "carbs_g": 72,
+    "fat_g": 25,
+    "serving_size": "1 plate (330g)",
+    "aliases": [
+      "mee goreng",
+      "mamak mee",
+      "嘛嘛炒面",
+      "炒面"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_26",
+    "name": "Chicken Satay 5 Sticks (鸡肉沙爹)",
+    "category": "Malaysian Snacks",
+    "calories": 280,
+    "protein_g": 22,
+    "carbs_g": 14,
+    "fat_g": 15,
+    "serving_size": "5 sticks (150g)",
+    "aliases": [
+      "satay",
+      "chicken satay",
+      "沙爹"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_27",
+    "name": "Siew Mai / Pork Dumpling (烧卖)",
+    "category": "Dim Sum",
+    "calories": 195,
+    "protein_g": 11,
+    "carbs_g": 16,
+    "fat_g": 9,
+    "serving_size": "3 pieces (90g)",
+    "aliases": [
+      "siew mai",
+      "siu mai",
+      "dim sum",
+      "烧卖",
+      "点心"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_28",
+    "name": "Har Gow / Shrimp Dumpling (虾饺)",
+    "category": "Dim Sum",
+    "calories": 160,
+    "protein_g": 9,
+    "carbs_g": 20,
+    "fat_g": 4.5,
+    "serving_size": "3 pieces (90g)",
+    "aliases": [
+      "har gow",
+      "shrimp dumpling",
+      "dim sum",
+      "虾饺",
+      "点心"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_29",
+    "name": "Char Siu Bao (叉烧包)",
+    "category": "Dim Sum",
+    "calories": 210,
+    "protein_g": 7,
+    "carbs_g": 34,
+    "fat_g": 5,
+    "serving_size": "1 bun (85g)",
+    "aliases": [
+      "char siu bao",
+      "pork bun",
+      "叉烧包",
+      "包子"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_30",
+    "name": "Egg Tart (蛋挞)",
+    "category": "Bakery & Snacks",
+    "calories": 180,
+    "protein_g": 4,
+    "carbs_g": 20,
+    "fat_g": 9.5,
+    "serving_size": "1 piece (60g)",
+    "aliases": [
+      "egg tart",
+      "蛋挞"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_31",
+    "name": "Yangzhou Fried Rice (扬州炒饭)",
+    "category": "Chinese Cuisine",
+    "calories": 520,
+    "protein_g": 17,
+    "carbs_g": 68,
+    "fat_g": 19,
+    "serving_size": "1 plate (320g)",
+    "aliases": [
+      "yangzhou fried rice",
+      "fried rice",
+      "扬州炒饭",
+      "炒饭"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_32",
+    "name": "Tomato Egg Stir-Fry with Rice (番茄炒蛋饭)",
+    "category": "Chinese Cuisine",
+    "calories": 470,
+    "protein_g": 16,
+    "carbs_g": 68,
+    "fat_g": 14,
+    "serving_size": "1 bowl (350g)",
+    "aliases": [
+      "tomato egg",
+      "番茄炒蛋",
+      "番茄炒蛋饭"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_33",
+    "name": "Mapo Tofu with Rice (麻婆豆腐饭)",
+    "category": "Chinese Cuisine",
+    "calories": 510,
+    "protein_g": 20,
+    "carbs_g": 66,
+    "fat_g": 18,
+    "serving_size": "1 bowl (360g)",
+    "aliases": [
+      "mapo tofu",
+      "麻婆豆腐",
+      "麻婆豆腐饭"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_34",
+    "name": "Kung Pao Chicken with Rice (宫保鸡丁饭)",
+    "category": "Chinese Cuisine",
+    "calories": 590,
+    "protein_g": 29,
+    "carbs_g": 66,
+    "fat_g": 23,
+    "serving_size": "1 bowl (360g)",
+    "aliases": [
+      "kung pao chicken",
+      "宫保鸡丁",
+      "宫保鸡丁饭"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_35",
+    "name": "Beef Noodle Soup (红烧牛肉面)",
+    "category": "Chinese Cuisine",
+    "calories": 520,
+    "protein_g": 28,
+    "carbs_g": 62,
+    "fat_g": 17,
+    "serving_size": "1 bowl (480g)",
+    "aliases": [
+      "beef noodle",
+      "牛肉面",
+      "红烧牛肉面"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_36",
+    "name": "Boiled Dumplings 8 pcs (水饺)",
+    "category": "Chinese Cuisine",
+    "calories": 360,
+    "protein_g": 16,
+    "carbs_g": 44,
+    "fat_g": 13,
+    "serving_size": "8 pieces (200g)",
+    "aliases": [
+      "dumplings",
+      "jiaozi",
+      "水饺",
+      "饺子"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_37",
+    "name": "Teh Tarik (拉茶)",
+    "category": "Beverages",
+    "calories": 140,
+    "protein_g": 3,
+    "carbs_g": 22,
+    "fat_g": 4,
+    "serving_size": "1 cup (250ml)",
+    "aliases": [
+      "teh tarik",
+      "milk tea",
+      "拉茶",
+      "奶茶"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_38",
+    "name": "Iced Milo (冰美禄)",
+    "category": "Beverages",
+    "calories": 190,
+    "protein_g": 5,
+    "carbs_g": 30,
+    "fat_g": 5.5,
+    "serving_size": "1 glass (300ml)",
+    "aliases": [
+      "milo",
+      "iced milo",
+      "milo ais",
+      "冰美禄",
+      "美禄"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_39",
+    "name": "Bubble Milk Tea / Boba (珍珠奶茶)",
+    "category": "Beverages",
+    "calories": 340,
+    "protein_g": 3,
+    "carbs_g": 58,
+    "fat_g": 10,
+    "serving_size": "1 cup (500ml)",
+    "aliases": [
+      "bubble tea",
+      "boba",
+      "milk tea",
+      "珍珠奶茶",
+      "奶茶"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_40",
+    "name": "Kopi O Kosong (黑咖啡无糖)",
+    "category": "Beverages",
+    "calories": 5,
+    "protein_g": 0.3,
+    "carbs_g": 1,
+    "fat_g": 0,
+    "serving_size": "1 cup (240ml)",
+    "aliases": [
+      "kopi o kosong",
+      "black coffee",
+      "americano",
+      "黑咖啡",
+      "咖啡"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_41",
+    "name": "Iced Americano (冰美式咖啡)",
+    "category": "Beverages",
+    "calories": 10,
+    "protein_g": 0.5,
+    "carbs_g": 2,
+    "fat_g": 0,
+    "serving_size": "1 cup (350ml)",
+    "aliases": [
+      "iced americano",
+      "americano",
+      "冰美式",
+      "美式咖啡"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_42",
+    "name": "Matcha Latte (抹茶拿铁)",
+    "category": "Beverages",
+    "calories": 190,
+    "protein_g": 7,
+    "carbs_g": 24,
+    "fat_g": 7,
+    "serving_size": "1 cup (350ml)",
+    "aliases": [
+      "matcha latte",
+      "green tea latte",
+      "抹茶拿铁"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_43",
+    "name": "Unsweetened Soy Milk (无糖豆浆)",
+    "category": "Beverages",
+    "calories": 90,
+    "protein_g": 8,
+    "carbs_g": 5,
+    "fat_g": 4,
+    "serving_size": "1 cup (250ml)",
+    "aliases": [
+      "soy milk",
+      "soya bean",
+      "豆浆",
+      "无糖豆浆"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_44",
+    "name": "100Plus Isotonic Drink (100号)",
+    "category": "Beverages",
+    "calories": 85,
+    "protein_g": 0,
+    "carbs_g": 21,
+    "fat_g": 0,
+    "serving_size": "1 can (325ml)",
+    "aliases": [
+      "100plus",
+      "100 plus",
+      "100号"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_45",
+    "name": "Cheeseburger (芝士汉堡)",
+    "category": "Fast Food",
+    "calories": 310,
+    "protein_g": 16,
+    "carbs_g": 31,
+    "fat_g": 14,
+    "serving_size": "1 burger (120g)",
+    "aliases": [
+      "cheeseburger",
+      "burger",
+      "芝士汉堡",
+      "汉堡"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_46",
+    "name": "Fried Chicken Thigh / Ayam Goreng (炸鸡腿)",
+    "category": "Fast Food",
+    "calories": 290,
+    "protein_g": 21,
+    "carbs_g": 10,
+    "fat_g": 18,
+    "serving_size": "1 piece (130g)",
+    "aliases": [
+      "fried chicken",
+      "ayam goreng",
+      "kfc",
+      "炸鸡",
+      "炸鸡腿"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_47",
+    "name": "French Fries Medium (中份薯条)",
+    "category": "Fast Food",
+    "calories": 340,
+    "protein_g": 4,
+    "carbs_g": 44,
+    "fat_g": 16,
+    "serving_size": "1 medium (115g)",
+    "aliases": [
+      "french fries",
+      "fries",
+      "薯条",
+      "炸薯条"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_48",
+    "name": "Boiled Egg (水煮蛋)",
+    "category": "Breakfast & Protein",
+    "calories": 78,
+    "protein_g": 6.3,
+    "carbs_g": 0.6,
+    "fat_g": 5.3,
+    "serving_size": "1 large egg (50g)",
+    "aliases": [
+      "boiled egg",
+      "egg",
+      "水煮蛋",
+      "鸡蛋"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_49",
+    "name": "Greek Yogurt Plain (原味希腊酸奶)",
+    "category": "Snacks & Dairy",
+    "calories": 100,
+    "protein_g": 17,
+    "carbs_g": 6,
+    "fat_g": 0.7,
+    "serving_size": "1 cup (170g)",
+    "aliases": [
+      "greek yogurt",
+      "yogurt",
+      "希腊酸奶",
+      "酸奶"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_50",
+    "name": "Banana (香蕉)",
+    "category": "Fruits",
+    "calories": 105,
+    "protein_g": 1.3,
+    "carbs_g": 27,
+    "fat_g": 0.4,
+    "serving_size": "1 medium (118g)",
+    "aliases": [
+      "banana",
+      "pisang",
+      "香蕉"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_51",
+    "name": "Apple (苹果)",
+    "category": "Fruits",
+    "calories": 95,
+    "protein_g": 0.5,
+    "carbs_g": 25,
+    "fat_g": 0.3,
+    "serving_size": "1 medium (182g)",
+    "aliases": [
+      "apple",
+      "epal",
+      "苹果"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_52",
+    "name": "Overnight Oats with Chia (奇亚籽隔夜燕麦)",
+    "category": "Breakfast & Protein",
+    "calories": 320,
+    "protein_g": 13,
+    "carbs_g": 45,
+    "fat_g": 9,
+    "serving_size": "1 jar (250g)",
+    "aliases": [
+      "overnight oats",
+      "oatmeal",
+      "oats",
+      "隔夜燕麦",
+      "燕麦"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_53",
+    "name": "Grilled Chicken Breast Salad (烤鸡胸肉沙拉)",
+    "category": "Healthy Bowls",
+    "calories": 330,
+    "protein_g": 36,
+    "carbs_g": 14,
+    "fat_g": 14,
+    "serving_size": "1 bowl (280g)",
+    "aliases": [
+      "chicken salad",
+      "grilled chicken",
+      "沙拉",
+      "鸡胸肉沙拉"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_54",
+    "name": "Steamed White Rice (白米饭)",
+    "category": "Staples",
+    "calories": 205,
+    "protein_g": 4.2,
+    "carbs_g": 45,
+    "fat_g": 0.4,
+    "serving_size": "1 bowl (158g)",
+    "aliases": [
+      "white rice",
+      "steamed rice",
+      "nasi putih",
+      "白饭",
+      "白米饭",
+      "米饭"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_55",
+    "name": "Watermelon (西瓜)",
+    "category": "Fruits",
+    "calories": 46,
+    "protein_g": 0.9,
+    "carbs_g": 11.5,
+    "fat_g": 0.2,
+    "serving_size": "1 cup diced (152g)",
+    "aliases": [
+      "watermelon",
+      "tembikai",
+      "西瓜"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_56",
+    "name": "Grapes (葡萄 / 提子)",
+    "category": "Fruits",
+    "calories": 69,
+    "protein_g": 0.7,
+    "carbs_g": 18,
+    "fat_g": 0.2,
+    "serving_size": "1 cup (100g)",
+    "aliases": [
+      "grape",
+      "grapes",
+      "anggur",
+      "葡萄",
+      "提子"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_57",
+    "name": "Orange (橙子)",
+    "category": "Fruits",
+    "calories": 62,
+    "protein_g": 1.2,
+    "carbs_g": 15.4,
+    "fat_g": 0.2,
+    "serving_size": "1 medium (131g)",
+    "aliases": [
+      "orange",
+      "oren",
+      "橙子",
+      "柳橙"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_58",
+    "name": "Mango (芒果)",
+    "category": "Fruits",
+    "calories": 99,
+    "protein_g": 1.4,
+    "carbs_g": 24.7,
+    "fat_g": 0.6,
+    "serving_size": "1 cup sliced (165g)",
+    "aliases": [
+      "mango",
+      "mangga",
+      "芒果"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_59",
+    "name": "Papaya (木瓜)",
+    "category": "Fruits",
+    "calories": 62,
+    "protein_g": 0.7,
+    "carbs_g": 15.7,
+    "fat_g": 0.4,
+    "serving_size": "1 cup cubed (145g)",
+    "aliases": [
+      "papaya",
+      "betik",
+      "木瓜"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_60",
+    "name": "Pineapple (黄梨 / 凤梨)",
+    "category": "Fruits",
+    "calories": 82,
+    "protein_g": 0.9,
+    "carbs_g": 21.6,
+    "fat_g": 0.2,
+    "serving_size": "1 cup chunks (165g)",
+    "aliases": [
+      "pineapple",
+      "nanas",
+      "黄梨",
+      "凤梨",
+      "菠萝"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_61",
+    "name": "Dragon Fruit (火龙果)",
+    "category": "Fruits",
+    "calories": 60,
+    "protein_g": 1.2,
+    "carbs_g": 13,
+    "fat_g": 0.4,
+    "serving_size": "100g",
+    "aliases": [
+      "dragon fruit",
+      "pitaya",
+      "buah naga",
+      "火龙果"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_62",
+    "name": "Guava (番石榴)",
+    "category": "Fruits",
+    "calories": 68,
+    "protein_g": 2.6,
+    "carbs_g": 14.3,
+    "fat_g": 1,
+    "serving_size": "100g",
+    "aliases": [
+      "guava",
+      "jambu batu",
+      "番石榴"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_63",
+    "name": "Strawberry (草莓)",
+    "category": "Fruits",
+    "calories": 49,
+    "protein_g": 1,
+    "carbs_g": 11.7,
+    "fat_g": 0.5,
+    "serving_size": "1 cup (152g)",
+    "aliases": [
+      "strawberry",
+      "strawberries",
+      "草莓"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_64",
+    "name": "Blueberry (蓝莓)",
+    "category": "Fruits",
+    "calories": 84,
+    "protein_g": 1.1,
+    "carbs_g": 21.4,
+    "fat_g": 0.5,
+    "serving_size": "1 cup (148g)",
+    "aliases": [
+      "blueberry",
+      "blueberries",
+      "蓝莓"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_65",
+    "name": "Kiwi (奇异果 / 猕猴桃)",
+    "category": "Fruits",
+    "calories": 42,
+    "protein_g": 0.8,
+    "carbs_g": 10.1,
+    "fat_g": 0.4,
+    "serving_size": "1 medium (69g)",
+    "aliases": [
+      "kiwi",
+      "kiwifruit",
+      "奇异果",
+      "猕猴桃"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_66",
+    "name": "Pear (梨)",
+    "category": "Fruits",
+    "calories": 101,
+    "protein_g": 0.6,
+    "carbs_g": 27,
+    "fat_g": 0.2,
+    "serving_size": "1 medium (178g)",
+    "aliases": [
+      "pear",
+      "梨",
+      "雪梨"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_67",
+    "name": "Avocado (牛油果)",
+    "category": "Fruits",
+    "calories": 160,
+    "protein_g": 2,
+    "carbs_g": 8.5,
+    "fat_g": 14.7,
+    "serving_size": "1/2 avocado (100g)",
+    "aliases": [
+      "avocado",
+      "牛油果",
+      "鳄梨"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_68",
+    "name": "Durian (榴莲)",
+    "category": "Fruits",
+    "calories": 147,
+    "protein_g": 1.5,
+    "carbs_g": 27.1,
+    "fat_g": 5.3,
+    "serving_size": "100g (2-3 seeds)",
+    "aliases": [
+      "durian",
+      "榴莲"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_69",
+    "name": "Rambutan (红毛丹)",
+    "category": "Fruits",
+    "calories": 68,
+    "protein_g": 0.9,
+    "carbs_g": 16.5,
+    "fat_g": 0.2,
+    "serving_size": "100g (4-5 pcs)",
+    "aliases": [
+      "rambutan",
+      "红毛丹"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_70",
+    "name": "Mangosteen (山竹)",
+    "category": "Fruits",
+    "calories": 73,
+    "protein_g": 0.4,
+    "carbs_g": 17.9,
+    "fat_g": 0.6,
+    "serving_size": "100g (3-4 pcs)",
+    "aliases": [
+      "mangosteen",
+      "manggis",
+      "山竹"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_71",
+    "name": "Lychee (荔枝)",
+    "category": "Fruits",
+    "calories": 66,
+    "protein_g": 0.8,
+    "carbs_g": 16.5,
+    "fat_g": 0.4,
+    "serving_size": "100g (~10 pcs)",
+    "aliases": [
+      "lychee",
+      "laici",
+      "荔枝"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_72",
+    "name": "Honeydew Melon (蜜瓜)",
+    "category": "Fruits",
+    "calories": 64,
+    "protein_g": 1,
+    "carbs_g": 16.1,
+    "fat_g": 0.2,
+    "serving_size": "1 cup (177g)",
+    "aliases": [
+      "honeydew",
+      "melon",
+      "蜜瓜",
+      "哈密瓜"
+    ],
+    "source": "malaysian"
+  }
+]
