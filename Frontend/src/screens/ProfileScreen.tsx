@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Pressable, TextInput, ScrollView, Switch } from 'react-native-web';
 import { useApp } from '../context/AppContext';
 import { useProfileStats } from '../hooks/useProfileStats';
+import { ExportCardModal } from '../components/ExportCardModal';
 import {
   collectPilotEvaluationMetrics,
   formatPilotMetricsCsv,
@@ -71,6 +72,7 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [showExportModal, setShowExportModal] = useState(false);
+  const [showExportCardModal, setShowExportCardModal] = useState(false);
   const [isExportingPilot, setIsExportingPilot] = useState(false);
   const [pilotMetrics, setPilotMetrics] = useState<PilotEvaluationMetrics | null>(null);
 
@@ -368,6 +370,7 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
           { label: 'Connected Health Apps', icon: 'smartphone', desc: 'Apple Health / Health Connect', action: () => showToast('📱 Connected Devices: CalorieSnap Health Sync') },
           { label: 'Privacy & Group Circles', icon: 'shield', desc: isPrivateProfile ? 'Private' : 'Public', action: () => setShowSettingsModal(true) },
           { label: 'Vouchers & My Wallet', icon: 'gift', desc: 'Active student discounts', action: () => onNavigate('Rewards') },
+          { label: 'Export My Card to Other Apps', icon: 'share', desc: 'Share PNG progress card to WhatsApp, X, Telegram', action: () => setShowExportCardModal(true) },
           { label: 'Export Pilot Evaluation Metrics', icon: 'chart', desc: 'Download CSV or JSON report', action: handleOpenExportModal },
           { label: 'Log Out', icon: 'logout', desc: 'Sign out of this device', danger: true, action: handleSignOut },
         ].map((item, i) => (
@@ -815,6 +818,7 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
           </View>
         </View>
       )}
+      <ExportCardModal visible={showExportCardModal} onClose={() => setShowExportCardModal(false)} />
     </Screen>
   );
 }

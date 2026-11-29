@@ -4,6 +4,7 @@ import { useApp, type SocialPost } from '../context/AppContext';
 import { useSocial } from '../hooks/useSocial';
 import type { FeedFilter, FeedTab, Visibility } from '../services/socialService';
 import FeedPostCard, { getFoodTags } from './FeedPostCard';
+import { ExportCardModal } from './ExportCardModal';
 import { Title, Row, Txt, Ring, Post, IconBox, Pill, Card, Btn, c } from '../ui';
 
 // Member 5 · Social → Following and Discover tabs (SCRUM-61).
@@ -47,6 +48,7 @@ export default function SocialFeedTab({ tab }: { tab: FeedTab }) {
   const { showToast } = useApp();
   const feed = useSocial(tab);
   const [selectedChip, setSelectedChip] = useState<ExtendedFilter>('all');
+  const [showExportCard, setShowExportCard] = useState(false);
 
   const notify = (res: { success: boolean; message: string }) => {
     showToast(res.success ? `✅ ${res.message}` : `⚠️ ${res.message}`);
@@ -112,7 +114,12 @@ export default function SocialFeedTab({ tab }: { tab: FeedTab }) {
         </Row>
       ) : null}
 
-      {isFollowing ? <ShareCard onShare={async (caption, v) => notify(await feed.share(caption, v))} /> : null}
+      {isFollowing ? (
+        <ShareCard
+          onShare={async (caption, v) => notify(await feed.share(caption, v))}
+          onExportExternal={() => setShowExportCard(true)}
+        />
+      ) : null}
 
       {/* Discover: search and filters */}
       {!isFollowing ? (
@@ -185,12 +192,20 @@ export default function SocialFeedTab({ tab }: { tab: FeedTab }) {
           <Pill bg={c.green}>✓ You're all caught up with your circle</Pill>
         </View>
       ) : null}
+
+      <ExportCardModal visible={showExportCard} onClose={() => setShowExportCard(false)} />
     </>
   );
 }
 
 // SCRUM-25: share today's progress card, choosing who sees it.
-function ShareCard({ onShare }: { onShare: (caption: string, visibility: Visibility) => Promise<boolean> }) {
+function ShareCard({
+  onShare,
+  onExportExternal,
+}: {
+  onShare: (caption: string, visibility: Visibility) => Promise<boolean>;
+  onExportExternal: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const [caption, setCaption] = useState('');
   const [visibility, setVisibility] = useState<Visibility>('circle');
@@ -199,12 +214,15 @@ function ShareCard({ onShare }: { onShare: (caption: string, visibility: Visibil
   if (!open) {
     return (
       <Card bg={c.yellow} style={{ marginBottom: 16 }}>
-        <Row style={{ justifyContent: 'space-between' }}>
+        <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
           <View style={{ flex: 1, marginRight: 8 }}>
             <Txt w="800">Share today's progress</Txt>
-            <Txt s={11} color={c.mute}>Let your squad cheer you on.</Txt>
+            <Txt s={11} color={c.mute}>Let your squad cheer you on or export to other apps.</Txt>
           </View>
-          <Pill bg={c.card} onPress={() => setOpen(true)}>Share card</Pill>
+          <Row style={{ gap: 6 }}>
+            <Pill bg={c.card} onPress={onExportExternal}>📤 Export to apps</Pill>
+            <Pill bg={c.card} onPress={() => setOpen(true)}>Share card</Pill>
+          </Row>
         </Row>
       </Card>
     );
@@ -263,6 +281,7 @@ function DemoFeed({ tab }: { tab: FeedTab }) {
   const { followingPosts, discoverPosts, toggleLikePost, addPostComment, showToast } = useApp();
   const [demoSearch, setDemoSearch] = useState('');
   const [demoFilter, setDemoFilter] = useState<ExtendedFilter>('all');
+  const [showExportCard, setShowExportCard] = useState(false);
   const isDiscover = tab === 'discover';
 
   const demoPenangExtras: SocialPost[] = isDiscover
@@ -346,9 +365,12 @@ function DemoFeed({ tab }: { tab: FeedTab }) {
           </Row>
         </>
       ) : null}
-      <Txt s={12} color={c.mute} style={{ marginBottom: 12 }}>
-        Showing demo data. Sign in to see your own feed.
-      </Txt>
+      <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 8 }}>
+        <Txt s={12} color={c.mute} style={{ flex: 1 }}>
+          Showing demo data. Sign in to see your own feed.
+        </Txt>
+        <Pill bg={c.yellow} onPress={() => setShowExportCard(true)}>📤 Export card</Pill>
+      </Row>
       {filteredPosts.map((post) => {
         const kcalNum = parseInt(String(post.kcal || '').replace(/[^0-9]/g, ''), 10) || 0;
         const tags = getFoodTags({
@@ -401,6 +423,7 @@ function DemoFeed({ tab }: { tab: FeedTab }) {
           <Txt s={12} color={c.mute} style={{ marginTop: 2 }}>Try another search or filter.</Txt>
         </Card>
       ) : null}
+      <ExportCardModal visible={showExportCard} onClose={() => setShowExportCard(false)} />
     </>
   );
 }
