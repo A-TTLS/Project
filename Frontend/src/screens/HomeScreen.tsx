@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Pressable, TextInput, ScrollView, Image, useWindowDimensions } from 'react-native-web';
 import { useApp, type MealItem, type WeightLogItem } from '../context/AppContext';
-import { loadLocalFoods, searchLocalFoods, LocalFood } from '../services/localFoodSearch';
+import { loadLocalFoods, searchLocalFoods, resolveFoodImageUrl, LocalFood } from '../services/localFoodSearch';
 import { WaterIntakeCard } from '../components/WaterIntakeCard';
 import { StepCounterCard } from '../components/StepCounterCard';
 import { PortionWheelPicker } from '../components/PortionWheelPicker';
@@ -61,37 +61,192 @@ function estimateWorkoutCalories(minutes: number, workoutType: string, weightKg 
   return Math.max(1, Math.round(met * safeWeight * (mins / 60)));
 }
 
-function getMealEmoji(name: string, category: string): string {
+function getMealEmoji(name: string, category?: string): string {
   const n = (name || '').toLowerCase();
 
-  if (n.includes('pizza')) return '🍕';
-  if (n.includes('burger')) return '🍔';
-  if (n.includes('nasi') || n.includes('rice') || n.includes('biryani')) return '🍛';
-  if (n.includes('chicken') || n.includes('ayam') || n.includes('poultry')) return '🍗';
-  if (n.includes('meat') || n.includes('beef') || n.includes('steak') || n.includes('rendang')) return '🥩';
-  if (n.includes('fish') || n.includes('salmon') || n.includes('tuna') || n.includes('ikan') || n.includes('seafood')) return '🐟';
-  if (n.includes('noodle') || n.includes('ramen') || n.includes('mee') || n.includes('pasta') || n.includes('spaghetti')) return '🍜';
-  if (n.includes('soup') || n.includes('oden') || n.includes('stew') || n.includes('broth')) return '🍲';
-  if (n.includes('salad') || n.includes('veggie') || n.includes('sayur') || n.includes('bowl')) return '🥗';
+  // Specific fruits (check before generic fruit/juice)
+  if (n.includes('watermelon') || n.includes('西瓜')) return '🍉';
+  if (n.includes('banana') || n.includes('pisang') || n.includes('香蕉')) return '🍌';
+  if (n.includes('grape') || n.includes('葡萄') || n.includes('提子')) return '🍇';
+  if (n.includes('orange') || n.includes('tangerine') || n.includes('mandarin') || n.includes('橙')) return '🍊';
+  if (n.includes('mango') || n.includes('芒果')) return '🥭';
+  if (n.includes('pineapple') || n.includes('黄梨') || n.includes('凤梨') || n.includes('菠萝')) return '🍍';
+  if (n.includes('strawberry') || n.includes('草莓')) return '🍓';
+  if (n.includes('blueberry') || n.includes('蓝莓')) return '🫐';
+  if (n.includes('kiwi') || n.includes('奇异果') || n.includes('猕猴桃')) return '🥝';
+  if (n.includes('pear') || n.includes('梨')) return '🍐';
+  if (n.includes('avocado') || n.includes('牛油果')) return '🥑';
+  if (
+    n.includes('melon') ||
+    n.includes('honeydew') ||
+    n.includes('蜜瓜') ||
+    n.includes('papaya') ||
+    n.includes('木瓜') ||
+    n.includes('dragon fruit') ||
+    n.includes('火龙果') ||
+    n.includes('guava') ||
+    n.includes('番石榴') ||
+    n.includes('durian') ||
+    n.includes('榴莲') ||
+    n.includes('rambutan') ||
+    n.includes('红毛丹') ||
+    n.includes('mangosteen') ||
+    n.includes('山竹') ||
+    n.includes('lychee') ||
+    n.includes('荔枝')
+  ) {
+    return '🍈';
+  }
+  if (n.includes('apple') || n.includes('苹果') || n.includes('fruit') || n.includes('berry')) return '🍎';
+
+  // Beverages
+  if (
+    n.includes('boba') ||
+    n.includes('bubble') ||
+    n.includes('珍珠奶茶') ||
+    n.includes('milk tea') ||
+    n.includes('teh tarik') ||
+    n.includes('拉茶')
+  ) {
+    return '🧋';
+  }
+  if (
+    n.includes('coffee') ||
+    n.includes('kopi') ||
+    n.includes('latte') ||
+    n.includes('espresso') ||
+    n.includes('cappuccino') ||
+    n.includes('americano') ||
+    n.includes('nescafe') ||
+    n.includes('咖啡') ||
+    n.includes('美式')
+  ) {
+    return '☕';
+  }
+  if (
+    n.includes('milo') ||
+    n.includes('美禄') ||
+    n.includes('matcha') ||
+    n.includes('抹茶') ||
+    n.includes('green tea') ||
+    n.includes('chrysanthemum') ||
+    n.includes('pokka') ||
+    n.includes('soy') ||
+    n.includes('豆浆') ||
+    n.includes('teh') ||
+    n.includes('tea') ||
+    n.includes('茶')
+  ) {
+    return '🍵';
+  }
+  if (
+    n.includes('coca-cola') ||
+    n.includes('coca cola') ||
+    n.includes('coke') ||
+    n.includes('可乐') ||
+    n.includes('fanta') ||
+    n.includes('sprite') ||
+    n.includes('pepsi') ||
+    n.includes('100plus') ||
+    n.includes('100-plus') ||
+    n.includes('100号') ||
+    n.includes('soda') ||
+    n.includes('juice') ||
+    n.includes('smoothie') ||
+    n.includes('water') ||
+    n.includes('drink')
+  ) {
+    return '🥤';
+  }
+
+  // Dim Sum, Breads, Roti & Pastries
+  if (
+    n.includes('siew mai') ||
+    n.includes('har gow') ||
+    n.includes('dumpling') ||
+    n.includes('gyoza') ||
+    n.includes('wantan') ||
+    n.includes('wonton') ||
+    n.includes('烧卖') ||
+    n.includes('虾饺') ||
+    n.includes('水饺') ||
+    n.includes('karipap') ||
+    n.includes('curry puff') ||
+    n.includes('咖喱角')
+  ) {
+    return '🥟';
+  }
+  if (n.includes('char siu bao') || n.includes('bao') || n.includes('pau') || n.includes('叉烧包') || n.includes('包')) {
+    return '🥯';
+  }
+  if (n.includes('egg tart') || n.includes('蛋挞') || n.includes('pie')) return '🥧';
+  if (
+    n.includes('roti') ||
+    n.includes('canai') ||
+    n.includes('prata') ||
+    n.includes('tosai') ||
+    n.includes('thosai') ||
+    n.includes('naan') ||
+    n.includes('chapati') ||
+    n.includes('煎饼') ||
+    n.includes('apam balik')
+  ) {
+    return '🫓';
+  }
+  if (n.includes('croissant')) return '🥐';
   if (n.includes('sandwich') || n.includes('subway') || n.includes('wrap') || n.includes('toast')) return '🥪';
-  if (n.includes('egg') || n.includes('telur') || n.includes('omelet')) return '🍳';
-  if (n.includes('oat') || n.includes('cereal') || n.includes('porridge') || n.includes('bubur')) return '🥣';
-  if (n.includes('bread') || n.includes('roti') || n.includes('canai') || n.includes('croissant')) return '🍞';
-  if (n.includes('coffee') || n.includes('kopi') || n.includes('latte') || n.includes('espresso') || n.includes('cappuccino')) return '☕';
-  if (n.includes('tea') || n.includes('teh') || n.includes('boba') || n.includes('matcha')) return '🧋';
-  if (n.includes('juice') || n.includes('smoothie') || n.includes('water') || n.includes('drink')) return '🥤';
-  if (n.includes('fruit') || n.includes('banana') || n.includes('apple') || n.includes('berry') || n.includes('avocado')) return '🍎';
-  if (n.includes('cake') || n.includes('dessert') || n.includes('donut') || n.includes('cookie') || n.includes('pastry')) return '🍰';
-  if (n.includes('snack') || n.includes('chips') || n.includes('fries') || n.includes('popcorn')) return '🍿';
+  if (n.includes('bread') || n.includes('gardenia') || n.includes('bun')) return '🍞';
+
+  // Snacks & Desserts
+  if (
+    n.includes('oat crunch') ||
+    n.includes('lexus') ||
+    n.includes('oreo') ||
+    n.includes('tam-tam') ||
+    n.includes('tamtam') ||
+    n.includes('cookie') ||
+    n.includes('biscuit') ||
+    n.includes('cracker')
+  ) {
+    return '🍪';
+  }
+  if (n.includes('kitkat') || n.includes('chocolate') || n.includes('wafer')) return '🍫';
+  if (n.includes('super ring') || n.includes('twisties') || n.includes('pretzel')) return '🥨';
+  if (n.includes('fries') || n.includes('薯条')) return '🍟';
+  if (n.includes('donut') || n.includes('pisang goreng')) return '🍩';
+  if (n.includes('cake') || n.includes('dessert') || n.includes('pastry')) return '🍰';
+  if (n.includes('snack') || n.includes('chips') || n.includes('popcorn')) return '🍿';
+
+  // Mains
+  if (n.includes('pizza') || n.includes('披萨')) return '🍕';
+  if (n.includes('burger') || n.includes('汉堡')) return '🍔';
   if (n.includes('sushi')) return '🍣';
   if (n.includes('taco') || n.includes('burrito')) return '🌮';
+  if (n.includes('nasi') || n.includes('rice') || n.includes('biryani') || n.includes('饭')) return '🍛';
+  if (n.includes('chicken') || n.includes('ayam') || n.includes('poultry') || n.includes('鸡')) return '🍗';
+  if (n.includes('satay') || n.includes('沙爹')) return '🍢';
+  if (n.includes('meat') || n.includes('beef') || n.includes('steak') || n.includes('rendang') || n.includes('肉骨茶')) return '🥩';
+  if (n.includes('fish') || n.includes('salmon') || n.includes('tuna') || n.includes('ikan') || n.includes('seafood') || n.includes('鱼')) return '🐟';
+  if (n.includes('noodle') || n.includes('ramen') || n.includes('mee') || n.includes('pasta') || n.includes('spaghetti') || n.includes('面') || n.includes('粿条')) return '🍜';
+  if (n.includes('soup') || n.includes('oden') || n.includes('stew') || n.includes('broth') || n.includes('yong tau foo') || n.includes('酿豆腐') || n.includes('汤')) return '🍲';
+  if (n.includes('salad') || n.includes('veggie') || n.includes('sayur') || n.includes('bowl') || n.includes('沙拉')) return '🥗';
+  if (n.includes('egg') || n.includes('telur') || n.includes('omelet') || n.includes('蛋')) return '🍳';
+  if (n.includes('oat') || n.includes('cereal') || n.includes('porridge') || n.includes('bubur') || n.includes('yogurt') || n.includes('酸奶') || n.includes('燕麦')) return '🥣';
+
+  const cat = (category || '').toLowerCase();
+  if (cat.includes('beverage') || cat.includes('drink')) return '🥤';
+  if (cat.includes('fruit')) return '🍎';
+  if (cat.includes('noodle')) return '🍜';
+  if (cat.includes('rice')) return '🍛';
+  if (cat.includes('dim sum')) return '🥟';
+  if (cat.includes('snack') || cat.includes('bakery') || cat.includes('dairy')) return '🍪';
 
   switch (category) {
     case 'Breakfast': return '🍳';
     case 'Lunch': return '🍱';
     case 'Dinner': return '🍽️';
     case 'Snacks': return '🍎';
-    default: return '🥗';
+    default: return '🍽️';
   }
 }
 
@@ -507,18 +662,19 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
   });
 
   const handleQuickAddMeal = async () => {
-    if (!mealName.trim() || !mealKcal) {
-      showToast('⚠️ Please select or enter a meal name and calories');
+    const parsedKcal = mealKcal.trim() === '' ? NaN : Number(mealKcal);
+    if (!mealName.trim() || !Number.isFinite(parsedKcal) || parsedKcal < 0) {
+      showToast('⚠️ Please select or enter a meal name and calories (0 or more)');
       return;
     }
 
-    const resolvedImg = mealImageUrl || resolveFoodImageUrl(mealName.trim(), mealCategory);
+    const resolvedImg = mealImageUrl || resolveFoodImageUrl(mealName.trim(), mealCategory) || undefined;
 
     await logMeal({
       name: mealName.trim(),
       category: mealCategory,
       meta: `${mealCategory} · ${portionDisplayLabel} · Logged`,
-      kcal: parseInt(mealKcal, 10) || 0,
+      kcal: Math.round(parsedKcal),
       protein: parseFloat(mealProtein) || 0,
       carbs: parseFloat(mealCarbs) || 0,
       fat: parseFloat(mealFat) || 0,
@@ -1437,7 +1593,22 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                                 source={{ uri: item.image_url }}
                                 style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: '#E5E7EB' }}
                               />
-                            ) : null}
+                            ) : (
+                              <View
+                                style={{
+                                  width: 36,
+                                  height: 36,
+                                  borderRadius: 8,
+                                  backgroundColor: '#F3F4F6',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                }}
+                              >
+                                <Txt s={20} style={{ textAlign: 'center', lineHeight: 24 }}>
+                                  {getMealEmoji(item.name, item.category)}
+                                </Txt>
+                              </View>
+                            )}
                             <View style={{ flex: 1 }}>
                               <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
                                 <Txt s={13} w="700" style={{ flex: 1, marginRight: 8 }} numberOfLines={1}>

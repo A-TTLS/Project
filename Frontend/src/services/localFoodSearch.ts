@@ -40,7 +40,7 @@ export function resolveFoodImageUrl(
   name: string,
   category?: string,
   existingUrl?: string | null
-): string {
+): string | null {
   if (existingUrl && existingUrl.trim()) return existingUrl.trim();
 
   const n = `${name || ''} ${category || ''}`.toLowerCase();
@@ -105,61 +105,8 @@ export function resolveFoodImageUrl(
     return '/images/foods/steak.jpg';
   }
 
-  // Crisp inline SVG food illustration for drinks, fruits, dim sum, snacks, etc.
-  let emoji = '🍽️';
-  let bg1 = '#FEF3C7';
-  let bg2 = '#FDE68A';
-
-  if (n.includes('coca-cola') || n.includes('coke') || n.includes('可乐') || n.includes('100plus')) {
-    emoji = '🥤'; bg1 = '#FEE2E2'; bg2 = '#FECACA';
-  } else if (n.includes('boba') || n.includes('bubble') || n.includes('珍珠奶茶') || n.includes('teh tarik') || n.includes('拉茶')) {
-    emoji = '🧋'; bg1 = '#FFEDD5'; bg2 = '#FED7AA';
-  } else if (n.includes('coffee') || n.includes('kopi') || n.includes('americano') || n.includes('咖啡') || n.includes('美式')) {
-    emoji = '☕'; bg1 = '#EFEBE9'; bg2 = '#D7CCC8';
-  } else if (n.includes('milo') || n.includes('美禄') || n.includes('matcha') || n.includes('抹茶') || n.includes('soy') || n.includes('豆浆')) {
-    emoji = '🍵'; bg1 = '#DCFCE7'; bg2 = '#BBF7D0';
-  } else if (n.includes('roti') || n.includes('煎饼') || n.includes('bao') || n.includes('包')) {
-    emoji = '🫓'; bg1 = '#FEF3C7'; bg2 = '#FDE68A';
-  } else if (n.includes('siew mai') || n.includes('har gow') || n.includes('dumpling') || n.includes('烧卖') || n.includes('虾饺') || n.includes('水饺')) {
-    emoji = '🥟'; bg1 = '#FEF9C3'; bg2 = '#FEF08A';
-  } else if (n.includes('egg tart') || n.includes('蛋挞')) {
-    emoji = '🥧'; bg1 = '#FEF3C7'; bg2 = '#FCD34D';
-  } else if (n.includes('yong tau foo') || n.includes('酿豆腐')) {
-    emoji = '🍲'; bg1 = '#E0F2FE'; bg2 = '#BAE6FD';
-  } else if (n.includes('apple') || n.includes('苹果')) {
-    emoji = '🍎'; bg1 = '#FEE2E2'; bg2 = '#FECACA';
-  } else if (n.includes('banana') || n.includes('香蕉')) {
-    emoji = '🍌'; bg1 = '#FEF9C3'; bg2 = '#FEF08A';
-  } else if (n.includes('watermelon') || n.includes('西瓜')) {
-    emoji = '🍉'; bg1 = '#DCFCE7'; bg2 = '#FECDD3';
-  } else if (n.includes('grape') || n.includes('葡萄') || n.includes('提子')) {
-    emoji = '🍇'; bg1 = '#F3E8FF'; bg2 = '#E9D5FF';
-  } else if (n.includes('orange') || n.includes('橙')) {
-    emoji = '🍊'; bg1 = '#FFEDD5'; bg2 = '#FED7AA';
-  } else if (n.includes('mango') || n.includes('芒果')) {
-    emoji = '🥭'; bg1 = '#FEF3C7'; bg2 = '#FDE68A';
-  } else if (n.includes('pineapple') || n.includes('黄梨') || n.includes('凤梨')) {
-    emoji = '🍍'; bg1 = '#FEF9C3'; bg2 = '#FDE047';
-  } else if (n.includes('strawberry') || n.includes('草莓')) {
-    emoji = '🍓'; bg1 = '#FFE4E6'; bg2 = '#FECDD3';
-  } else if (n.includes('blueberry') || n.includes('蓝莓')) {
-    emoji = '🫐'; bg1 = '#DBEAFE'; bg2 = '#BFDBFE';
-  } else if (n.includes('kiwi') || n.includes('奇异果') || n.includes('猕猴桃')) {
-    emoji = '🥝'; bg1 = '#ECFCCB'; bg2 = '#D9F99D';
-  } else if (n.includes('pear') || n.includes('梨')) {
-    emoji = '🍐'; bg1 = '#ECFCCB'; bg2 = '#BEF264';
-  } else if (n.includes('avocado') || n.includes('牛油果')) {
-    emoji = '🥑'; bg1 = '#DCFCE7'; bg2 = '#BBF7D0';
-  } else if (n.includes('melon') || n.includes('蜜瓜') || n.includes('papaya') || n.includes('木瓜') || n.includes('dragon') || n.includes('火龙果') || n.includes('guava') || n.includes('durian') || n.includes('榴莲') || n.includes('rambutan') || n.includes('mangosteen') || n.includes('lychee') || n.includes('荔枝')) {
-    emoji = '🍈'; bg1 = '#DCFCE7'; bg2 = '#FEF3C7';
-  } else if (n.includes('salad') || n.includes('沙拉')) {
-    emoji = '🥗'; bg1 = '#DCFCE7'; bg2 = '#BBF7D0';
-  } else if (n.includes('oat') || n.includes('燕麦') || n.includes('yogurt') || n.includes('酸奶')) {
-    emoji = '🥣'; bg1 = '#E0F2FE'; bg2 = '#BAE6FD';
-  }
-
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg1}"/><stop offset="100%" stop-color="${bg2}"/></linearGradient></defs><rect width="120" height="120" rx="20" fill="url(#g)"/><text x="60" y="74" font-size="56" text-anchor="middle">${emoji}</text></svg>`;
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+  // Return null when no real photo exists so UI falls back to the emoji icon.
+  return null;
 }
 
 /** Helper to parse CSV formatted text in browser without external dependencies */
