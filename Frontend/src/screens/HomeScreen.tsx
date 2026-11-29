@@ -13,7 +13,6 @@ import {
   Pill,
   Avatar,
   IconBox,
-  SectionHead,
   Btn,
   TwoToneCalorieRing,
   Icon,
@@ -154,12 +153,14 @@ function AnimatedWorkoutIcon({ active }: { active: boolean }) {
         fill="none"
         style={{ overflow: 'visible' }}
       >
+        {/* Subtle peak energy sparks */}
         <g className="cs-workout-spark" style={{ animationDuration: dur }}>
           <line x1="14" y1="1.8" x2="14" y2="4" stroke="#E11D48" strokeWidth="1.5" strokeLinecap="round" />
           <line x1="10.2" y1="3.2" x2="11.5" y2="4.9" stroke="#FB7185" strokeWidth="1.4" strokeLinecap="round" />
           <line x1="17.8" y1="3.2" x2="16.5" y2="4.9" stroke="#FB7185" strokeWidth="1.4" strokeLinecap="round" />
         </g>
 
+        {/* Torso & head with gentle press brace */}
         <g className="cs-workout-torso" style={{ animationDuration: dur }}>
           <circle cx="14" cy="14" r="2.3" fill="#7F1D1D" />
           <path d="M10.2 18.2 C10.2 16.5, 17.8 16.5, 17.8 18.2 L17.1 24.5 L10.9 24.5 Z" fill="#9F1239" />
@@ -167,6 +168,7 @@ function AnimatedWorkoutIcon({ active }: { active: boolean }) {
           <path d="M17.6 18 L21.8 15.5" stroke="#9F1239" strokeWidth="2.1" strokeLinecap="round" />
         </g>
 
+        {/* Forearms synced with dumbbell press height */}
         <g className="cs-workout-arm" style={{ transformOrigin: '6.2px 15.5px', animationDuration: dur }}>
           <line x1="6.2" y1="15.5" x2="6.2" y2="9.5" stroke="#7F1D1D" strokeWidth="2.1" strokeLinecap="round" />
         </g>
@@ -174,6 +176,7 @@ function AnimatedWorkoutIcon({ active }: { active: boolean }) {
           <line x1="21.8" y1="15.5" x2="21.8" y2="9.5" stroke="#7F1D1D" strokeWidth="2.1" strokeLinecap="round" />
         </g>
 
+        {/* Dumbbells pressing up and down */}
         <g className="cs-workout-lift" style={{ animationDuration: dur }}>
           <line x1="2.9" y1="9.5" x2="9.5" y2="9.5" stroke="#5C362C" strokeWidth="1.8" strokeLinecap="round" />
           <rect x="2.1" y="7.1" width="1.9" height="4.8" rx="0.8" fill="#E11D48" />
@@ -238,9 +241,11 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
   const [weightInputKg, setWeightInputKg] = useState('');
   const [weightInputNote, setWeightInputNote] = useState('');
 
+  // Steps Modal State
   const [showStepsModal, setShowStepsModal] = useState(false);
   const [stepsInput, setStepsInput] = useState('1500');
 
+  // Workout Modal State
   const [showWorkoutModal, setShowWorkoutModal] = useState(false);
   const [workoutInputMins, setWorkoutInputMins] = useState('30');
   const [workoutInputKcal, setWorkoutInputKcal] = useState(() =>
@@ -352,11 +357,10 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
     fat: number;
     servingSize: string;
   } | null>(null);
-  const [portionMode, setPortionMode] = useState<'fractions' | 'grams' | 'custom'>('fractions');
+  const [portionMode, setPortionMode] = useState<'fractions' | 'grams'>('fractions');
   const [portionMultiplier, setPortionMultiplier] = useState<number>(1.0);
   const [selectedFraction, setSelectedFraction] = useState<string>('1');
   const [selectedGrams, setSelectedGrams] = useState<number | null>(null);
-  const [customServingText, setCustomServingText] = useState<string>('');
 
   // Delete Meal Confirmation State
   const [mealToDelete, setMealToDelete] = useState<MealItem | null>(null);
@@ -424,18 +428,10 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
     recalculateFromBase(mult);
   };
 
-  const handleCustomServingChange = (text: string) => {
-    setCustomServingText(text);
-  };
-
   const portionDisplayLabel =
     portionMode === 'fractions'
-      ? `${selectedFraction} serving (${portionMultiplier}x)`
-      : portionMode === 'grams'
-        ? `${selectedGrams || 100}g (${portionMultiplier}x)`
-        : customServingText.trim()
-          ? `${customServingText} (${portionMultiplier}x)`
-          : `${portionMultiplier}x serving`;
+      ? `${selectedFraction || '1'} serving (${Math.round(portionMultiplier * 100) / 100}x)`
+      : `${selectedGrams || 100}g (${Math.round(portionMultiplier * 100) / 100}x)`;
 
   const handleMealNameChange = (text: string) => {
     setMealName(text);
@@ -483,8 +479,8 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
     Array.isArray(weightHistory) && weightHistory.length > 0
       ? weightHistory
       : safeCurrentWeight > 0
-      ? [{ id: 'current-only', weightKg: safeCurrentWeight, recordedAt: new Date().toISOString() }]
-      : [];
+        ? [{ id: 'current-only', weightKg: safeCurrentWeight, recordedAt: new Date().toISOString() }]
+        : [];
   const hasMultipleWeightPoints = realWeightSeries.length >= 2;
   const weightSparkPath = buildRealWeightSparkline(realWeightSeries);
 
@@ -515,20 +511,14 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
       return;
     }
 
-    const finalName = mealName.trim();
-    const finalKcal = parseInt(mealKcal, 10) || 0;
-    const finalProtein = parseFloat(mealProtein) || 0;
-    const finalCarbs = parseFloat(mealCarbs) || 0;
-    const finalFat = parseFloat(mealFat) || 0;
-
     await logMeal({
-      name: finalName,
+      name: mealName.trim(),
       category: mealCategory,
       meta: `${mealCategory} · ${portionDisplayLabel} · Logged`,
-      kcal: finalKcal,
-      protein: finalProtein,
-      carbs: finalCarbs,
-      fat: finalFat,
+      kcal: parseInt(mealKcal, 10) || 0,
+      protein: parseFloat(mealProtein) || 0,
+      carbs: parseFloat(mealCarbs) || 0,
+      fat: parseFloat(mealFat) || 0,
       portionMultiplier,
     });
 
@@ -539,7 +529,6 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
     setMealCarbs('');
     setMealFat('');
     setBaseNutrients(null);
-    setCustomServingText('');
     setPortionMultiplier(1.0);
     setSelectedFraction('1');
     setSelectedGrams(null);
@@ -898,7 +887,14 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
               style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 8 }}
             >
               <svg width="52" height="52" viewBox="0 0 56 56" style={{ transform: 'rotate(-90deg)', flexShrink: 0 }}>
-                <circle cx="28" cy="28" r={ringRadius} fill="none" stroke="#B6DFAB" strokeWidth="5" />
+                <circle
+                  cx="28"
+                  cy="28"
+                  r={ringRadius}
+                  fill="none"
+                  stroke="#B6DFAB"
+                  strokeWidth="5"
+                />
                 <circle
                   cx="28"
                   cy="28"
@@ -980,116 +976,120 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
       </View>
 
       {/* Today's Meals Section */}
-      <SectionHead
-        title="Today's Meals"
-        right={`${todayMeals.length} logged`}
-      />
+      <View style={{ marginBottom: 24 }}>
+        <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+          <Txt s={18} w="800">Today's Meals</Txt>
+          <Txt s={12} color={c.mute}>{todayMeals.length} logged</Txt>
+        </Row>
 
-      <Row style={{ gap: 8, marginBottom: 12 }}>
-        <Btn
-          bg={c.yellow}
-          onPress={() => onNavigate('Scan')}
-          style={{ flex: 1, height: 42, borderRadius: 12 }}
-        >
-          <Row style={{ gap: 6, justifyContent: 'center' }}>
-            <Icon name="camera" size={16} color={c.ink} />
-            <Txt s={13} w="700">AI Camera Snap</Txt>
-          </Row>
-        </Btn>
-        <Btn
-          bg={c.card}
-          onPress={() => setShowAddMealModal(true)}
-          style={{ flex: 1, height: 42, borderRadius: 12, borderWidth: 1, borderColor: c.line }}
-        >
-          <Row style={{ gap: 6, justifyContent: 'center' }}>
-            <Icon name="plus" size={14} color={c.ink} />
-            <Txt s={13} w="700">Manual Entry</Txt>
-          </Row>
-        </Btn>
-      </Row>
-
-      {/* Meals List */}
-      <View style={{ gap: 10, marginBottom: 24 }}>
-        {todayMeals.map((meal: any) => (
-          <Card key={meal.id} style={{ padding: 14 }}>
-            <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-              <Row style={{ alignItems: 'center', gap: 10, flex: 1 }}>
-                <View
-                  style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: 14,
-                    backgroundColor:
-                      meal.category === 'Breakfast'
-                        ? '#FFEFA0'
-                        : meal.category === 'Lunch'
-                          ? '#DDF0D3'
-                          : meal.category === 'Dinner'
-                            ? '#D8EDF8'
-                            : '#FBDAD6',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                  }}
-                >
-                  {meal.imageUrl || meal.image ? (
-                    <Image
-                      source={{ uri: meal.imageUrl || meal.image }}
-                      style={{ width: 44, height: 44, borderRadius: 14, objectFit: 'cover' as const }}
-                    />
-                  ) : (
-                    <Txt s={22} style={{ textAlign: 'center', lineHeight: 26 }}>
-                      {getMealEmoji(meal.name, meal.category)}
-                    </Txt>
-                  )}
-                </View>
-
-                <View style={{ flex: 1 }}>
-                  <Txt w="700">{meal.name}</Txt>
-                  <Txt s={11} color={c.mute}>
-                    {meal.meta || meal.category} · P: {meal.protein ?? 0}g · C: {meal.carbs ?? 0}g · F: {meal.fat ?? 0}g
-                  </Txt>
-                </View>
-              </Row>
-
-              <Row style={{ alignItems: 'center', gap: 6 }}>
-                <Txt s={15} w="800">{meal.kcal} <Txt s={11} color={c.mute}>kcal</Txt></Txt>
-                <Pressable
-                  accessibilityLabel={`Edit ${meal.name}`}
-                  onPress={() => {
-                    setEditingMeal(meal);
-                    if (typeof setCapturedMeal === 'function') {
-                      setCapturedMeal(meal);
-                    }
-                    onNavigate('Scan');
-                  }}
-                  style={{
-                    padding: 6,
-                    borderRadius: 8,
-                    backgroundColor: '#F3F4F6',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <Icon name="edit" size={15} color={c.ink} />
-                </Pressable>
-                <Pressable
-                  accessibilityLabel={`Delete ${meal.name}`}
-                  onPress={() => setMealToDelete(meal)}
-                  style={{
-                    padding: 6,
-                    borderRadius: 8,
-                    backgroundColor: '#FEE2E2',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <Icon name="trash" size={15} color="#DC2626" />
-                </Pressable>
-              </Row>
+        <Row style={{ gap: 8, marginBottom: 12 }}>
+          <Btn
+            bg={c.yellow}
+            onPress={() => onNavigate('Scan')}
+            style={{ flex: 1, height: 42, borderRadius: 12 }}
+          >
+            <Row style={{ gap: 6, justifyContent: 'center' }}>
+              <Icon name="camera" size={16} color={c.ink} />
+              <Txt s={13} w="700">AI Camera Snap</Txt>
             </Row>
-          </Card>
-        ))}
+          </Btn>
+          <Btn
+            bg={c.card}
+            onPress={() => setShowAddMealModal(true)}
+            style={{ flex: 1, height: 42, borderRadius: 12, borderWidth: 1, borderColor: c.line }}
+          >
+            <Row style={{ gap: 6, justifyContent: 'center' }}>
+              <Icon name="plus" size={14} color={c.ink} />
+              <Txt s={13} w="700">Manual Entry</Txt>
+            </Row>
+          </Btn>
+        </Row>
 
-        {todayMeals.length === 0 && (
+        {todayMeals && todayMeals.length > 0 ? (
+          <View style={{ gap: 10 }}>
+            {todayMeals.map((meal: any, idx: number) => (
+              <Card key={meal.id || idx} style={{ padding: 14 }}>
+                <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Row style={{ alignItems: 'center', gap: 12, flex: 1 }}>
+                    <View
+                      style={{
+                        width: 44,
+                        height: 44,
+                        borderRadius: 14,
+                        backgroundColor:
+                          meal.category === 'Breakfast'
+                            ? '#FFEFA0'
+                            : meal.category === 'Lunch'
+                              ? '#DDF0D3'
+                              : meal.category === 'Dinner'
+                                ? '#D8EDF8'
+                                : '#FBDAD6',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {meal.imageUrl || meal.image ? (
+                        <Image
+                          source={{ uri: meal.imageUrl || meal.image }}
+                          style={{ width: 44, height: 44, borderRadius: 14, objectFit: 'cover' as const }}
+                        />
+                      ) : (
+                        <Txt s={22} style={{ textAlign: 'center', lineHeight: 26 }}>
+                          {getMealEmoji(meal.name, meal.category)}
+                        </Txt>
+                      )}
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Txt w="700">{meal.name}</Txt>
+                      <Txt s={11} color={c.mute}>
+                        {meal.meta || meal.category} · P: {meal.protein ?? 0}g · C: {meal.carbs ?? 0}g · F: {meal.fat ?? 0}g
+                      </Txt>
+                    </View>
+                  </Row>
+
+                  <Row style={{ alignItems: 'center', gap: 6 }}>
+                    <Txt s={15} w="800">{meal.kcal} <Txt s={11} color={c.mute}>kcal</Txt></Txt>
+                    {typeof setEditingMeal === 'function' && (
+                      <Pressable
+                        accessibilityLabel={`Edit ${meal.name}`}
+                        onPress={() => {
+                          setEditingMeal(meal);
+                          if (typeof setCapturedMeal === 'function') {
+                            setCapturedMeal(meal);
+                          }
+                          onNavigate('Scan');
+                        }}
+                        style={{
+                          padding: 6,
+                          borderRadius: 8,
+                          backgroundColor: '#F3F4F6',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Icon name="edit" size={15} color={c.ink} />
+                      </Pressable>
+                    )}
+                    {typeof deleteMeal === 'function' && meal.id && (
+                      <Pressable
+                        accessibilityLabel={`Delete ${meal.name}`}
+                        onPress={() => setMealToDelete(meal)}
+                        style={{
+                          padding: 6,
+                          borderRadius: 8,
+                          backgroundColor: '#FEE2E2',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Icon name="trash" size={15} color="#DC2626" />
+                      </Pressable>
+                    )}
+                  </Row>
+                </Row>
+              </Card>
+            ))}
+          </View>
+        ) : (
           <Card style={{ alignItems: 'center', paddingVertical: 32 }}>
             <Icon name="camera" size={32} color={c.mute} />
             <Txt s={15} w="700" style={{ marginTop: 8 }}>No meals logged yet today</Txt>
@@ -1364,7 +1364,15 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                 }}
                 placeholder="e.g. Nasi Lemak"
                 placeholderTextColor="#9CA3AF"
-                style={{ borderWidth: 1, borderColor: c.line, borderRadius: 12, padding: 10, fontSize: 14, backgroundColor: '#FFFFFF', color: '#1E293B' }}
+                style={{
+                  borderWidth: 1,
+                  borderColor: c.line,
+                  borderRadius: 12,
+                  padding: 10,
+                  fontSize: 14,
+                  backgroundColor: '#FFFFFF',
+                  color: '#1E293B',
+                }}
               />
               {showSuggestions && (
                 <View
@@ -1448,85 +1456,28 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
               )}
             </View>
 
-            {/* Mobile-Friendly Scroll Wheel Portion Picker */}
-            {portionMode !== 'custom' ? (
-              <PortionWheelPicker
-                mode={portionMode}
-                onModeChange={(m) => {
-                  setPortionMode(m);
-                  if (m === 'grams' && !selectedGrams) {
-                    handleSelectGrams(100);
-                  }
-                }}
-                fractionValue={portionMultiplier}
-                onFractionChange={(opt) => handleSelectFraction(opt.label, opt.value)}
-                gramsValue={selectedGrams || 100}
-                onGramsChange={(g) => handleSelectGrams(g)}
-                baseServingLabel={baseNutrients?.servingSize}
-              />
-            ) : (
-              <View style={{ gap: 8, backgroundColor: '#F8FAFC', padding: 12, borderRadius: 14, borderWidth: 1, borderColor: '#E2E8F0' }}>
-                <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Txt s={12} w="700" color={c.ink}>Custom Portion</Txt>
-                  <Pressable onPress={() => setPortionMode('fractions')}>
-                    <Txt s={11} w="700" color={c.ink}>Back to Wheel</Txt>
-                  </Pressable>
-                </Row>
-                <Row style={{ gap: 8, alignItems: 'center' }}>
-                  <TextInput
-                    value={customServingText}
-                    onChangeText={handleCustomServingChange}
-                    placeholder="1 plate"
-                    placeholderTextColor="#9CA3AF"
-                    style={{
-                      flex: 1,
-                      borderWidth: 1,
-                      borderColor: c.line,
-                      borderRadius: 10,
-                      padding: 8,
-                      fontSize: 13,
-                      color: '#1E293B',
-                      backgroundColor: '#FFFFFF',
-                    }}
-                  />
-                  <View style={{ width: 120, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <TextInput
-                      value={portionMultiplier ? String(portionMultiplier) : ''}
-                      onChangeText={(val: string) => {
-                        const num = parseFloat(val);
-                        if (!isNaN(num) && num > 0) {
-                          setPortionMultiplier(num);
-                          recalculateFromBase(num);
-                        }
-                      }}
-                      inputMode="decimal"
-                      placeholder="1.0"
-                      placeholderTextColor="#9CA3AF"
-                      style={{
-                        flex: 1,
-                        borderWidth: 1,
-                        borderColor: c.line,
-                        borderRadius: 10,
-                        padding: 8,
-                        fontSize: 13,
-                        textAlign: 'center',
-                        color: '#1E293B',
-                        backgroundColor: '#FFFFFF',
-                      }}
-                    />
-                    <Txt s={11} color={c.mute}>x mult</Txt>
-                  </View>
-                </Row>
-              </View>
-            )}
+            <PortionWheelPicker
+              mode={portionMode}
+              onModeChange={(m) => {
+                setPortionMode(m);
+                if (m === 'grams' && !selectedGrams) {
+                  handleSelectGrams(100);
+                }
+              }}
+              fractionValue={portionMultiplier}
+              onFractionChange={(opt) => handleSelectFraction(opt.label, opt.value)}
+              gramsValue={selectedGrams || 100}
+              onGramsChange={(g) => handleSelectGrams(g)}
+              baseServingLabel={baseNutrients?.servingSize}
+            />
 
             <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
               <Txt s={11} color={c.mute}>
                 Portion: <Txt s={11} w="700" color={c.ink}>{portionDisplayLabel}</Txt>
               </Txt>
-              <Txt s={11} color="#059669" w="700">
-                ⚡ Live Recalculating
-              </Txt>
+              {baseNutrients ? (
+                <Txt s={11} color="#059669" w="700">⚡ Live Recalculating</Txt>
+              ) : null}
             </Row>
 
             <View style={{ gap: 6 }}>
@@ -1560,7 +1511,15 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                 inputMode="numeric"
                 placeholder="520"
                 placeholderTextColor="#9CA3AF"
-                style={{ borderWidth: 1, borderColor: c.line, borderRadius: 12, padding: 10, fontSize: 14, color: '#1E293B', backgroundColor: '#FFFFFF' }}
+                style={{
+                  borderWidth: 1,
+                  borderColor: c.line,
+                  borderRadius: 12,
+                  padding: 10,
+                  fontSize: 14,
+                  color: '#1E293B',
+                  backgroundColor: '#FFFFFF',
+                }}
               />
             </View>
 
@@ -1573,7 +1532,15 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                   inputMode="decimal"
                   placeholder="14"
                   placeholderTextColor="#9CA3AF"
-                  style={{ borderWidth: 1, borderColor: c.line, borderRadius: 10, padding: 8, fontSize: 13, color: '#1E293B', backgroundColor: '#FFFFFF' }}
+                  style={{
+                    borderWidth: 1,
+                    borderColor: c.line,
+                    borderRadius: 10,
+                    padding: 8,
+                    fontSize: 13,
+                    color: '#1E293B',
+                    backgroundColor: '#FFFFFF',
+                  }}
                 />
               </View>
               <View style={{ flex: 1, gap: 4 }}>
@@ -1584,7 +1551,15 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                   inputMode="decimal"
                   placeholder="68"
                   placeholderTextColor="#9CA3AF"
-                  style={{ borderWidth: 1, borderColor: c.line, borderRadius: 10, padding: 8, fontSize: 13, color: '#1E293B', backgroundColor: '#FFFFFF' }}
+                  style={{
+                    borderWidth: 1,
+                    borderColor: c.line,
+                    borderRadius: 10,
+                    padding: 8,
+                    fontSize: 13,
+                    color: '#1E293B',
+                    backgroundColor: '#FFFFFF',
+                  }}
                 />
               </View>
               <View style={{ flex: 1, gap: 4 }}>
@@ -1595,7 +1570,15 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                   inputMode="decimal"
                   placeholder="21"
                   placeholderTextColor="#9CA3AF"
-                  style={{ borderWidth: 1, borderColor: c.line, borderRadius: 10, padding: 8, fontSize: 13, color: '#1E293B', backgroundColor: '#FFFFFF' }}
+                  style={{
+                    borderWidth: 1,
+                    borderColor: c.line,
+                    borderRadius: 10,
+                    padding: 8,
+                    fontSize: 13,
+                    color: '#1E293B',
+                    backgroundColor: '#FFFFFF',
+                  }}
                 />
               </View>
             </Row>
