@@ -16,15 +16,18 @@ interface LoginPageProps {
   onSignedIn: (email: string) => void;
   onGoToRegister: () => void;
   onGoBack: () => void;
+  onForgotPassword?: () => void;
 }
 
 export default function LoginPage({
   onSignedIn,
   onGoToRegister,
   onGoBack,
+  onForgotPassword,
 }: LoginPageProps) {
   const { width } = useWindowDimensions();
   const isWide = width >= 640;
+  const isCompact = width < 440;
   const { setCurrentUser, reloadUserData } = useApp();
 
   // Clean empty inputs - allowing the user to type their real info!
@@ -95,14 +98,14 @@ export default function LoginPage({
   };
 
   return (
-    <View style={styles.screen}>
-      <View style={[styles.card, isWide && styles.cardWide]}>
+    <View style={[styles.screen, isCompact && { padding: 12 }]}>
+      <View style={[styles.card, isWide && styles.cardWide, isCompact && { padding: 20, borderRadius: 22 }]}>
         {/* Header / Brand */}
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"
             onPress={onGoBack}
-            style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
+            style={({ pressed }: { pressed: boolean }) => [styles.backBtn, pressed && styles.pressed]}
           >
             <Icon name="arrowLeft" size={18} />
           </Pressable>
@@ -192,6 +195,11 @@ export default function LoginPage({
                 <Icon name="eyeOff" size={18} />
               </Pressable>
             </View>
+            {onForgotPassword && (
+              <Pressable accessibilityRole="link" onPress={onForgotPassword} style={styles.forgotBtn}>
+                <Text style={styles.switchLink}>Forgot password?</Text>
+              </Pressable>
+            )}
           </View>
 
           <ActionButton
@@ -215,7 +223,7 @@ export default function LoginPage({
             accessibilityRole="button"
             disabled={isGoogleLoading}
             onPress={handleGoogleSignIn}
-            style={({ pressed }) => [styles.oauthBtn, pressed && styles.pressed]}
+            style={({ pressed }: { pressed: boolean }) => [styles.oauthBtn, pressed && styles.pressed]}
           >
             {isGoogleLoading ? (
               <ActivityIndicator color={colors.ink} size="small" />
@@ -230,7 +238,7 @@ export default function LoginPage({
           <Pressable
             accessibilityRole="button"
             onPress={() => setMessage({ type: "info", text: "Apple Sign-In is configured for iOS devices." })}
-            style={({ pressed }) => [styles.oauthBtn, pressed && styles.pressed]}
+            style={({ pressed }: { pressed: boolean }) => [styles.oauthBtn, pressed && styles.pressed]}
           >
             <Icon name="apple" size={18} />
             <Text style={styles.oauthBtnText}>Apple</Text>
@@ -250,6 +258,10 @@ export default function LoginPage({
 }
 
 const styles = StyleSheet.create({
+  forgotBtn: {
+    alignSelf: "flex-end",
+    cursor: "pointer" as unknown as undefined,
+  },
   screen: {
     minHeight: "100vh",
     width: "100%",
@@ -381,6 +393,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    minWidth: 1,
     fontSize: 14,
     color: colors.ink,
     outlineStyle: "none" as unknown as undefined,

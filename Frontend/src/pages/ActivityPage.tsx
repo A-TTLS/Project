@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native-web";
 import { authService, type ActivityLevel, type UserMeasurements } from "../services/authService";
+import { calculateNutritionTargets } from "../services/nutritionService";
 import { useApp } from "../context/AppContext";
 import {
   ActionButton,
@@ -29,8 +30,8 @@ const levels: LevelOption[] = [
 ];
 
 /**
- * Mifflin-St Jeor formula calculating resting basal metabolic rate (BMR)
- * multiplied by physical activity level (PAL).
+ * Mifflin-St Jeor BMR * Physical Activity Level (PAL) with RiceCal's tapered
+ * weight-goal pace (0.5 kg/wk loss / 0.25 kg/wk gain, 0.5 kg deadband, sex floors).
  */
 export function estimateTarget(m: UserMeasurements, level: ActivityLevel) {
   const imperial = m.units === "imperial";
@@ -43,19 +44,20 @@ export function estimateTarget(m: UserMeasurements, level: ActivityLevel) {
   const targetKg = targetVal / (imperial ? 2.20462 : 1);
   const cm = heightVal / (imperial ? 0.393701 : 1);
 
-  const offset = m.gender === "Male" ? 5 : m.gender === "Female" ? -161 : -78;
-  const bmr = 10 * kg + 6.25 * cm - 5 * ageVal + offset;
-  const factor = levels.find((l) => l.id === level)?.factor || 1.375;
-
-  // Small caloric deficit or surplus based on target goal
-  const adjust = targetKg < kg ? -250 : targetKg > kg ? 250 : 0;
-  const kcal = Math.max(1200, Math.round((bmr * factor + adjust) / 10) * 10);
+  const res = calculateNutritionTargets({
+    gender: m.gender || "Other",
+    age: ageVal,
+    weightKg: kg,
+    heightCm: cm,
+    activityLevel: level,
+    targetWeightKg: targetKg,
+  });
 
   return {
-    kcal,
-    carbs: Math.round((kcal * 0.5) / 4), // 50% calories from carbs (4 kcal/g)
-    protein: Math.round((kcal * 0.25) / 4), // 25% calories from protein (4 kcal/g)
-    fat: Math.round((kcal * 0.25) / 9), // 25% calories from fat (9 kcal/g)
+    kcal: res.dailyCalories,
+    carbs: res.carbsGrams,
+    protein: res.proteinGrams,
+    fat: res.fatGrams,
   };
 }
 
@@ -75,7 +77,7 @@ export default function ActivityPage({
   onComplete,
 }: ActivityPageProps) {
   const [isSaving, setIsSaving] = useState(false);
-  const { updateProfile, reloadUserData } = useApp();
+  const { updateProfile, reloadUserData, setHasCompletedOnboarding } = useApp();
   const target = estimateTarget(measurements, level);
 
   const macros = [
@@ -101,6 +103,8 @@ export default function ActivityPage({
       carbsGoal: target.carbs,
       fatGoal: target.fat,
     });
+    setHasCompletedOnboarding(true);
+    try { localStorage.setItem('caloriesnap_onboarding_completed', 'true'); } catch {}
     await reloadUserData();
     setIsSaving(false);
     onComplete();
@@ -217,6 +221,7 @@ const styles = StyleSheet.create({
   },
   levelCopy: {
     flex: 1,
+    minWidth: 1,
     gap: 2,
   },
   levelTitle: {
@@ -282,7 +287,9 @@ const styles = StyleSheet.create({
   },
   macroRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-around",
+    gap: 10,
     paddingVertical: 4,
   },
   macroItem: {

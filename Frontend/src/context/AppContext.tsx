@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, type ReactNode }
 import { supabase, isSupabaseConfigured } from '../services/supabaseClient';
 import { authService } from '../services/authService';
 import type { VisionRecognitionResult } from '../services/visionService';
+import { weightService, type WeightLog } from '../services/weightService';
 
 export interface CapturedMeal {
   name: string;
@@ -28,6 +29,13 @@ export interface MealItem {
   image?: string;
   imageUrl?: string;
   portionMultiplier?: number;
+}
+
+export interface WeightLogItem {
+  id: string;
+  weightKg: number;
+  recordedAt: string;
+  note?: string | null;
 }
 
 export interface VoucherItem {
@@ -85,11 +93,14 @@ interface AppContextType {
   groupsCount: number;
   currentWeight: number;
   targetWeight: number;
+  weightHistory: WeightLogItem[];
   bmi: number;
   calorieGoal: number;
   proteinGoal: number;
   carbsGoal: number;
   fatGoal: number;
+  hasCompletedOnboarding: boolean | null;
+  setHasCompletedOnboarding: (val: boolean | null) => void;
   setCurrentUser: (u: { id?: string; email?: string; name?: string; username?: string }) => Promise<void>;
   updateProfile: (profile: Partial<{
     name: string;
@@ -113,14 +124,18 @@ interface AppContextType {
   waterMl: number;
   stepsCount: number;
   workoutMins: number;
+  workoutLabel: string;
   todayMeals: MealItem[];
   capturedMeal: CapturedMeal | null;
   setCapturedMeal: (meal: CapturedMeal | null) => void;
   editingMeal: MealItem | null;
   setEditingMeal: (meal: MealItem | null) => void;
   addWater: (amount?: number) => void;
+  addSteps: (amount?: number) => Promise<void>;
+  logWeight: (weightKg: number, note?: string) => Promise<any>;
+  logWorkout: (minutes: number, kcalBurned: number, label?: string) => Promise<void>;
   logMeal: (meal: Omit<MealItem, 'id' | 'logged'>) => Promise<void>;
-  updateMeal: (id: string, updatedFields: Partial<Omit<MealItem, 'id' | 'logged'>>) => Promise<void>;
+  updateMeal: (id: string, updatedFields: Partial<Omit<MealItem, 'id' | 'logged'>>) => Promise<any>;
   deleteMeal: (id: string) => Promise<void>;
 
   // Rewards & Missions
@@ -177,33 +192,36 @@ function getInitialDayState(): {
   steps: number;
   workout: number;
   burned: number;
+  workoutLabel: string;
 } {
   if (typeof window === 'undefined') {
-    return { meals: [], water: 0, steps: 0, workout: 0, burned: 0 };
+    return { meals: [], water: 0, steps: 0, workout: 0, burned: 0, workoutLabel: 'Afternoon strength' };
   }
   try {
     const todayStr = getLocalYYYYMMDD();
     const lastActiveDate = localStorage.getItem('caloriesnap_active_date');
     if (lastActiveDate !== todayStr) {
-      // It's a brand new calendar day! Reset daily caches
       localStorage.setItem('caloriesnap_active_date', todayStr);
       localStorage.removeItem('caloriesnap_today_meals');
       localStorage.removeItem('caloriesnap_today_metrics');
-      return { meals: [], water: 0, steps: 0, workout: 0, burned: 0 };
+      return { meals: [], water: 0, steps: 0, workout: 0, burned: 0, workoutLabel: 'Afternoon strength' };
     }
     const cachedMeals = localStorage.getItem('caloriesnap_today_meals');
     const cachedMetrics = localStorage.getItem('caloriesnap_today_metrics');
     const parsedMeals = cachedMeals ? JSON.parse(cachedMeals) : [];
-    const parsedMetrics = cachedMetrics ? JSON.parse(cachedMetrics) : { water: 0, steps: 0, workout: 0, burned: 0 };
+    const parsedMetrics = cachedMetrics
+      ? JSON.parse(cachedMetrics)
+      : { water: 0, steps: 0, workout: 0, burned: 0, workoutLabel: 'Afternoon strength' };
     return {
       meals: parsedMeals,
       water: parsedMetrics.water || 0,
       steps: parsedMetrics.steps || 0,
       workout: parsedMetrics.workout || 0,
       burned: parsedMetrics.burned || 0,
+      workoutLabel: parsedMetrics.workoutLabel || 'Afternoon strength',
     };
   } catch {
-    return { meals: [], water: 0, steps: 0, workout: 0, burned: 0 };
+    return { meals: [], water: 0, steps: 0, workout: 0, burned: 0, workoutLabel: 'Afternoon strength' };
   }
 }
 
@@ -217,7 +235,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string>(initialCache.email || '');
 
-  // User Profile State (Dynamic, never hardcoded to one specific person!)
+  // User Profile State
   const [userName, setUserName] = useState<string>(
     initialCache.name || initialCache.full_name || 'CalorieSnap User'
   );
@@ -241,6 +259,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [targetWeight, setTargetWeight] = useState<number>(
     Number(initialCache.targetWeight ?? initialCache.target_weight_kg) || 52.0
   );
+  const [weightHistory, setWeightHistory] = useState<WeightLogItem[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const cached = localStorage.getItem('caloriesnap_weight_history');
+      return cached ? JSON.parse(cached) : [];
+    } catch {
+      return [];
+    }
+  });
   const [bmi, setBmi] = useState<number>(() => {
     const w = Number(initialCache.currentWeight ?? initialCache.current_weight_kg) || 55.0;
     const h = (Number(initialCache.height_cm) || 165) / 100;
@@ -260,11 +287,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
     Number(initialCache.fatGoal ?? initialCache.target_fat_g) || 50
   );
 
-  // Daily Metrics (Dynamic per day, cleanly resets to 0 on a new day)
+  // User onboarding completion status
+  const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState<boolean | null>(() => {
+    try {
+      const cached = localStorage.getItem('caloriesnap_onboarding_data');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed.current_weight_kg && parsed.height_cm) return true;
+      }
+    } catch { }
+    return null;
+  });
+
+  // Daily Metrics
   const [burnedKcal, setBurnedKcal] = useState<number>(initialDay.burned);
   const [waterMl, setWaterMl] = useState<number>(initialDay.water);
   const [stepsCount, setStepsCount] = useState<number>(initialDay.steps);
   const [workoutMins, setWorkoutMins] = useState<number>(initialDay.workout);
+  const [workoutLabel, setWorkoutLabel] = useState<string>(initialDay.workoutLabel || 'Afternoon strength');
+  const [weightLogs, setWeightLogs] = useState<WeightLog[]>([]);
+
 
   // Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -273,7 +315,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setToastMessage(null), 3000);
   };
 
-  // Meals List (Dynamic per day, clean start for each new calendar day)
+  // Meals List
   const [todayMeals, setTodayMeals] = useState<MealItem[]>(initialDay.meals);
   const [capturedMeal, setCapturedMeal] = useState<CapturedMeal | null>(null);
   const [editingMeal, setEditingMeal] = useState<MealItem | null>(null);
@@ -389,7 +431,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     { name: 'Chloe Lim', streak: '🔥 1-day streak', pct: '38% of daily goal', slots: 1 },
   ]);
 
-  // Set Current User manually (e.g. upon login/registration)
+  // Set Current User manually
   const setCurrentUser = async (u: { id?: string; email?: string; name?: string; username?: string }) => {
     if (u.id) setUserId(u.id);
     if (u.email) setUserEmail(u.email);
@@ -406,7 +448,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         name: u.name || prev.name,
         username: u.username || prev.username,
       }));
-    } catch {}
+    } catch { }
   };
 
   // Load live Supabase user & data
@@ -423,7 +465,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setUserId(user.id);
       if (user.email) setUserEmail(user.email);
 
-      // Immediately extract full name from auth metadata if present
       const metaFullName = user.user_metadata?.full_name || user.email?.split('@')[0] || 'Student';
       const metaUsername = user.user_metadata?.username || `@${user.email?.split('@')[0] || 'student'}`;
       setUserName(metaFullName);
@@ -437,6 +478,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         .maybeSingle();
 
       if (profile) {
+        const isComplete = Boolean(
+          (profile.height_cm && profile.current_weight_kg) ||
+          (profile.daily_calorie_target && profile.daily_calorie_target !== 1850) ||
+          localStorage.getItem('caloriesnap_onboarding_completed') === 'true'
+        );
+        setHasCompletedOnboarding(isComplete);
+
         if (profile.full_name) setUserName(profile.full_name);
         if (profile.username) {
           const raw = profile.username.startsWith('@') ? profile.username : `@${profile.username}`;
@@ -476,9 +524,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
             streak_days: profile.streak_days,
             snap_points: profile.snap_points,
           }));
-        } catch {}
+        } catch { }
       } else {
-        // Self-heal: ensure profiles row exists in database for this authenticated user
+        setHasCompletedOnboarding(false);
         await supabase.from('profiles').upsert({
           id: user.id,
           email: user.email,
@@ -501,32 +549,42 @@ export function AppProvider({ children }: { children: ReactNode }) {
         .maybeSingle();
 
       if (metrics) {
-        setWaterMl(metrics.water_ml ?? 0);
-        setStepsCount(metrics.steps_count ?? 0);
-        setWorkoutMins(metrics.workout_minutes ?? 0);
-        setBurnedKcal(metrics.workout_calories_burned ?? 0);
+        const wVal = metrics.water_ml ?? 0;
+        const sVal = metrics.steps_count ?? 0;
+        const wkVal = metrics.workout_minutes ?? 0;
+        const bVal = metrics.workout_calories_burned ?? 0;
+        const lblVal = metrics.workout_label || 'Afternoon strength';
+
+        setWaterMl(wVal);
+        setStepsCount(sVal);
+        setWorkoutMins(wkVal);
+        setBurnedKcal(bVal);
+        setWorkoutLabel(lblVal);
+
         try {
           localStorage.setItem('caloriesnap_today_metrics', JSON.stringify({
-            water: metrics.water_ml ?? 0,
-            steps: metrics.steps_count ?? 0,
-            workout: metrics.workout_minutes ?? 0,
-            burned: metrics.workout_calories_burned ?? 0,
+            water: wVal,
+            steps: sVal,
+            workout: wkVal,
+            burned: bVal,
+            workoutLabel: lblVal,
           }));
-        } catch {}
+        } catch { }
       } else {
-        // Clean new day metrics reset
         setWaterMl(0);
         setStepsCount(0);
         setWorkoutMins(0);
         setBurnedKcal(0);
+        setWorkoutLabel('Afternoon strength');
         try {
           localStorage.setItem('caloriesnap_today_metrics', JSON.stringify({
             water: 0,
             steps: 0,
             workout: 0,
             burned: 0,
+            workoutLabel: 'Afternoon strength',
           }));
-        } catch {}
+        } catch { }
       }
 
       // 3. Fetch today's meals within exact local day boundaries
@@ -557,23 +615,53 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setTodayMeals(mapped);
         try {
           localStorage.setItem('caloriesnap_today_meals', JSON.stringify(mapped));
-        } catch {}
+        } catch { }
       } else {
-        // Clean new day with 0 meals logged yet
         setTodayMeals([]);
         try {
           localStorage.setItem('caloriesnap_today_meals', JSON.stringify([]));
-        } catch {}
+        } catch { }
       }
 
-      // 4. Fetch All Public Posts from Supabase social_posts joined with author profile, likes, and comments
+      // 3b. Fetch real weight history logs from Supabase
+      const { data: wLogs } = await supabase
+        .from('weight_logs')
+        .select('id, weight_kg, recorded_at, note')
+        .eq('user_id', user.id)
+        .order('recorded_at', { ascending: true })
+        .limit(30);
+
+      if (wLogs && wLogs.length > 0) {
+        const mappedWeights: WeightLogItem[] = wLogs.map((w: any) => ({
+          id: w.id,
+          weightKg: Number(w.weight_kg),
+          recordedAt: w.recorded_at,
+          note: w.note,
+        }));
+        setWeightHistory(mappedWeights);
+        const latestW = mappedWeights[mappedWeights.length - 1].weightKg;
+        setCurrentWeight(latestW);
+        try {
+          localStorage.setItem('caloriesnap_weight_history', JSON.stringify(mappedWeights));
+        } catch { }
+      } else if (profile?.current_weight_kg) {
+        setWeightHistory([
+          {
+            id: 'initial-profile',
+            weightKg: Number(profile.current_weight_kg),
+            recordedAt: profile.updated_at || new Date().toISOString(),
+          },
+        ]);
+      }
+
+      // 4. Fetch All Public Posts
       await fetchPublicPosts(user.id);
     } catch (err) {
       console.warn('Failed to load user data from Supabase:', err);
     }
   };
 
-  // Helper to fetch all public social posts joined across all accounts
+  // Helper to fetch all public social posts
   const fetchPublicPosts = async (currentUserId?: string | null) => {
     if (!isSupabaseConfigured) return;
     try {
@@ -659,7 +747,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     loadUserData();
 
-    // ─── Realtime Subscription for social_posts across all users ───────────
     let channel: any = null;
     if (isSupabaseConfigured) {
       channel = supabase
@@ -668,14 +755,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
           'postgres_changes',
           { event: '*', schema: 'public', table: 'social_posts' },
           () => {
-            // Re-fetch all public posts whenever any user inserts, updates, or deletes
             void fetchPublicPosts(userId);
           }
         )
         .subscribe();
     }
 
-    // Listen for auth state changes (login, logout, token refresh)
     if (isSupabaseConfigured) {
       const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
         if (session?.user) {
@@ -704,7 +789,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    // Check if the calendar date rolled over while app was in background or open
     const checkDayRollover = () => {
       const todayStr = getLocalYYYYMMDD();
       const lastActiveDate = localStorage.getItem('caloriesnap_active_date');
@@ -718,14 +802,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         try {
           localStorage.removeItem('caloriesnap_today_meals');
           localStorage.removeItem('caloriesnap_today_metrics');
-        } catch {}
+        } catch { }
         void loadUserData();
       }
     };
 
     window.addEventListener('focus', checkDayRollover);
     document.addEventListener('visibilitychange', checkDayRollover);
-    const interval = setInterval(checkDayRollover, 60000); // Check once per minute
+    const interval = setInterval(checkDayRollover, 60000);
 
     return () => {
       window.removeEventListener('focus', checkDayRollover);
@@ -734,14 +818,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // Water Hydration Action (+250ml)
+  // Water Hydration Action (+250ml or undo delta)
   const addWater = async (amount = 250) => {
     const newWater = Math.max(0, waterMl + amount);
     setWaterMl(newWater);
     try {
       const prevMetrics = JSON.parse(localStorage.getItem('caloriesnap_today_metrics') || '{}');
       localStorage.setItem('caloriesnap_today_metrics', JSON.stringify({ ...prevMetrics, water: newWater }));
-    } catch {}
+    } catch { }
     showToast(`💧 ${amount > 0 ? '+' : ''}${amount}ml Water logged (${newWater}ml total)`);
 
     if (isSupabaseConfigured && userId) {
@@ -758,6 +842,143 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  // Steps Action (+steps, persisted to localStorage and Supabase daily_metrics)
+  const addSteps = async (amount = 1000) => {
+    const cleanAmount = Math.round(Number(amount) || 0);
+    if (cleanAmount <= 0) return;
+
+    const newSteps = Math.max(0, stepsCount + cleanAmount);
+    setStepsCount(newSteps);
+
+    try {
+      const prevMetrics = JSON.parse(localStorage.getItem('caloriesnap_today_metrics') || '{}');
+      localStorage.setItem(
+        'caloriesnap_today_metrics',
+        JSON.stringify({ ...prevMetrics, steps: newSteps })
+      );
+    } catch { }
+
+    showToast(`👟 +${cleanAmount.toLocaleString()} steps logged (${newSteps.toLocaleString()} total)`);
+
+    if (isSupabaseConfigured && userId) {
+      try {
+        const todayStr = getLocalYYYYMMDD();
+        await supabase.from('daily_metrics').upsert(
+          {
+            user_id: userId,
+            metric_date: todayStr,
+            steps_count: newSteps,
+          },
+          { onConflict: 'user_id,metric_date' }
+        );
+      } catch (err) {
+        console.warn('Failed to persist steps to Supabase:', err);
+      }
+    }
+  };
+
+  // Log Weight Action (updates currentWeight, BMI, weightHistory, and Supabase weight_logs)
+  const logWeight = async (weightKg: number, note?: string) => {
+    const cleanWeight = Math.round(Number(weightKg) * 10) / 10;
+    if (!cleanWeight || cleanWeight <= 0) return { success: false, error: 'Invalid weight' };
+
+    const tempId = `w_${Date.now()}`;
+    const nowIso = new Date().toISOString();
+    const newEntry: WeightLogItem = {
+      id: tempId,
+      weightKg: cleanWeight,
+      recordedAt: nowIso,
+      note: note?.trim() || null,
+    };
+
+    setCurrentWeight(cleanWeight);
+    const hM = (userHeightCm || 165) / 100;
+    const calculatedBmi = Math.round((cleanWeight / (hM * hM)) * 10) / 10;
+    if (calculatedBmi > 10 && calculatedBmi < 60) setBmi(calculatedBmi);
+
+    setWeightHistory((prev) => {
+      const updated = [...prev, newEntry];
+      try {
+        localStorage.setItem('caloriesnap_weight_history', JSON.stringify(updated));
+      } catch { }
+      return updated;
+    });
+
+    try {
+      const prevCache = JSON.parse(localStorage.getItem('caloriesnap_profile_cache') || '{}');
+      localStorage.setItem(
+        'caloriesnap_profile_cache',
+        JSON.stringify({ ...prevCache, currentWeight: cleanWeight, current_weight_kg: cleanWeight })
+      );
+    } catch { }
+
+    const res = await weightService.logWeight(userId || 'local_user', cleanWeight, note);
+    if (res.success && res.data) {
+      setWeightLogs((prev) => {
+        const withoutOld = prev.filter((l) => l.id !== res.data!.id);
+        const updated = [...withoutOld, res.data!].sort(
+          (a, b) => new Date(a.recorded_at).getTime() - new Date(b.recorded_at).getTime()
+        );
+        return updated;
+      });
+      setWeightHistory((prev) =>
+        prev.map((item) => (item.id === tempId ? { ...item, id: res.data!.id } : item))
+      );
+      showToast(`⚖️ Weight logged: ${cleanWeight.toFixed(1)} kg`);
+    } else {
+      showToast(`⚖️ Weight updated to ${cleanWeight.toFixed(1)} kg`);
+    }
+    return res;
+  };
+
+  // Log Workout Action
+  const logWorkout = async (minutes: number, kcalBurned: number, label = 'Afternoon strength') => {
+    const cleanMins = Math.max(0, Math.round(minutes));
+    const cleanKcal = Math.max(0, Math.round(kcalBurned));
+    if (cleanMins <= 0 && cleanKcal <= 0) return;
+
+    const newWorkoutMins = workoutMins + cleanMins;
+    const newBurnedKcal = burnedKcal + cleanKcal;
+    const cleanLabel = label.trim() || 'Afternoon strength';
+
+    setWorkoutMins(newWorkoutMins);
+    setBurnedKcal(newBurnedKcal);
+    setWorkoutLabel(cleanLabel);
+
+    try {
+      const prevMetrics = JSON.parse(localStorage.getItem('caloriesnap_today_metrics') || '{}');
+      localStorage.setItem(
+        'caloriesnap_today_metrics',
+        JSON.stringify({
+          ...prevMetrics,
+          workout: newWorkoutMins,
+          burned: newBurnedKcal,
+          workoutLabel: cleanLabel,
+        })
+      );
+    } catch { }
+
+    showToast(`💪 Logged ${cleanMins}m (${cleanKcal} kcal burned)`);
+
+    if (isSupabaseConfigured && userId) {
+      try {
+        const todayStr = getLocalYYYYMMDD();
+        await supabase.from('daily_metrics').upsert(
+          {
+            user_id: userId,
+            metric_date: todayStr,
+            workout_minutes: newWorkoutMins,
+            workout_calories_burned: newBurnedKcal,
+            workout_label: cleanLabel,
+          },
+          { onConflict: 'user_id,metric_date' }
+        );
+      } catch (err) {
+        console.warn('Failed to persist workout to Supabase:', err);
+      }
+    }
+  };
+
   // Log Meal Action
   const logMeal = async (newMeal: Omit<MealItem, 'id' | 'logged'>) => {
     const tempId = `m_${Date.now()}`;
@@ -769,12 +990,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       time: newMeal.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
 
-    // 1. Immediately update local state and local storage cache
     setTodayMeals((prev) => {
       const updated = [mealItem, ...prev];
       try {
         localStorage.setItem('caloriesnap_today_meals', JSON.stringify(updated));
-      } catch {}
+      } catch { }
       return updated;
     });
 
@@ -807,7 +1027,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     showToast(`🥗 Logged "${newMeal.name}" (+${newMeal.kcal} kcal)`);
 
-    // 2. Persist to Supabase if configured and authenticated
     if (isSupabaseConfigured && userId) {
       try {
         const { data, error } = await supabase.from('meals').insert({
@@ -828,7 +1047,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             const updated = prev.map((m) => (m.id === tempId ? { ...m, id: data.id } : m));
             try {
               localStorage.setItem('caloriesnap_today_meals', JSON.stringify(updated));
-            } catch {}
+            } catch { }
             return updated;
           });
         }
@@ -845,11 +1064,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
           image_url: postImage,
           calories: newMeal.kcal,
           pct_daily_goal: pct,
-          visibility: 'public', // Explicitly public for Discover feed
+          visibility: 'public',
           created_at: new Date().toISOString(),
         });
 
-        // Trigger feed reload to fetch joined profiles & likes
         void fetchPublicPosts(userId);
       } catch (err) {
         console.warn('Failed to save meal to Supabase:', err);
@@ -863,7 +1081,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const updated = prev.filter((m) => m.id !== id);
       try {
         localStorage.setItem('caloriesnap_today_meals', JSON.stringify(updated));
-      } catch {}
+      } catch { }
       return updated;
     });
     showToast('Meal removed from today.');
@@ -883,7 +1101,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const updatedMeal = { ...existing, ...updatedFields, id: existing.id, logged: existing.logged };
     setTodayMeals((prev) => {
       const updated = prev.map((meal) => meal.id === id ? updatedMeal : meal);
-      try { localStorage.setItem('caloriesnap_today_meals', JSON.stringify(updated)); } catch {}
+      try { localStorage.setItem('caloriesnap_today_meals', JSON.stringify(updated)); } catch { }
       return updated;
     });
     if (isSupabaseConfigured && userId && !id.startsWith('m_')) {
@@ -896,7 +1114,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (error) console.warn('Supabase meal update error:', error.message);
       } catch (error) { console.warn('Failed to update meal in Supabase:', error); }
     }
-    showToast(`Updated "${updatedMeal.name}".`);
+    showToast(`🥗 Updated "${updatedMeal.name}" (${updatedMeal.kcal} kcal)`);
+    return { success: true };
+  };
+
+  // Weight Tracking Actions
+  const fetchWeightLogs = async (timeframe: '7D' | '30D' | 'All' = '7D') => {
+    if (!userId) return weightLogs;
+    const logs = await weightService.fetchWeightLogs(userId, timeframe);
+    setWeightLogs(logs);
+    return logs;
+  };
+
+  const deleteWeightLog = async (id: string) => {
+    const ok = await weightService.deleteWeightLog(id, userId || '');
+    if (ok) {
+      setWeightLogs((prev) => prev.filter((l) => l.id !== id));
+      showToast('Weight log deleted.');
+      return { success: true };
+    }
+    return { success: false, error: 'Failed to delete weight log' };
   };
 
   // Profile Update Action
@@ -925,6 +1162,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (patch.proteinGoal !== undefined) setProteinGoal(patch.proteinGoal);
     if (patch.carbsGoal !== undefined) setCarbsGoal(patch.carbsGoal);
     if (patch.fatGoal !== undefined) setFatGoal(patch.fatGoal);
+    if (patch.currentWeight || patch.calorieGoal) {
+      setHasCompletedOnboarding(true);
+      try { localStorage.setItem('caloriesnap_onboarding_completed', 'true'); } catch { }
+    }
 
     try {
       const prev = JSON.parse(localStorage.getItem('caloriesnap_profile_cache') || '{}');
@@ -932,7 +1173,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ...prev,
         ...patch,
       }));
-    } catch {}
+    } catch { }
 
     showToast('Profile & Goals updated!');
 
@@ -975,18 +1216,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setUserHandle('@user');
     setUserBio('Uni life, good food & little wins');
     setTodayMeals([]);
+    setWeightHistory([]);
     setCapturedMeal(null);
     setEditingMeal(null);
     setWaterMl(0);
     setStepsCount(0);
     setWorkoutMins(0);
     setBurnedKcal(0);
+    setHasCompletedOnboarding(null);
     try {
       localStorage.removeItem('caloriesnap_profile_cache');
       localStorage.removeItem('caloriesnap_onboarding_data');
       localStorage.removeItem('caloriesnap_today_meals');
       localStorage.removeItem('caloriesnap_today_metrics');
-    } catch {}
+      localStorage.removeItem('caloriesnap_weight_history');
+    } catch { }
     showToast('Signed out successfully.');
   };
 
@@ -1095,11 +1339,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         groupsCount,
         currentWeight,
         targetWeight,
+        weightHistory,
         bmi,
         calorieGoal,
         proteinGoal,
         carbsGoal,
         fatGoal,
+        hasCompletedOnboarding,
+        setHasCompletedOnboarding,
         setCurrentUser,
         updateProfile,
         signOut,
@@ -1112,12 +1359,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
         waterMl,
         stepsCount,
         workoutMins,
+        workoutLabel,
+        logWorkout,
         todayMeals,
         capturedMeal,
         setCapturedMeal,
         editingMeal,
         setEditingMeal,
         addWater,
+        addSteps,
+        logWeight,
         logMeal,
         updateMeal,
         deleteMeal,
