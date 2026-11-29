@@ -3,6 +3,12 @@ import { View, Pressable, TextInput, ScrollView, Switch } from 'react-native-web
 import { useApp } from '../context/AppContext';
 import { useProfileStats } from '../hooks/useProfileStats';
 import {
+  collectPilotEvaluationMetrics,
+  formatPilotMetricsCsv,
+  triggerFileDownload,
+  type PilotEvaluationMetrics,
+} from '../services/pilotEvaluationService';
+import {
   Screen,
   Row,
   Txt,
@@ -23,6 +29,7 @@ interface ProfileScreenProps {
 
 export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenProps) {
   const {
+    userId,
     userName,
     userHandle,
     userBio,
@@ -34,11 +41,21 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
     groupsCount,
     currentWeight,
     targetWeight,
+    weightHistory,
     bmi,
     calorieGoal,
     proteinGoal,
     carbsGoal,
     fatGoal,
+    consumedKcal,
+    burnedKcal,
+    proteinGrams,
+    carbsGrams,
+    fatsGrams,
+    waterMl,
+    stepsCount,
+    workoutMins,
+    todayMeals,
     updateProfile,
     signOut,
     showToast,
@@ -53,6 +70,57 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [showExportModal, setShowExportModal] = useState(false);
+  const [isExportingPilot, setIsExportingPilot] = useState(false);
+  const [pilotMetrics, setPilotMetrics] = useState<PilotEvaluationMetrics | null>(null);
+
+  const handleOpenExportModal = async () => {
+    setShowExportModal(true);
+    setIsExportingPilot(true);
+    try {
+      const data = await collectPilotEvaluationMetrics({
+        userId,
+        userName,
+        userHandle,
+        streakDays: shownStreak,
+        snapPoints: shownPoints,
+        currentWeight,
+        targetWeight,
+        bmi,
+        calorieGoal,
+        proteinGoal,
+        carbsGoal,
+        fatGoal,
+        consumedKcal,
+        burnedKcal,
+        proteinGrams,
+        carbsGrams,
+        fatsGrams,
+        waterMl,
+        stepsCount,
+        workoutMins,
+        todayMeals,
+        weightHistory,
+      });
+      setPilotMetrics(data);
+    } finally {
+      setIsExportingPilot(false);
+    }
+  };
+
+  const handleDownloadPilot = (format: 'csv' | 'json') => {
+    if (!pilotMetrics) return;
+    const dateSlug = pilotMetrics.exportedAt.slice(0, 10);
+    if (format === 'csv') {
+      const csv = formatPilotMetricsCsv(pilotMetrics);
+      triggerFileDownload(`caloriesnap-pilot-metrics-${dateSlug}.csv`, csv, 'text/csv;charset=utf-8;');
+      showToast('📊 Pilot evaluation metrics exported (CSV)');
+    } else {
+      const json = JSON.stringify(pilotMetrics, null, 2);
+      triggerFileDownload(`caloriesnap-pilot-metrics-${dateSlug}.json`, json, 'application/json');
+      showToast('📊 Pilot evaluation metrics exported (JSON)');
+    }
+  };
 
   // Edit Profile Form State - starts empty for clean user inputs
   const [editName, setEditName] = useState('');
@@ -300,6 +368,7 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
           { label: 'Connected Health Apps', icon: 'smartphone', desc: 'Apple Health / Health Connect', action: () => showToast('📱 Connected Devices: CalorieSnap Health Sync') },
           { label: 'Privacy & Group Circles', icon: 'shield', desc: isPrivateProfile ? 'Private' : 'Public', action: () => setShowSettingsModal(true) },
           { label: 'Vouchers & My Wallet', icon: 'gift', desc: 'Active student discounts', action: () => onNavigate('Rewards') },
+          { label: 'Export Pilot Evaluation Metrics', icon: 'chart', desc: 'Download CSV or JSON report', action: handleOpenExportModal },
           { label: 'Log Out', icon: 'logout', desc: 'Sign out of this device', danger: true, action: handleSignOut },
         ].map((item, i) => (
           <Pressable
@@ -674,6 +743,75 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
             >
               <Txt w="700" color="#fff">Permanently Delete Account</Txt>
             </Btn>
+          </View>
+        </View>
+      )}
+
+      {/* Export Pilot Evaluation Metrics Modal */}
+      {showExportModal && (
+        <View
+          style={{
+            position: 'fixed' as any,
+            top: 0,
+            bottom: 0,
+            left: 0,
+            right: 0,
+            backgroundColor: 'rgba(0,0,0,0.65)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            padding: 16,
+            zIndex: 999,
+          }}
+        >
+          <View style={{ width: '100%', maxWidth: 420, backgroundColor: c.card, borderRadius: 24, padding: 22, gap: 14 }}>
+            <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+              <Txt s={18} w="800">Export Pilot Evaluation Metrics</Txt>
+              <Pressable onPress={() => setShowExportModal(false)}>
+                <Icon name="close" size={20} color={c.mute} />
+              </Pressable>
+            </Row>
+
+            {isExportingPilot || !pilotMetrics ? (
+              <Txt s={13} color={c.mute}>Collecting evaluation metrics…</Txt>
+            ) : (
+              <>
+                <View style={{ backgroundColor: c.bg, borderRadius: 14, padding: 12, gap: 6 }}>
+                  <Row style={{ justifyContent: 'space-between' }}>
+                    <Txt s={12} color={c.mute}>Participant</Txt>
+                    <Txt s={12} w="700">{pilotMetrics.participant.name}</Txt>
+                  </Row>
+                  <Row style={{ justifyContent: 'space-between' }}>
+                    <Txt s={12} color={c.mute}>Streak / SnapPoints</Txt>
+                    <Txt s={12} w="700">{pilotMetrics.participant.streakDays}d · {pilotMetrics.participant.snapPoints} pts</Txt>
+                  </Row>
+                  <Row style={{ justifyContent: 'space-between' }}>
+                    <Txt s={12} color={c.mute}>Today Adherence</Txt>
+                    <Txt s={12} w="700">{pilotMetrics.todaySummary.consumedKcal} / {pilotMetrics.dailyTargets.calorieGoalKcal} kcal ({pilotMetrics.todaySummary.calorieAdherencePct}%)</Txt>
+                  </Row>
+                  <Row style={{ justifyContent: 'space-between' }}>
+                    <Txt s={12} color={c.mute}>Total Meals / Days / Weights</Txt>
+                    <Txt s={12} w="700">
+                      {pilotMetrics.historicalEngagement.totalMealsLogged} meals · {pilotMetrics.historicalEngagement.totalDaysTracked} days · {pilotMetrics.historicalEngagement.totalWeightEntries} weights
+                    </Txt>
+                  </Row>
+                  <Row style={{ justifyContent: 'space-between' }}>
+                    <Txt s={12} color={c.mute}>Social Engagement</Txt>
+                    <Txt s={12} w="700">
+                      {pilotMetrics.historicalEngagement.totalSocialPosts} posts · {pilotMetrics.historicalEngagement.totalSocialLikes} likes · {pilotMetrics.historicalEngagement.totalSocialComments} comments
+                    </Txt>
+                  </Row>
+                </View>
+
+                <Row style={{ gap: 10 }}>
+                  <Btn bg={c.yellow} onPress={() => handleDownloadPilot('csv')} style={{ flex: 1 }}>
+                    <Txt s={13} w="800">Download CSV</Txt>
+                  </Btn>
+                  <Btn bg={c.blue} onPress={() => handleDownloadPilot('json')} style={{ flex: 1 }}>
+                    <Txt s={13} w="800">Download JSON</Txt>
+                  </Btn>
+                </Row>
+              </>
+            )}
           </View>
         </View>
       )}

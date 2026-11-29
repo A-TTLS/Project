@@ -3,6 +3,11 @@ import { View, Pressable } from 'react-native-web';
 import { useApp } from '../context/AppContext';
 import CalorieIntakeChart from '../components/CalorieIntakeChart';
 import { WeightTrendCard } from '../components/WeightTrendCard';
+import {
+  collectPilotEvaluationMetrics,
+  formatPilotMetricsCsv,
+  triggerFileDownload,
+} from '../services/pilotEvaluationService';
 
 
 import {
@@ -15,6 +20,7 @@ import {
   Pill,
   IconBox,
   MealRow,
+  Btn,
   c,
 } from '../ui';
 
@@ -39,15 +45,61 @@ export default function TrendScreen({
   const [selectedDay, setSelectedDay] = useState(now.getDate());
 
   const {
+    userId,
+    userName,
+    userHandle,
+    streakDays,
+    snapPoints,
     currentWeight,
     targetWeight,
     weightHistory,
+    bmi,
+    calorieGoal,
+    proteinGoal,
+    carbsGoal,
+    fatGoal,
     logWeight,
     consumedKcal,
+    burnedKcal,
+    proteinGrams,
+    carbsGrams,
+    fatsGrams,
     waterMl,
     stepsCount,
+    workoutMins,
+    todayMeals,
     showToast,
   } = useApp();
+
+  const handleExportPilotCsv = async () => {
+    const metrics = await collectPilotEvaluationMetrics({
+      userId,
+      userName,
+      userHandle,
+      streakDays,
+      snapPoints,
+      currentWeight,
+      targetWeight,
+      bmi,
+      calorieGoal,
+      proteinGoal,
+      carbsGoal,
+      fatGoal,
+      consumedKcal,
+      burnedKcal,
+      proteinGrams,
+      carbsGrams,
+      fatsGrams,
+      waterMl,
+      stepsCount,
+      workoutMins,
+      todayMeals,
+      weightHistory,
+    });
+    const csv = formatPilotMetricsCsv(metrics);
+    triggerFileDownload(`caloriesnap-pilot-metrics-${metrics.exportedAt.slice(0, 10)}.csv`, csv, 'text/csv;charset=utf-8;');
+    showToast('📊 Pilot evaluation metrics exported (CSV)');
+  };
 
   const mappedWeightLogs = (weightHistory || []).map((w) => ({
     id: w.id,
@@ -186,6 +238,20 @@ export default function TrendScreen({
 
 
           </Row>
+
+          <Card style={{ marginTop: 16 }}>
+            <Row style={{ justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Txt s={14} w="800">Pilot Evaluation Metrics</Txt>
+                <Txt s={11} color={c.mute}>
+                  Export adherence, engagement & daily nutrition summary as CSV.
+                </Txt>
+              </View>
+              <Btn bg={c.yellow} onPress={handleExportPilotCsv}>
+                <Txt s={12} w="800">Export CSV</Txt>
+              </Btn>
+            </Row>
+          </Card>
 
 
         </>
