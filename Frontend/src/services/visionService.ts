@@ -29,7 +29,6 @@ const LOCAL_MODEL_PATH = '/food-model/model.json';
 const LOCAL_LABELS_PATH = '/food-model/labels.json';
 const LOCAL_CONFIDENCE_THRESHOLD = 0.75;
 
-<<<<<<< Updated upstream
 // Dynamic loader for tfjs if loaded via CDN or window
 async function getTfRuntime(): Promise<any> {
   if (typeof window !== 'undefined' && (window as any).tf) {
@@ -38,10 +37,6 @@ async function getTfRuntime(): Promise<any> {
   return null;
 }
 
-=======
-// Optional global tfjs runtime (e.g. via CDN script) so Vite doesn't fail if @tensorflow/tfjs is not installed.
-const tfRuntime: any = typeof window !== 'undefined' ? (window as any).tf ?? null : null;
->>>>>>> Stashed changes
 let localModelPromise: Promise<any> | null = null;
 
 function normalizeFoodName(value: string): string {
@@ -49,7 +44,6 @@ function normalizeFoodName(value: string): string {
 }
 
 async function recognizeWithLocalModel(dataUrl: string): Promise<VisionRecognitionResult | null> {
-  if (!tfRuntime) return null;
   try {
     const tfRuntime = await getTfRuntime();
     if (!tfRuntime) return null;
