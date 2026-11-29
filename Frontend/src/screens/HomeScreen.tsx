@@ -507,8 +507,9 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
   });
 
   const handleQuickAddMeal = async () => {
-    if (!mealName.trim() || !mealKcal) {
-      showToast('⚠️ Please select or enter a meal name and calories');
+    const parsedKcal = mealKcal.trim() === '' ? NaN : Number(mealKcal);
+    if (!mealName.trim() || !Number.isFinite(parsedKcal) || parsedKcal < 0) {
+      showToast('⚠️ Please select or enter a meal name and calories (0 or more)');
       return;
     }
 
@@ -518,7 +519,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
       name: mealName.trim(),
       category: mealCategory,
       meta: `${mealCategory} · ${portionDisplayLabel} · Logged`,
-      kcal: parseInt(mealKcal, 10) || 0,
+      kcal: Math.round(parsedKcal),
       protein: parseFloat(mealProtein) || 0,
       carbs: parseFloat(mealCarbs) || 0,
       fat: parseFloat(mealFat) || 0,
@@ -1437,7 +1438,11 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                                 source={{ uri: item.image_url }}
                                 style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: '#E5E7EB' }}
                               />
-                            ) : null}
+                            ) : (
+                              <View style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: '#F3F4F6', alignItems: 'center', justifyContent: 'center' }}>
+                                <Txt s={18}>{getMealEmoji(item.name, item.category || 'Lunch')}</Txt>
+                              </View>
+                            )}
                             <View style={{ flex: 1 }}>
                               <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
                                 <Txt s={13} w="700" style={{ flex: 1, marginRight: 8 }} numberOfLines={1}>

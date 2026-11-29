@@ -110,16 +110,20 @@ export function resolveFoodImageUrl(
   let bg1 = '#FEF3C7';
   let bg2 = '#FDE68A';
 
-  if (n.includes('coca-cola') || n.includes('coke') || n.includes('可乐') || n.includes('100plus')) {
+  if (n.includes('coca-cola') || n.includes('coke') || n.includes('可乐') || n.includes('100plus') || n.includes('100-plus') || n.includes('fanta') || n.includes('sprite') || n.includes('pepsi') || n.includes('芬达') || n.includes('雪碧') || n.includes('百事')) {
     emoji = '🥤'; bg1 = '#FEE2E2'; bg2 = '#FECACA';
   } else if (n.includes('boba') || n.includes('bubble') || n.includes('珍珠奶茶') || n.includes('teh tarik') || n.includes('拉茶')) {
     emoji = '🧋'; bg1 = '#FFEDD5'; bg2 = '#FED7AA';
-  } else if (n.includes('coffee') || n.includes('kopi') || n.includes('americano') || n.includes('咖啡') || n.includes('美式')) {
+  } else if (n.includes('coffee') || n.includes('kopi') || n.includes('americano') || n.includes('nescafe') || n.includes('咖啡') || n.includes('美式')) {
     emoji = '☕'; bg1 = '#EFEBE9'; bg2 = '#D7CCC8';
-  } else if (n.includes('milo') || n.includes('美禄') || n.includes('matcha') || n.includes('抹茶') || n.includes('soy') || n.includes('豆浆')) {
+  } else if (n.includes('milo') || n.includes('美禄') || n.includes('matcha') || n.includes('抹茶') || n.includes('soy') || n.includes('豆浆') || n.includes('green tea') || n.includes('绿茶') || n.includes('chrysanthemum') || n.includes('菊花茶')) {
     emoji = '🍵'; bg1 = '#DCFCE7'; bg2 = '#BBF7D0';
-  } else if (n.includes('roti') || n.includes('煎饼') || n.includes('bao') || n.includes('包')) {
+  } else if (n.includes('roti') || n.includes('煎饼') || n.includes('bao') || n.includes('包') || n.includes('bread') || n.includes('gardenia') || n.includes('toast') || n.includes('面包') || n.includes('apam balik')) {
     emoji = '🫓'; bg1 = '#FEF3C7'; bg2 = '#FDE68A';
+  } else if (n.includes('tam-tam') || n.includes('tamtam') || n.includes('oat') || n.includes('krunch') || n.includes('crunch') || n.includes('lexus') || n.includes('oreo') || n.includes('super ring') || n.includes('twisties') || n.includes('饼干') || n.includes('脆')) {
+    emoji = '🍪'; bg1 = '#FEF3C7'; bg2 = '#FDE68A';
+  } else if (n.includes('kitkat') || n.includes('kit kat') || n.includes('chocolate') || n.includes('巧克力')) {
+    emoji = '🍫'; bg1 = '#EFEBE9'; bg2 = '#D7CCC8';
   } else if (n.includes('siew mai') || n.includes('har gow') || n.includes('dumpling') || n.includes('烧卖') || n.includes('虾饺') || n.includes('水饺')) {
     emoji = '🥟'; bg1 = '#FEF9C3'; bg2 = '#FEF08A';
   } else if (n.includes('egg tart') || n.includes('蛋挞')) {
@@ -159,6 +163,10 @@ export function resolveFoodImageUrl(
   }
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg1}"/><stop offset="100%" stop-color="${bg2}"/></linearGradient></defs><rect width="120" height="120" rx="20" fill="url(#g)"/><text x="60" y="74" font-size="56" text-anchor="middle">${emoji}</text></svg>`;
+  if (typeof window !== 'undefined' && typeof window.btoa === 'function') {
+    const b64 = window.btoa(unescape(encodeURIComponent(svg)));
+    return `data:image/svg+xml;base64,${b64}`;
+  }
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 

@@ -730,7 +730,8 @@
     "aliases": [
       "100plus",
       "100 plus",
-      "100号"
+      "100号",
+      "100-plus"
     ],
     "source": "malaysian"
   },
@@ -1197,6 +1198,266 @@
       "melon",
       "蜜瓜",
       "哈密瓜"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_73",
+    "name": "Fanta Orange (芬达橙味汽水)",
+    "category": "Beverages",
+    "calories": 130,
+    "protein_g": 0,
+    "carbs_g": 33,
+    "fat_g": 0,
+    "serving_size": "1 can (325ml)",
+    "aliases": [
+      "fanta",
+      "fanta orange",
+      "芬达",
+      "汽水"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_74",
+    "name": "Sprite (雪碧)",
+    "category": "Beverages",
+    "calories": 135,
+    "protein_g": 0,
+    "carbs_g": 34,
+    "fat_g": 0,
+    "serving_size": "1 can (325ml)",
+    "aliases": [
+      "sprite",
+      "雪碧"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_75",
+    "name": "Pepsi (百事可乐)",
+    "category": "Beverages",
+    "calories": 150,
+    "protein_g": 0,
+    "carbs_g": 39,
+    "fat_g": 0,
+    "serving_size": "1 can (330ml)",
+    "aliases": [
+      "pepsi",
+      "百事可乐",
+      "可乐"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_76",
+    "name": "Pokka Green Tea (百佳绿茶)",
+    "category": "Beverages",
+    "calories": 70,
+    "protein_g": 0,
+    "carbs_g": 17,
+    "fat_g": 0,
+    "serving_size": "1 bottle (500ml)",
+    "aliases": [
+      "pokka",
+      "green tea",
+      "pokka green tea",
+      "绿茶"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_77",
+    "name": "Chrysanthemum Tea (菊花茶)",
+    "category": "Beverages",
+    "calories": 90,
+    "protein_g": 0,
+    "carbs_g": 22,
+    "fat_g": 0,
+    "serving_size": "1 packet (250ml)",
+    "aliases": [
+      "chrysanthemum tea",
+      "yeos",
+      "菊花茶"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_78",
+    "name": "Nescafe Original Can (雀巢罐装咖啡)",
+    "category": "Beverages",
+    "calories": 120,
+    "protein_g": 2,
+    "carbs_g": 21,
+    "fat_g": 3,
+    "serving_size": "1 can (240ml)",
+    "aliases": [
+      "nescafe",
+      "canned coffee",
+      "雀巢咖啡"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_79",
+    "name": "Tam-Tam Crab Crackers (Tam-Tam 蟹味脆饼)",
+    "category": "Snacks",
+    "calories": 150,
+    "protein_g": 2,
+    "carbs_g": 20,
+    "fat_g": 7,
+    "serving_size": "1 pack (30g)",
+    "aliases": [
+      "tam-tam",
+      "tam tam",
+      "tamtam",
+      "蟹味脆饼"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_80",
+    "name": "Munchy's Oat Krunch / Oat Crunch (燕麦饼干)",
+    "category": "Snacks",
+    "calories": 125,
+    "protein_g": 2.2,
+    "carbs_g": 17,
+    "fat_g": 5.5,
+    "serving_size": "1 sachet (26g)",
+    "aliases": [
+      "oat crunch",
+      "oat krunch",
+      "munchys",
+      "munchy's",
+      "燕麦饼干"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_81",
+    "name": "Munchy's Lexus Cream Crackers (Lexus 夹心饼干)",
+    "category": "Snacks",
+    "calories": 130,
+    "protein_g": 2,
+    "carbs_g": 17,
+    "fat_g": 6,
+    "serving_size": "1 sachet (25g)",
+    "aliases": [
+      "lexus",
+      "cream crackers",
+      "夹心饼干"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_82",
+    "name": "Super Ring Cheese Snack (Super Ring 芝士圈)",
+    "category": "Snacks",
+    "calories": 160,
+    "protein_g": 2,
+    "carbs_g": 19,
+    "fat_g": 8.5,
+    "serving_size": "1 pack (30g)",
+    "aliases": [
+      "super ring",
+      "芝士圈"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_83",
+    "name": "Twisties Cheese / BBQ (Twisties 玉米脆条)",
+    "category": "Snacks",
+    "calories": 155,
+    "protein_g": 2,
+    "carbs_g": 19,
+    "fat_g": 8,
+    "serving_size": "1 pack (30g)",
+    "aliases": [
+      "twisties",
+      "玉米脆条"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_84",
+    "name": "Oreo Cookies 3 pcs (奥利奥饼干)",
+    "category": "Snacks",
+    "calories": 160,
+    "protein_g": 1.5,
+    "carbs_g": 25,
+    "fat_g": 7,
+    "serving_size": "3 cookies (34g)",
+    "aliases": [
+      "oreo",
+      "奥利奥",
+      "奥利奥饼干"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_85",
+    "name": "KitKat 2-Finger (奇巧巧克力)",
+    "category": "Snacks",
+    "calories": 104,
+    "protein_g": 1.4,
+    "carbs_g": 13,
+    "fat_g": 5.1,
+    "serving_size": "1 bar (20.7g)",
+    "aliases": [
+      "kitkat",
+      "kit kat",
+      "奇巧",
+      "巧克力"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_86",
+    "name": "Gardenia White Bread 2 Slices (白面包)",
+    "category": "Breakfast & Snacks",
+    "calories": 150,
+    "protein_g": 5,
+    "carbs_g": 28,
+    "fat_g": 2,
+    "serving_size": "2 slices (60g)",
+    "aliases": [
+      "gardenia",
+      "white bread",
+      "bread",
+      "白面包",
+      "面包"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_87",
+    "name": "Apam Balik (曼煎糕)",
+    "category": "Malaysian Snacks",
+    "calories": 280,
+    "protein_g": 6,
+    "carbs_g": 42,
+    "fat_g": 9,
+    "serving_size": "1 piece (120g)",
+    "aliases": [
+      "apam balik",
+      "曼煎糕"
+    ],
+    "source": "malaysian"
+  },
+  {
+    "id": "common_88",
+    "name": "Pisang Goreng 2 pcs (炸香蕉)",
+    "category": "Malaysian Snacks",
+    "calories": 260,
+    "protein_g": 2.5,
+    "carbs_g": 38,
+    "fat_g": 11,
+    "serving_size": "2 pieces (120g)",
+    "aliases": [
+      "pisang goreng",
+      "fried banana",
+      "炸香蕉"
     ],
     "source": "malaysian"
   }
