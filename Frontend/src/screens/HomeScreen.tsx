@@ -1245,49 +1245,49 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                   fontSize: 14,
                   color: '#1E293B',
               />
-                  { isLoadingFoods && (
-                    <Txt s={10} color={c.mute}>Loading local food suggestions...</Txt>
-                  )}
-                {foodDatasetError && (
-                  <Txt s={10} color="#EF4444">{foodDatasetError}</Txt>
-                )}
-                {showSuggestions && foodSuggestions.length > 0 && (
-                  <View
-                    style={{
-                      position: 'absolute',
-                      top: 66,
-                      left: 0,
-                      right: 0,
-                      backgroundColor: '#FFFFFF',
-                      borderWidth: 1,
-                      borderColor: c.line,
-                      borderRadius: 12,
-                      maxHeight: 160,
-                      zIndex: 50,
-                      boxShadow: '0 8px 20px rgba(0,0,0,0.12)',
-                    }}
-                  >
-                    <ScrollView style={{ maxHeight: 160 }}>
-                      {foodSuggestions.map((food, index) => (
-                        <Pressable
-                          key={`${food.name}-${index}`}
-                          onPress={() => handleSelectFood(food)}
-                          style={{
-                            paddingHorizontal: 12,
-                            paddingVertical: 8,
-                            borderBottomWidth: index < foodSuggestions.length - 1 ? 1 : 0,
-                            borderColor: '#F1F5F9',
-                          }}
-                        >
-                          <Txt s={12} w="700">{food.name}</Txt>
-                          <Txt s={10} color={c.mute}>
-                            {food.calories} kcal · P {food.protein_g}g · C {food.carbs_g}g · F {food.fat_g}g
-                          </Txt>
-                        </Pressable>
-                      ))}
-                    </ScrollView>
-                  </View>
-                )}
+              {isLoadingFoods && (
+                <Txt s={10} color={c.mute}>Loading local food suggestions...</Txt>
+              )}
+              {foodDatasetError && (
+                <Txt s={10} color="#EF4444">{foodDatasetError}</Txt>
+              )}
+              {showSuggestions && foodSuggestions.length > 0 && (
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: 66,
+                    left: 0,
+                    right: 0,
+                    backgroundColor: '#FFFFFF',
+                    borderWidth: 1,
+                    borderColor: c.line,
+                    borderRadius: 12,
+                    maxHeight: 160,
+                    zIndex: 50,
+                    boxShadow: '0 8px 20px rgba(0,0,0,0.12)',
+                  }}
+                >
+                  <ScrollView style={{ maxHeight: 160 }}>
+                    {foodSuggestions.map((food, index) => (
+                      <Pressable
+                        key={`${food.name}-${index}`}
+                        onPress={() => handleSelectFood(food)}
+                        style={{
+                          paddingHorizontal: 12,
+                          paddingVertical: 8,
+                          borderBottomWidth: index < foodSuggestions.length - 1 ? 1 : 0,
+                          borderColor: '#F1F5F9',
+                        }}
+                      >
+                        <Txt s={12} w="700">{food.name}</Txt>
+                        <Txt s={10} color={c.mute}>
+                          {food.calories} kcal · P {food.protein_g}g · C {food.carbs_g}g · F {food.fat_g}g
+                        </Txt>
+                      </Pressable>
+                    ))}
+                  </ScrollView>
+                </View>
+              )}
             </View>
 
             <Row style={{ gap: 6 }}>
