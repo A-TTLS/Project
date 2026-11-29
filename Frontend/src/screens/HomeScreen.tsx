@@ -6,7 +6,7 @@ import { EditMealModal } from '../components/EditMealModal';
 import { DeleteConfirmModal } from '../components/DeleteConfirmModal';
 import { WaterIntakeCard } from '../components/WaterIntakeCard';
 import { StepCounterCard } from '../components/StepCounterCard';
-import { WeightTrendCard } from '../components/WeightTrendCard';
+import { PortionWheelPicker } from '../components/PortionWheelPicker';
 import {
   Screen,
   Row,
@@ -292,15 +292,14 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
   const [mealCarbs, setMealCarbs] = useState('');
   const [mealFat, setMealFat] = useState('');
 
-  // Base Nutritional Values for Live Recalculation (Task 1)
-  // Default base baseline: Nasi Lemak (520 kcal, 14g P, 68g C, 21g F per 1 plate)
-  const [baseNutrients, setBaseNutrients] = useState({
-    kcal: 520,
-    protein: 14,
-    carbs: 68,
-    fat: 21,
-    servingSize: '1 plate',
-  });
+  // Base Nutritional Values for Live Recalculation (null until a meal is selected)
+  const [baseNutrients, setBaseNutrients] = useState<{
+    kcal: number;
+    protein: number;
+    carbs: number;
+    fat: number;
+    servingSize: string;
+  } | null>(null);
   const [portionMode, setPortionMode] = useState<'fractions' | 'grams' | 'custom'>('fractions');
   const [portionMultiplier, setPortionMultiplier] = useState<number>(1.0);
   const [selectedFraction, setSelectedFraction] = useState<string>('1');
@@ -332,6 +331,8 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
   const recalculateFromBase = (mult: number) => {
     const safeMult = Math.max(0.01, mult);
     setPortionMultiplier(safeMult);
+    if (!baseNutrients) return;
+
     const newKcal = Math.round(baseNutrients.kcal * safeMult);
     const newProtein = Math.round(baseNutrients.protein * safeMult * 10) / 10;
     const newCarbs = Math.round(baseNutrients.carbs * safeMult * 10) / 10;
@@ -441,11 +442,16 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
   });
 
   const handleQuickAddMeal = async () => {
-    const finalName = mealName.trim() || 'Nasi Lemak';
-    const finalKcal = mealKcal ? parseInt(mealKcal, 10) : 520;
-    const finalProtein = mealProtein ? parseFloat(mealProtein) : 14;
-    const finalCarbs = mealCarbs ? parseFloat(mealCarbs) : 68;
-    const finalFat = mealFat ? parseFloat(mealFat) : 21;
+    if (!mealName.trim() || !mealKcal) {
+      showToast('⚠️ Please select or enter a meal name and calories');
+      return;
+    }
+
+    const finalName = mealName.trim();
+    const finalKcal = parseInt(mealKcal, 10) || 0;
+    const finalProtein = parseFloat(mealProtein) || 0;
+    const finalCarbs = parseFloat(mealCarbs) || 0;
+    const finalFat = parseFloat(mealFat) || 0;
 
     await logMeal({
       name: finalName,
@@ -464,6 +470,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
     setMealProtein('');
     setMealCarbs('');
     setMealFat('');
+    setBaseNutrients(null);
     setCustomServingText('');
     setPortionMultiplier(1.0);
     setSelectedFraction('1');
@@ -902,14 +909,6 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
         </Row>
       </View>
 
-      {/* Weight Trend Graph */}
-      <WeightTrendCard
-        currentWeight={currentWeight}
-        targetWeight={targetWeight}
-        weightLogs={weightLogs}
-        onLogWeight={logWeight}
-      />
-
       {/* Today's Meals Section */}
       <SectionHead
         title="Today's Meals"
@@ -1341,135 +1340,30 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
               )}
             </View>
 
-            {/* Mobile-Friendly Scrollable Portion Picker (Task 1) */}
-            <View style={{ gap: 8, backgroundColor: '#F8FAFC', padding: 12, borderRadius: 14, borderWidth: 1, borderColor: '#E2E8F0' }}>
-              <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                <Txt s={12} w="700" color={c.ink}>Serving Size / Portion</Txt>
-
-                {/* Switcher: Fractions | Grams | Custom */}
-                <Row style={{ backgroundColor: '#E2E8F0', borderRadius: 8, padding: 2 }}>
-                  <Pressable
-                    onPress={() => setPortionMode('fractions')}
-                    style={{
-                      paddingHorizontal: 8,
-                      paddingVertical: 3,
-                      borderRadius: 6,
-                      backgroundColor: portionMode === 'fractions' ? '#FFFFFF' : 'transparent',
-                    }}
-                  >
-                    <Txt s={11} w={portionMode === 'fractions' ? '700' : '500'} color={portionMode === 'fractions' ? c.ink : c.mute}>
-                      Fractions
-                    </Txt>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => setPortionMode('grams')}
-                    style={{
-                      paddingHorizontal: 8,
-                      paddingVertical: 3,
-                      borderRadius: 6,
-                      backgroundColor: portionMode === 'grams' ? '#FFFFFF' : 'transparent',
-                    }}
-                  >
-                    <Txt s={11} w={portionMode === 'grams' ? '700' : '500'} color={portionMode === 'grams' ? c.ink : c.mute}>
-                      Grams (g)
-                    </Txt>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => setPortionMode('custom')}
-                    style={{
-                      paddingHorizontal: 8,
-                      paddingVertical: 3,
-                      borderRadius: 6,
-                      backgroundColor: portionMode === 'custom' ? '#FFFFFF' : 'transparent',
-                    }}
-                  >
-                    <Txt s={11} w={portionMode === 'custom' ? '700' : '500'} color={portionMode === 'custom' ? c.ink : c.mute}>
-                      Custom
-                    </Txt>
+            {/* Mobile-Friendly Scroll Wheel Portion Picker */}
+            {portionMode !== 'custom' ? (
+              <PortionWheelPicker
+                mode={portionMode}
+                onModeChange={(m) => {
+                  setPortionMode(m);
+                  if (m === 'grams' && !selectedGrams) {
+                    handleSelectGrams(100);
+                  }
+                }}
+                fractionValue={portionMultiplier}
+                onFractionChange={(opt) => handleSelectFraction(opt.label, opt.value)}
+                gramsValue={selectedGrams || 100}
+                onGramsChange={(g) => handleSelectGrams(g)}
+                baseServingLabel={baseNutrients?.servingSize}
+              />
+            ) : (
+              <View style={{ gap: 8, backgroundColor: '#F8FAFC', padding: 12, borderRadius: 14, borderWidth: 1, borderColor: '#E2E8F0' }}>
+                <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Txt s={12} w="700" color={c.ink}>Custom Portion</Txt>
+                  <Pressable onPress={() => setPortionMode('fractions')}>
+                    <Txt s={11} w="700" color={c.ink}>Back to Wheel</Txt>
                   </Pressable>
                 </Row>
-              </Row>
-
-              {/* Scrollable Snap Pills for Fractional Servings */}
-              {portionMode === 'fractions' && (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ gap: 6, paddingVertical: 2, alignItems: 'center' }}
-                >
-                  {[
-                    { label: '1/8', mult: 0.125 },
-                    { label: '1/4', mult: 0.25 },
-                    { label: '1/2', mult: 0.5 },
-                    { label: '3/4', mult: 0.75 },
-                    { label: '1', mult: 1.0 },
-                    { label: '1.5', mult: 1.5 },
-                    { label: '2', mult: 2.0 },
-                  ].map((p) => {
-                    const isSelected = selectedFraction === p.label;
-                    return (
-                      <Pressable
-                        key={p.label}
-                        onPress={() => handleSelectFraction(p.label, p.mult)}
-                        style={{
-                          paddingHorizontal: 12,
-                          paddingVertical: 7,
-                          borderRadius: 10,
-                          backgroundColor: isSelected ? c.yellow : '#FFFFFF',
-                          borderWidth: 1,
-                          borderColor: isSelected ? c.ink : '#CBD5E1',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          minWidth: 48,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <Txt s={12} w={isSelected ? '800' : '600'} color={c.ink}>
-                          {p.label}
-                        </Txt>
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
-              )}
-
-              {/* Scrollable Snap Pills for Gram Weights */}
-              {portionMode === 'grams' && (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ gap: 6, paddingVertical: 2, alignItems: 'center' }}
-                >
-                  {[50, 100, 150, 200, 250, 300, 500].map((g) => {
-                    const isSelected = selectedGrams === g;
-                    return (
-                      <Pressable
-                        key={g}
-                        onPress={() => handleSelectGrams(g)}
-                        style={{
-                          paddingHorizontal: 12,
-                          paddingVertical: 7,
-                          borderRadius: 10,
-                          backgroundColor: isSelected ? c.yellow : '#FFFFFF',
-                          borderWidth: 1,
-                          borderColor: isSelected ? c.ink : '#CBD5E1',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          minWidth: 54,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <Txt s={12} w={isSelected ? '800' : '600'} color={c.ink}>
-                          {g}g
-                        </Txt>
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
-              )}
-
-              {/* Custom Input Fallback */}
-              {portionMode === 'custom' && (
                 <Row style={{ gap: 8, alignItems: 'center' }}>
                   <TextInput
                     value={customServingText}
@@ -1515,17 +1409,17 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                     <Txt s={11} color={c.mute}>x mult</Txt>
                   </View>
                 </Row>
-              )}
+              </View>
+            )}
 
-              <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                <Txt s={11} color={c.mute}>
-                  Portion: <Txt s={11} w="700" color={c.ink}>{portionDisplayLabel}</Txt>
-                </Txt>
-                <Txt s={11} color="#059669" w="700">
-                  ⚡ Live Recalculating
-                </Txt>
-              </Row>
-            </View>
+            <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+              <Txt s={11} color={c.mute}>
+                Portion: <Txt s={11} w="700" color={c.ink}>{portionDisplayLabel}</Txt>
+              </Txt>
+              <Txt s={11} color="#059669" w="700">
+                ⚡ Live Recalculating
+              </Txt>
+            </Row>
 
             <View style={{ gap: 6 }}>
               <Txt s={12} color={c.mute}>Category</Txt>
