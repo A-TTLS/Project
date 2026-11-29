@@ -65,6 +65,7 @@ export function PortionWheelPicker({
       : (() => {
           const exact = GRAM_PRESETS.indexOf(gramsValue);
           if (exact !== -1) return exact;
+          // Find nearest preset for wheel highlight
           let bestIdx = 0;
           let bestDiff = Infinity;
           GRAM_PRESETS.forEach((g, idx) => {
@@ -77,6 +78,7 @@ export function PortionWheelPicker({
           return bestIdx;
         })();
 
+  // Scroll wheel to the active index when mode changes or value updates externally
   useEffect(() => {
     const el = wheelRef.current;
     if (!el) return;
@@ -141,6 +143,7 @@ export function PortionWheelPicker({
         gap: 10,
       }}
     >
+      {/* Header & Mode Switcher */}
       <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
         <View>
           <Txt s={12} w="700" color={c.ink}>
@@ -190,7 +193,9 @@ export function PortionWheelPicker({
         </Row>
       </Row>
 
+      {/* Scroll Wheel + Right-Side Controls */}
       <Row style={{ gap: 10, alignItems: 'center' }}>
+        {/* Vertical Scroll Wheel */}
         <div
           style={{
             position: 'relative',
@@ -202,6 +207,7 @@ export function PortionWheelPicker({
             overflow: 'hidden',
           }}
         >
+          {/* Center highlight band */}
           <div
             style={{
               position: 'absolute',
@@ -283,6 +289,7 @@ export function PortionWheelPicker({
           </div>
         </div>
 
+        {/* Right Side: Manual Entry Input (for grams) or Scroll Buttons (for servings) */}
         <View style={{ width: 104, gap: 6, alignItems: 'stretch' }}>
           {mode === 'grams' ? (
             <>
