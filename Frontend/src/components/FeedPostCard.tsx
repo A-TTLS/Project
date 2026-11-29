@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, TextInput, Pressable } from 'react-native-web';
 import type { FeedPost, Visibility } from '../services/socialService';
-import { Row, Txt, Avatar, Pill, Card, Ph, c } from '../ui';
+import { Row, Txt, Avatar, Pill, Card, c } from '../ui';
 
 // Member 5 · One post in the Following or Discover feed (SCRUM-64).
 // Authors also get the "who can see this" switch (SCRUM-27).
@@ -241,9 +241,7 @@ export default function FeedPostCard({ post, onLike, onComment, onFollow, onVisi
             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
           />
         </View>
-      ) : (
-        <Ph h={120} r={16} label={post.location_name === 'Daily progress' ? 'DAILY PROGRESS' : 'MEAL PHOTO'} />
-      )}
+      ) : null}
 
       {/* Likes, streak, caption */}
       <Row style={{ marginTop: 10, justifyContent: 'space-between' }}>
