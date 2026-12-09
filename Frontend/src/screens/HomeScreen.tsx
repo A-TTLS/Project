@@ -18,6 +18,8 @@ import {
   Icon,
   c,
 } from '../ui';
+import QuickRelog from '../components/QuickRelog';
+import { useQuickRelog } from '../hooks/useQuickRelog';
 
 interface HomeScreenProps {
   onNavigate: (screen: string) => void;
@@ -380,6 +382,9 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
     setCapturedMeal,
     showToast,
   } = useApp();
+
+  // Member 5 · SCRUM-16: shared by the "Log again" row and the ☆ on each logged meal
+  const quick = useQuickRelog(todayMeals as any);
 
   // Water history stack for reliable Undo (Ctrl+Z style)
   const [waterHistory, setWaterHistory] = useState<number[]>([]);
@@ -1165,6 +1170,13 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
           </Btn>
         </Row>
 
+        {/* Member 5 · SCRUM-16 one-tap re-log from recent foods & favourites */}
+        <QuickRelog quick={quick} />
+
+        {todayMeals && todayMeals.length > 0 && (
+          <Txt s={13} w="800" style={{ marginBottom: 8 }}>Logged today</Txt>
+        )}
+
         {todayMeals && todayMeals.length > 0 ? (
           <View style={{ gap: 10 }}>
             {todayMeals.map((meal: any, idx: number) => (
@@ -1210,6 +1222,25 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
 
                   <Row style={{ alignItems: 'center', gap: 6 }}>
                     <Txt s={15} w="800">{meal.kcal} <Txt s={11} color={c.mute}>kcal</Txt></Txt>
+                    <Pressable
+                      accessibilityLabel={quick.isFavourite(meal.name) ? `Remove ${meal.name} from favourites` : `Add ${meal.name} to favourites`}
+                      onPress={async () => {
+                        const res = await quick.toggleFavourite({
+                          name: meal.name,
+                          category: meal.category,
+                          kcal: Number(meal.kcal) || 0,
+                          protein: Number(meal.protein) || 0,
+                          carbs: Number(meal.carbs) || 0,
+                          fat: Number(meal.fat) || 0,
+                        });
+                        showToast(res.success ? `⭐ ${res.message}` : `⚠️ ${res.message}`);
+                      }}
+                      style={{ padding: 6, borderRadius: 8, backgroundColor: '#FFF7D6', cursor: 'pointer' }}
+                    >
+                      <Txt s={15} color={quick.isFavourite(meal.name) ? '#E0A100' : c.mute} style={{ lineHeight: 15 }}>
+                        {quick.isFavourite(meal.name) ? '★' : '☆'}
+                      </Txt>
+                    </Pressable>
                     {typeof setEditingMeal === 'function' && (
                       <Pressable
                         accessibilityLabel={`Edit ${meal.name}`}
