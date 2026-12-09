@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Pressable, TextInput, useWindowDimensions } from 'react-native-web';
 import { Card, Row, Txt, Btn, Icon, ModalOverlay, c } from '../ui';
 
@@ -40,7 +40,6 @@ function AnimatedRunnerIcon({ active }: { active: boolean }) {
           overflow: 'visible',
         }}
       >
-        {/* Speed motion dashes trailing behind */}
         <line
           x1="1.5"
           y1="9.5"
@@ -63,19 +62,15 @@ function AnimatedRunnerIcon({ active }: { active: boolean }) {
           strokeDasharray="3 3"
           className="cs-runner-trail"
         />
-        {/* Head */}
         <circle cx="14.5" cy="5.5" r="2.2" fill="#15803D" />
-        {/* Torso leaning slightly forward */}
         <path d="M13.5 8 L12 13.5" stroke="#15803D" strokeWidth="2.3" strokeLinecap="round" />
-        {/* Back leg + forward arm */}
         <g className="cs-runner-stride-b" style={{ animationDuration: active ? '0.6s' : '1.15s' }}>
           <path d="M12 13.5 L8.5 16.5 L6.5 20.5" stroke="#16A34A" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
           <path d="M13 9 L16.5 11.2 L18.2 9.5" stroke="#16A34A" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
         </g>
-        {/* Front leg + trailing arm */}
         <g className="cs-runner-stride-a" style={{ animationDuration: active ? '0.6s' : '1.15s' }}>
           <path d="M12 13.5 L15.5 16 L16 20.5" stroke="#15803D" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M13 9 L9.8 11 L8 12.8" stroke="#15803D" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M13 9 L9.8 11 L8 12.8" stroke="#16A34A" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
         </g>
       </svg>
     </View>
@@ -86,7 +81,6 @@ export function StepCounterCard({
   stepsCount,
   goalSteps = 8000,
   workoutMins = 0,
-  burnedKcal = 0,
   onUpdateSteps,
 }: StepCounterCardProps) {
   const { width } = useWindowDimensions();
@@ -95,32 +89,45 @@ export function StepCounterCard({
   const [inputSteps, setInputSteps] = useState(String(stepsCount));
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Derived metrics
+  useEffect(() => {
+    if (showEditModal) {
+      setInputSteps(String(stepsCount));
+    }
+  }, [stepsCount, showEditModal]);
+
   const distanceKm = (stepsCount * 0.00078).toFixed(2);
   const stepKcal = Math.round(stepsCount * 0.04);
   const progressRatio = Math.min(1, Math.max(0, stepsCount / goalSteps));
   const pct = Math.round((stepsCount / goalSteps) * 100);
+
+  const parsedInputSteps = Math.max(0, parseInt(inputSteps.replace(/[^\d]/g, ''), 10) || 0);
 
   const handleOpenModal = () => {
     setInputSteps(String(stepsCount));
     setShowEditModal(true);
   };
 
-  const handleStepsTextChange = (valOrEvent: any) => {
-    if (typeof valOrEvent === 'string') {
-      setInputSteps(valOrEvent);
-      return;
-    }
-    const nextVal = valOrEvent?.target?.value ?? valOrEvent?.nativeEvent?.text ?? '';
-    setInputSteps(String(nextVal));
+  const handleInputChange = (valOrEvent: any) => {
+    const raw =
+      typeof valOrEvent === 'string'
+        ? valOrEvent
+        : valOrEvent?.target?.value ?? valOrEvent?.nativeEvent?.text ?? '';
+    const digitsOnly = String(raw).replace(/[^\d]/g, '');
+    setInputSteps(digitsOnly);
   };
 
   const handleSaveSteps = async (targetValue?: number) => {
-    const raw = targetValue !== undefined ? targetValue : Number(inputSteps);
-    if (!Number.isFinite(raw)) return;
+    const finalTotal =
+      targetValue !== undefined
+        ? Math.max(0, Math.round(targetValue))
+        : parsedInputSteps;
+
     setIsSubmitting(true);
     try {
-      await onUpdateSteps(Math.max(0, Math.round(raw)));
+      await onUpdateSteps(finalTotal);
+      setShowEditModal(false);
+    } catch (err) {
+      console.error('Failed to update steps:', err);
       setShowEditModal(false);
     } finally {
       setIsSubmitting(false);
@@ -163,7 +170,6 @@ export function StepCounterCard({
               </Txt>
             </View>
 
-            {/* Circular Progress Ring */}
             <View style={{ width: 42, height: 42, position: 'relative', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
               <svg width="42" height="42" viewBox="0 0 44 44">
                 <circle
@@ -218,7 +224,7 @@ export function StepCounterCard({
           </View>
         </View>
 
-        {/* Action Buttons — clean 2-row layout so no label truncates on compact phones */}
+        {/* Action Buttons */}
         <View style={{ gap: 6 }}>
           <Row style={{ gap: 6 }}>
             <Pressable
@@ -303,7 +309,12 @@ export function StepCounterCard({
               <AnimatedRunnerIcon active />
               <Txt s={18} w="800">Edit Today's Steps</Txt>
             </Row>
-            <Pressable onPress={() => setShowEditModal(false)} style={{ padding: 4, flexShrink: 0 }}>
+            <Pressable
+              onPress={() => {
+                if (!isSubmitting) setShowEditModal(false);
+              }}
+              style={{ padding: 4, flexShrink: 0 }}
+            >
               <Icon name="close" size={20} color={c.mute} />
             </Pressable>
           </Row>
@@ -312,8 +323,8 @@ export function StepCounterCard({
             <Txt s={12} color={c.mute}>Total Steps Walked Today</Txt>
             <TextInput
               value={inputSteps}
-              onChangeText={handleStepsTextChange}
-              onChange={handleStepsTextChange}
+              onChangeText={handleInputChange}
+              onChange={handleInputChange}
               inputMode="numeric"
               placeholder="e.g. 7500"
               placeholderTextColor="#94A3B8"
@@ -344,11 +355,11 @@ export function StepCounterCard({
                     minWidth: 64,
                     paddingVertical: 7,
                     borderRadius: 8,
-                    backgroundColor: Number(inputSteps) === preset ? c.ink : c.bg,
+                    backgroundColor: parsedInputSteps === preset ? c.ink : c.bg,
                     alignItems: 'center',
                   }}
                 >
-                  <Txt s={11} w="700" color={Number(inputSteps) === preset ? '#FFFFFF' : c.ink}>
+                  <Txt s={11} w="700" color={parsedInputSteps === preset ? '#FFFFFF' : c.ink}>
                     {preset >= 1000 ? `${preset / 1000}k` : preset}
                   </Txt>
                 </Pressable>
@@ -367,7 +378,7 @@ export function StepCounterCard({
             }}
           >
             <Txt s={11} color={c.mute}>
-              Estimated: ~{((Number(inputSteps) || 0) * 0.00078).toFixed(2)} km · ~{Math.round((Number(inputSteps) || 0) * 0.04)} active kcal
+              Estimated: ~{(parsedInputSteps * 0.00078).toFixed(2)} km · ~{Math.round(parsedInputSteps * 0.04)} active kcal
             </Txt>
           </View>
 

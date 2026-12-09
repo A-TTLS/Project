@@ -1017,8 +1017,8 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                 const diff = newSteps - current;
                 if (diff > 0) {
                   await addSteps(diff);
-                } else if (newSteps !== current) {
-                  showToast('ℹ️ Steps can only increase with addSteps—enter a higher step total to add');
+                } else if (newSteps < current) {
+                  showToast('ℹ️ Enter a higher step total to add more steps');
                 }
               }}
             />
