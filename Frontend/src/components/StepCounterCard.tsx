@@ -75,7 +75,7 @@ function AnimatedRunnerIcon({ active }: { active: boolean }) {
         {/* Front leg + trailing arm */}
         <g className="cs-runner-stride-a" style={{ animationDuration: active ? '0.6s' : '1.15s' }}>
           <path d="M12 13.5 L15.5 16 L16 20.5" stroke="#15803D" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M13 9 L9.8 11 L8 12.8" stroke="#15803D" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M13 9 L9.8 11 L8 12.8" stroke="#16A34A" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
         </g>
       </svg>
     </View>
@@ -138,7 +138,7 @@ export function StepCounterCard({
           <Row style={{ justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             <Row style={{ alignItems: 'center', gap: 7, minWidth: 0 }}>
               <AnimatedRunnerIcon active={stepsCount > 0 || workoutMins > 0} />
-              <Txt s={13} w="700" color="#14532D">Activity & Steps</Txt>
+              <Txt s={13} w="700" color="#14532D">Steps</Txt>
             </Row>
             <Txt s={10} w="600" color={c.mute}>Goal {goalSteps.toLocaleString()}</Txt>
           </Row>

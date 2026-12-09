@@ -5,6 +5,7 @@ import { loadLocalFoods, searchLocalFoods, resolveFoodImageUrl, LocalFood } from
 import { WaterIntakeCard } from '../components/WaterIntakeCard';
 import { StepCounterCard } from '../components/StepCounterCard';
 import { PortionWheelPicker } from '../components/PortionWheelPicker';
+import { DeleteConfirmModal } from '../components/DeleteConfirmModal';
 import {
   Screen,
   Row,
@@ -381,8 +382,6 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
     showToast,
   } = useApp();
 
-  // Water history stack for reliable Undo (Ctrl+Z style)
-  const [waterHistory, setWaterHistory] = useState<number[]>([]);
   const [workoutLabel, setWorkoutLabel] = useState<string>(contextWorkoutLabel || 'Afternoon strength');
 
   useEffect(() => {
@@ -408,22 +407,6 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
   );
   const [workoutInputLabel, setWorkoutInputLabel] = useState('Afternoon strength');
   const [kcalManuallyEdited, setKcalManuallyEdited] = useState(false);
-
-  const handleAddWater = (amount: number) => {
-    setWaterHistory((prev) => [...prev, amount]);
-    addWater(amount);
-  };
-
-  const handleUndoWater = () => {
-    const currentWater = Number(waterMl) || 0;
-    if (currentWater <= 0) return;
-
-    const lastAmount = waterHistory.length > 0 ? waterHistory[waterHistory.length - 1] : 250;
-    const undoAmount = Math.min(lastAmount, currentWater);
-
-    setWaterHistory((prev) => prev.slice(0, -1));
-    addWater(-undoAmount);
-  };
 
   const handleOpenWeightModal = () => {
     setWeightInputKg(currentWeight ? Number(currentWeight).toFixed(1) : '');
@@ -640,21 +623,6 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
   const hasMultipleWeightPoints = realWeightSeries.length >= 2;
   const weightSparkPath = buildRealWeightSparkline(realWeightSeries);
 
-  const safeWaterMl = Math.max(0, Number(waterMl) || 0);
-  const waterGoalMl = 2000;
-  const waterSegments = 8;
-  const filledWaterSegments = Math.min(
-    waterSegments,
-    Math.max(0, Math.floor(safeWaterMl / (waterGoalMl / waterSegments)))
-  );
-
-  const safeSteps = Math.max(0, Number(stepsCount) || 0);
-  const stepsGoal = 10000;
-  const stepsRatio = Math.min(1, safeSteps / stepsGoal);
-  const ringRadius = 22;
-  const ringCircumference = 2 * Math.PI * ringRadius;
-  const ringDashOffset = ringCircumference * (1 - stepsRatio);
-
   const todayFormatted = new Date().toLocaleDateString('en-GB', {
     weekday: 'long',
     day: 'numeric',
@@ -849,22 +817,6 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
         </View>
       </Card>
 
-      {/* Hydration & Steps Dashboard Widgets */}
-      <Row style={{ gap: 12, marginBottom: 16 }}>
-        <WaterIntakeCard
-          waterMl={waterMl}
-          targetMl={2000}
-          onAddWater={addWater}
-        />
-        <StepCounterCard
-          stepsCount={stepsCount}
-          goalSteps={8000}
-          workoutMins={workoutMins}
-          burnedKcal={burnedKcal}
-          onUpdateSteps={(_steps: number) => {}}
-        />
-      </Row>
-
       {/* A Little Everyday Balance (2x2 Grid: Weight, Water, Steps, Workout) */}
       <View style={{ marginBottom: 18 }}>
         <Txt s={18} w="800" color="#1E293B" style={{ marginBottom: 12 }}>
@@ -934,153 +886,27 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
           </Pressable>
 
           {/* 2. Water Card */}
-          <View
-            style={{
-              flex: 1,
-              backgroundColor: '#DDF2FC',
-              borderRadius: 24,
-              padding: 16,
-              justifyContent: 'space-between',
-              minHeight: 205,
-            }}
-          >
-            <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-              <Txt s={13} w="600" color="#334155">Water</Txt>
-              <Icon name="water" size={16} color="#1E293B" />
-            </Row>
-
-            <View style={{ marginVertical: 4 }}>
-              <Txt s={28} w="800" color="#0F172A">
-                {safeWaterMl.toLocaleString()}
-              </Txt>
-              <Txt s={11} w="500" color="#475569" style={{ marginBottom: 10 }}>
-                / {waterGoalMl.toLocaleString()} ml
-              </Txt>
-
-              <Row style={{ gap: 3, alignItems: 'center', justifyContent: 'space-between' }}>
-                {Array.from({ length: waterSegments }).map((_, idx) => (
-                  <View
-                    key={idx}
-                    style={{
-                      flex: 1,
-                      height: 22,
-                      borderRadius: 999,
-                      backgroundColor: idx < filledWaterSegments ? '#2B5B78' : 'rgba(255,255,255,0.85)',
-                    }}
-                  />
-                ))}
-              </Row>
-            </View>
-
-            <Row style={{ gap: 6, alignItems: 'center' }}>
-              <Pressable
-                onPress={() => handleAddWater(250)}
-                style={{
-                  flex: 1,
-                  backgroundColor: '#FFFFFF',
-                  borderRadius: 999,
-                  paddingVertical: 8,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  boxShadow: '0 2px 6px rgba(15, 23, 42, 0.05)',
-                }}
-              >
-                <Txt s={12} w="800" color="#0F172A">+250ml</Txt>
-              </Pressable>
-
-              <Pressable
-                accessibilityLabel="Undo water entry"
-                disabled={safeWaterMl <= 0}
-                onPress={handleUndoWater}
-                style={{
-                  backgroundColor: safeWaterMl > 0 ? '#FFFFFF' : 'rgba(255,255,255,0.45)',
-                  borderRadius: 999,
-                  paddingHorizontal: 10,
-                  paddingVertical: 8,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  boxShadow: safeWaterMl > 0 ? '0 2px 6px rgba(15, 23, 42, 0.05)' : undefined,
-                }}
-              >
-                <Txt s={11} w="700" color={safeWaterMl > 0 ? '#334155' : '#94A3B8'}>
-                  ↩ Undo
-                </Txt>
-              </Pressable>
-            </Row>
+          <View style={{ flex: 1 }}>
+            <WaterIntakeCard
+              waterMl={waterMl}
+              targetMl={2000}
+              onAddWater={addWater}
+            />
           </View>
         </Row>
 
         {/* Row 2: Steps + Workout */}
         <Row style={{ gap: 12, alignItems: 'stretch' }}>
           {/* 3. Steps Card */}
-          <View
-            style={{
-              flex: 1,
-              backgroundColor: '#DCF3D4',
-              borderRadius: 24,
-              padding: 16,
-              justifyContent: 'space-between',
-              minHeight: 200,
-            }}
-          >
-            <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-              <Txt s={13} w="600" color="#2D4729">Steps</Txt>
-              <Pressable
-                accessibilityLabel="Add steps"
-                onPress={() => setShowStepsModal(true)}
-                style={{
-                  width: 28,
-                  height: 28,
-                  borderRadius: 14,
-                  backgroundColor: '#FFFFFF',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  boxShadow: '0 2px 6px rgba(15, 23, 42, 0.06)',
-                }}
-              >
-                <Icon name="plus" size={14} color="#2D4729" />
-              </Pressable>
-            </Row>
-
-            <Pressable
-              onPress={() => onNavigate('Trend')}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 8 }}
-            >
-              <svg width="52" height="52" viewBox="0 0 56 56" style={{ transform: 'rotate(-90deg)', flexShrink: 0 }}>
-                <circle
-                  cx="28"
-                  cy="28"
-                  r={ringRadius}
-                  fill="none"
-                  stroke="#B6DFAB"
-                  strokeWidth="5"
-                />
-                <circle
-                  cx="28"
-                  cy="28"
-                  r={ringRadius}
-                  fill="none"
-                  stroke="#436F3B"
-                  strokeWidth="5"
-                  strokeLinecap="round"
-                  strokeDasharray={ringCircumference}
-                  strokeDashoffset={ringDashOffset}
-                />
-              </svg>
-
-              <Txt s={24} w="800" color="#1A2E18">
-                {safeSteps.toLocaleString()}
-              </Txt>
-            </Pressable>
-
-            <View>
-              <Txt s={11} w="500" color="#3C5E37">
-                / {stepsGoal.toLocaleString()} steps
-              </Txt>
-              <Txt s={11} w="500" color="#3C5E37" style={{ marginTop: 2 }}>
-                Your campus walks count.
-              </Txt>
-            </View>
+          <View style={{ flex: 1 }}>
+            <StepCounterCard
+              title="Steps"
+              stepsCount={stepsCount}
+              goalSteps={8000}
+              workoutMins={workoutMins}
+              burnedKcal={burnedKcal}
+              onUpdateSteps={(_steps: number) => {}}
+            />
           </View>
 
           {/* 4. Workout Card */}
@@ -1257,6 +1083,20 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
           </Card>
         )}
       </View>
+
+      {/* Delete Meal Confirmation Modal */}
+      {mealToDelete && (
+        <DeleteConfirmModal
+          visible={!!mealToDelete}
+          mealName={mealToDelete.name}
+          kcal={mealToDelete.kcal}
+          isDeleting={isDeletingMeal}
+          onCancel={() => {
+            if (!isDeletingMeal) setMealToDelete(null);
+          }}
+          onConfirm={handleConfirmDeleteMeal}
+        />
+      )}
 
       {/* Quick Log Weight Modal */}
       {showWeightModal && (
@@ -1705,7 +1545,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                   value={mealProtein}
                   onChangeText={setMealProtein}
                   inputMode="decimal"
-                  placeholder="14"
+                  placeholder="25"
                   placeholderTextColor="#9CA3AF"
                   style={{
                     borderWidth: 1,
@@ -1724,7 +1564,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                   value={mealCarbs}
                   onChangeText={setMealCarbs}
                   inputMode="decimal"
-                  placeholder="68"
+                  placeholder="55"
                   placeholderTextColor="#9CA3AF"
                   style={{
                     borderWidth: 1,
@@ -1743,7 +1583,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                   value={mealFat}
                   onChangeText={setMealFat}
                   inputMode="decimal"
-                  placeholder="21"
+                  placeholder="14"
                   placeholderTextColor="#9CA3AF"
                   style={{
                     borderWidth: 1,
@@ -1761,96 +1601,6 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
             <Btn bg={c.yellow} onPress={handleQuickAddMeal} style={{ marginTop: 8 }}>
               Log Meal to Diary
             </Btn>
-          </View>
-        </View>
-      )}
-
-      {/* Delete Meal Confirmation Modal */}
-      {mealToDelete && (
-        <View
-          style={{
-            position: 'fixed' as any,
-            top: 0,
-            bottom: 0,
-            left: 0,
-            right: 0,
-            backgroundColor: 'rgba(0,0,0,0.65)',
-            justifyContent: 'center',
-            alignItems: 'center',
-            padding: 16,
-            zIndex: 1000,
-          }}
-        >
-          <View
-            style={{
-              width: '100%',
-              maxWidth: 380,
-              backgroundColor: c.card,
-              borderRadius: 24,
-              padding: 22,
-              gap: 16,
-              boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
-            }}
-          >
-            <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-              <Row style={{ alignItems: 'center', gap: 10 }}>
-                <View
-                  style={{
-                    width: 38,
-                    height: 38,
-                    borderRadius: 12,
-                    backgroundColor: '#FEE2E2',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Icon name="trash" size={18} color="#DC2626" />
-                </View>
-                <Txt s={18} w="800">Delete Meal?</Txt>
-              </Row>
-              <Pressable
-                onPress={() => setMealToDelete(null)}
-                style={{ padding: 4, cursor: 'pointer' as any }}
-              >
-                <Icon name="close" size={20} color={c.mute} />
-              </Pressable>
-            </Row>
-
-            <Txt s={13} color="#4B5563" style={{ lineHeight: 19 }}>
-              Are you sure you want to delete <Txt w="700" color={c.ink}>"{mealToDelete.name}"</Txt> ({mealToDelete.kcal} kcal)?
-              This will remove it from your today's log and recalculate your daily totals.
-            </Txt>
-
-            <Row style={{ gap: 10, marginTop: 4 }}>
-              <Btn
-                bg={c.bg}
-                onPress={() => setMealToDelete(null)}
-                style={{
-                  flex: 1,
-                  height: 42,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderColor: c.line,
-                }}
-              >
-                <Txt s={14} w="700" color={c.ink}>Cancel</Txt>
-              </Btn>
-              <Btn
-                bg="#DC2626"
-                onPress={handleConfirmDeleteMeal}
-                disabled={isDeletingMeal}
-                style={{
-                  flex: 1,
-                  height: 42,
-                  borderRadius: 12,
-                  opacity: isDeletingMeal ? 0.7 : 1,
-                }}
-              >
-                <Txt s={14} w="700" color="#FFFFFF">
-                  {isDeletingMeal ? 'Deleting...' : 'Delete'}
-                </Txt>
-              </Btn>
-            </Row>
           </View>
         </View>
       )}
