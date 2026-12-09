@@ -75,7 +75,7 @@ function AnimatedRunnerIcon({ active }: { active: boolean }) {
         {/* Front leg + trailing arm */}
         <g className="cs-runner-stride-a" style={{ animationDuration: active ? '0.6s' : '1.15s' }}>
           <path d="M12 13.5 L15.5 16 L16 20.5" stroke="#15803D" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M13 9 L9.8 11 L8 12.8" stroke="#16A34A" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M13 9 L9.8 11 L8 12.8" stroke="#15803D" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
         </g>
       </svg>
     </View>
@@ -106,12 +106,21 @@ export function StepCounterCard({
     setShowEditModal(true);
   };
 
+  const handleStepsTextChange = (valOrEvent: any) => {
+    if (typeof valOrEvent === 'string') {
+      setInputSteps(valOrEvent);
+      return;
+    }
+    const nextVal = valOrEvent?.target?.value ?? valOrEvent?.nativeEvent?.text ?? '';
+    setInputSteps(String(nextVal));
+  };
+
   const handleSaveSteps = async (targetValue?: number) => {
-    const value = targetValue !== undefined ? targetValue : Number(inputSteps);
-    if (isNaN(value)) return;
+    const raw = targetValue !== undefined ? targetValue : Number(inputSteps);
+    if (!Number.isFinite(raw)) return;
     setIsSubmitting(true);
     try {
-      await onUpdateSteps(Math.max(0, Math.round(value)));
+      await onUpdateSteps(Math.max(0, Math.round(raw)));
       setShowEditModal(false);
     } finally {
       setIsSubmitting(false);
@@ -272,124 +281,127 @@ export function StepCounterCard({
 
       {/* Manual Step Log / Edit Modal */}
       <ModalOverlay visible={showEditModal}>
-          <div
-            className="cs-modal-pop"
+        <div
+          className="cs-modal-pop"
+          onClick={(e) => e.stopPropagation()}
+          style={{
+            width: '100%',
+            maxWidth: 360,
+            maxHeight: '90vh',
+            overflowY: 'auto',
+            backgroundColor: c.card,
+            borderRadius: 22,
+            padding: 20,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 14,
+            boxShadow: '0 20px 40px rgba(0,0,0,0.25)',
+          }}
+        >
+          <Row style={{ justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <Row style={{ alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
+              <AnimatedRunnerIcon active />
+              <Txt s={18} w="800">Edit Today's Steps</Txt>
+            </Row>
+            <Pressable onPress={() => setShowEditModal(false)} style={{ padding: 4, flexShrink: 0 }}>
+              <Icon name="close" size={20} color={c.mute} />
+            </Pressable>
+          </Row>
+
+          <View style={{ gap: 6 }}>
+            <Txt s={12} color={c.mute}>Total Steps Walked Today</Txt>
+            <TextInput
+              value={inputSteps}
+              onChangeText={handleStepsTextChange}
+              onChange={handleStepsTextChange}
+              inputMode="numeric"
+              placeholder="e.g. 7500"
+              placeholderTextColor="#94A3B8"
+              style={{
+                borderWidth: 1,
+                borderColor: c.line,
+                borderRadius: 12,
+                padding: 12,
+                fontSize: 16,
+                fontWeight: '700',
+                backgroundColor: '#FFFFFF',
+                color: '#1E293B',
+                minWidth: 0,
+              }}
+            />
+          </View>
+
+          {/* Quick Presets */}
+          <View style={{ gap: 6 }}>
+            <Txt s={11} color={c.mute}>Quick Presets</Txt>
+            <Row style={{ gap: 6, flexWrap: 'wrap' }}>
+              {[3000, 5000, 8000, 10000].map((preset) => (
+                <Pressable
+                  key={preset}
+                  onPress={() => setInputSteps(String(preset))}
+                  style={{
+                    flex: 1,
+                    minWidth: 64,
+                    paddingVertical: 7,
+                    borderRadius: 8,
+                    backgroundColor: Number(inputSteps) === preset ? c.ink : c.bg,
+                    alignItems: 'center',
+                  }}
+                >
+                  <Txt s={11} w="700" color={Number(inputSteps) === preset ? '#FFFFFF' : c.ink}>
+                    {preset >= 1000 ? `${preset / 1000}k` : preset}
+                  </Txt>
+                </Pressable>
+              ))}
+            </Row>
+          </View>
+
+          {/* Calculated Preview */}
+          <View
             style={{
-              width: '100%',
-              maxWidth: 360,
-              maxHeight: '90vh',
-              overflowY: 'auto',
-              backgroundColor: c.card,
-              borderRadius: 22,
-              padding: 20,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 14,
-              boxShadow: '0 20px 40px rgba(0,0,0,0.25)',
+              backgroundColor: '#F8FAFC',
+              padding: 10,
+              borderRadius: 10,
+              borderWidth: 1,
+              borderColor: '#E2E8F0',
             }}
           >
-            <Row style={{ justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-              <Row style={{ alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
-                <AnimatedRunnerIcon active />
-                <Txt s={18} w="800">Edit Today's Steps</Txt>
-              </Row>
-              <Pressable onPress={() => setShowEditModal(false)} style={{ padding: 4, flexShrink: 0 }}>
-                <Icon name="close" size={20} color={c.mute} />
-              </Pressable>
-            </Row>
+            <Txt s={11} color={c.mute}>
+              Estimated: ~{((Number(inputSteps) || 0) * 0.00078).toFixed(2)} km · ~{Math.round((Number(inputSteps) || 0) * 0.04)} active kcal
+            </Txt>
+          </View>
 
-            <View style={{ gap: 6 }}>
-              <Txt s={12} color={c.mute}>Total Steps Walked Today</Txt>
-              <TextInput
-                value={inputSteps}
-                onChangeText={setInputSteps}
-                inputMode="numeric"
-                placeholder="e.g. 7500"
-                placeholderTextColor="#94A3B8"
-                style={{
-                  borderWidth: 1,
-                  borderColor: c.line,
-                  borderRadius: 12,
-                  padding: 12,
-                  fontSize: 16,
-                  fontWeight: '700',
-                  backgroundColor: '#FFFFFF',
-                  color: '#1E293B',
-                  minWidth: 0,
-                }}
-              />
-            </View>
-
-            {/* Quick Presets */}
-            <View style={{ gap: 6 }}>
-              <Txt s={11} color={c.mute}>Quick Presets</Txt>
-              <Row style={{ gap: 6, flexWrap: 'wrap' }}>
-                {[3000, 5000, 8000, 10000].map((preset) => (
-                  <Pressable
-                    key={preset}
-                    onPress={() => setInputSteps(String(preset))}
-                    style={{
-                      flex: 1,
-                      minWidth: 64,
-                      paddingVertical: 7,
-                      borderRadius: 8,
-                      backgroundColor: Number(inputSteps) === preset ? c.ink : c.bg,
-                      alignItems: 'center',
-                    }}
-                  >
-                    <Txt s={11} w="700" color={Number(inputSteps) === preset ? '#FFFFFF' : c.ink}>
-                      {preset >= 1000 ? `${preset / 1000}k` : preset}
-                    </Txt>
-                  </Pressable>
-                ))}
-              </Row>
-            </View>
-
-            {/* Calculated Preview */}
-            <View
+          {/* Modal Actions */}
+          <Row style={{ gap: 10, marginTop: 4 }}>
+            <Pressable
+              onPress={() => setShowEditModal(false)}
+              disabled={isSubmitting}
               style={{
-                backgroundColor: '#F8FAFC',
-                padding: 10,
-                borderRadius: 10,
+                flex: 1,
+                height: 42,
+                borderRadius: 12,
                 borderWidth: 1,
-                borderColor: '#E2E8F0',
+                borderColor: c.line,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: '#FFFFFF',
+                cursor: 'pointer' as any,
               }}
             >
-              <Txt s={11} color={c.mute}>
-                Estimated: ~{((Number(inputSteps) || 0) * 0.00078).toFixed(2)} km · ~{Math.round((Number(inputSteps) || 0) * 0.04)} active kcal
-              </Txt>
-            </View>
-
-            {/* Modal Actions */}
-            <Row style={{ gap: 10, marginTop: 4 }}>
-              <Pressable
-                onPress={() => setShowEditModal(false)}
-                disabled={isSubmitting}
-                style={{
-                  flex: 1,
-                  height: 42,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderColor: c.line,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: '#FFFFFF',
-                }}
-              >
-                <Txt s={13} w="700" color={c.mute}>Cancel</Txt>
-              </Pressable>
-              <Btn
-                bg={c.yellow}
-                onPress={() => handleSaveSteps()}
-                disabled={isSubmitting}
-                style={{ flex: 1.5, height: 42, borderRadius: 12 }}
-              >
-                <Txt s={13} w="800">
-                  {isSubmitting ? 'Saving...' : 'Update Steps'}
-                </Txt>
-              </Btn>
-            </Row>
-          </div>
+              <Txt s={13} w="700" color={c.mute}>Cancel</Txt>
+            </Pressable>
+            <Btn
+              bg={c.yellow}
+              onPress={() => {
+                void handleSaveSteps();
+              }}
+              disabled={isSubmitting}
+              style={{ flex: 1.5, height: 42, borderRadius: 12 }}
+            >
+              {isSubmitting ? 'Saving...' : 'Update Steps'}
+            </Btn>
+          </Row>
+        </div>
       </ModalOverlay>
     </>
   );
