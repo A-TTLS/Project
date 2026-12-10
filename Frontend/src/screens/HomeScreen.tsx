@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Pressable, TextInput, ScrollView, Image, useWindowDimensions } from 'react-native-web';
 import { useApp, type MealItem, type WeightLogItem } from '../context/AppContext';
+import WeekStrip from '../components/WeekStrip';
 import { loadLocalFoods, searchLocalFoods, resolveFoodImageUrl, validateManualFoodName, LocalFood } from '../services/localFoodSearch';
 import { estimateFoodNutritionWithAI, validateFoodNameWithAI } from '../services/visionService';
 import { WaterIntakeCard } from '../components/WaterIntakeCard';
@@ -911,6 +912,9 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
           </Pill>
         </Row>
       </Row>
+
+      {/* This week at a glance: tap an earlier day to see what was eaten */}
+      <WeekStrip todayKcal={safeConsumed} calorieGoal={safeGoal} refreshKey={todayMeals.length} />
 
       {/* Main Calorie Budget Ring Card */}
       <Card bg={c.blue} style={{ alignItems: 'center', paddingVertical: 20, marginBottom: 16 }}>

@@ -7,6 +7,14 @@ import ActivityTrendCard from '../components/ActivityTrendCard';
 import { AnimatedSparkleIcon } from '../components/AnimatedIcons';
 import MealCalendar from '../components/MealCalendar';
 import { buildBmiTrendAiInsight } from '../services/bmiTrendAiService';
+import type { TrendRange } from '../services/trendsService';
+
+// One range for every chart on the page, so the cards can be read against each other.
+const RANGES: { key: TrendRange; label: string }[] = [
+  { key: 'week', label: 'Week' },
+  { key: 'month', label: 'Month' },
+  { key: '6months', label: '6 Months' },
+];
 
 import {
   Screen,
@@ -32,6 +40,7 @@ export default function TrendScreen({
   initialTab = 0,
 }: TrendScreenProps) {
   const [activeTab, setActiveTab] = useState(initialTab);
+  const [range, setRange] = useState<TrendRange>('week');
 
   // Follow the tab chosen from outside (e.g. "Trend · Calendar" in the top bar).
   useEffect(() => {
@@ -123,19 +132,44 @@ export default function TrendScreen({
 
       {activeTab === 0 && (
         <>
+          {/* SHARED RANGE: every chart below follows it */}
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 10,
+              marginBottom: 16,
+            }}
+          >
+            <Txt s={13} w="700" color={c.mute}>Showing</Txt>
+            <View style={{ flex: 1 }}>
+              <Segmented
+                compact
+                items={RANGES.map((r) => r.label)}
+                active={Math.max(0, RANGES.findIndex((r) => r.key === range))}
+                onSelect={(i) => setRange(RANGES[i].key)}
+              />
+            </View>
+          </View>
+
           {/* CALORIE INTAKE CHART (Member 5) */}
-          <CalorieIntakeChart />
+          <CalorieIntakeChart range={range} />
 
           {/* WEIGHT TREND GRAPH */}
           <WeightTrendCard
             currentWeight={currentWeight}
             targetWeight={targetWeight}
             weightLogs={mappedWeightLogs}
+            range={range}
             onLogWeight={async (kg, note) => {
               await logWeight(kg, note);
               return { success: true };
             }}
           />
+
+          {/* WATER + STEPS: same range and layout as Calorie intake */}
+          <ActivityTrendCard metric="water" range={range} />
+          <ActivityTrendCard metric="steps" range={range} />
 
           {/* BMI TREND AI SUGGESTION (SCRUM-77) */}
           <Card
@@ -192,10 +226,6 @@ export default function TrendScreen({
               </Txt>
             </View>
           </Card>
-
-          {/* WATER + STEPS: full trend charts, same layout as Calorie intake */}
-          <ActivityTrendCard metric="water" />
-          <ActivityTrendCard metric="steps" />
 
         </>
       )}

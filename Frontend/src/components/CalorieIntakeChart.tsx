@@ -3,6 +3,7 @@ import { View, Pressable } from 'react-native-web';
 import { useApp } from '../context/AppContext';
 import { useCalorieHistory } from '../hooks/useCalorieHistory';
 import type { CalorieBar, TrendRange } from '../services/trendsService';
+import { bucketsFor } from '../services/activityTrendService';
 import { Row, Txt, Card, Segmented, CardHeader, c } from '../ui';
 import { AnimatedChartIcon } from './AnimatedIcons';
 
@@ -50,13 +51,17 @@ function demoBars(range: TrendRange, todayKcal: number): CalorieBar[] {
       make(d, i < today ? [1720, 1580, 1910, 1650, 1800, 1540][i % 6] : i === today ? todayKcal : 0, i === today),
     );
   }
-  if (range === 'month') return ['W1', 'W2', 'W3', 'W4', 'Now'].map((w, i) => make(w, [1690, 1760, 1620, 1710, todayKcal][i], i === 4));
-  return ['M1', 'M2', 'M3', 'M4', 'M5', 'Now'].map((m, i) => make(m, [1810, 1740, 1690, 1650, 1700, todayKcal][i], i === 5));
+  // Same bucket labels as the water and steps cards ("9 Nov … Now", "Jul … Dec").
+  const labels = bucketsFor(range).map((b) => b.label);
+  if (range === 'month') return labels.map((w, i) => make(w, [1690, 1760, 1620, 1710, todayKcal][i], i === 4));
+  return labels.map((m, i) => make(m, [1810, 1740, 1690, 1650, 1700, todayKcal][i], i === 5));
 }
 
-export default function CalorieIntakeChart() {
+/** `range` comes from the Trends page switch; without it the card shows its own switch. */
+export default function CalorieIntakeChart({ range: sharedRange }: { range?: TrendRange } = {}) {
   const { consumedKcal, showToast } = useApp();
-  const [range, setRange] = useState<TrendRange>('week');
+  const [ownRange, setRange] = useState<TrendRange>('week');
+  const range = sharedRange ?? ownRange;
   const [selected, setSelected] = useState<number | null>(null);
   const history = useCalorieHistory(range);
 
@@ -81,15 +86,17 @@ export default function CalorieIntakeChart() {
     <>
       <Card style={{ marginBottom: 16 }}>
         <CardHeader icon={<AnimatedChartIcon />} title="Calorie intake" sub={SUBTITLE[range]} />
-        {/* Range toggle */}
-        <View style={{ marginTop: 12 }}>
-          <Segmented
-            compact
-            items={RANGES.map((r) => r.label)}
-            active={Math.max(0, RANGES.findIndex((r) => r.key === range))}
-            onSelect={(i) => setRange(RANGES[i].key)}
-          />
-        </View>
+        {/* Range toggle (only when the page does not set one) */}
+        {!sharedRange && (
+          <View style={{ marginTop: 12 }}>
+            <Segmented
+              compact
+              items={RANGES.map((r) => r.label)}
+              active={Math.max(0, RANGES.findIndex((r) => r.key === range))}
+              onSelect={(i) => setRange(RANGES[i].key)}
+            />
+          </View>
+        )}
 
         <Row style={{ alignItems: 'baseline', marginTop: 12 }}>
           <Txt s={34} w="800">{(picked ? picked.total : average).toLocaleString()}</Txt>

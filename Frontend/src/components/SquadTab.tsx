@@ -33,6 +33,8 @@ const inputStyle = {
 export default function SquadTab({ header }: { header?: ReactNode }) {
   const { showToast } = useApp();
   const squad = useSquad();
+  // The board opens on a preview (you first, then two more) so the rest of the page stays in reach.
+  const [showAll, setShowAll] = useState(false);
 
   const notify = (res: { success: boolean; message: string }) =>
     showToast(res.message);
@@ -78,12 +80,12 @@ export default function SquadTab({ header }: { header?: ReactNode }) {
             onCopied={(msg) => showToast(msg)}
           />
 
-          <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginTop: 8, marginBottom: 12 }}>
-            <Txt s={18} w="800">Today's meal board</Txt>
-            <Txt s={11} color={c.mute}>{todayLabel()}</Txt>
-          </Row>
+          <BoardHeading
+            logged={squad.board.filter((m) => m.has_breakfast || m.has_lunch || m.has_dinner || (m.snack_count ?? 0) > 0).length}
+            total={squad.board.length}
+          />
 
-          {squad.board.map((m) => (
+          {previewRows([...squad.board].sort((a, b) => Number(b.is_me) - Number(a.is_me)), showAll).map((m) => (
             <BoardRow
               key={m.user_id}
               member={m}
@@ -95,6 +97,7 @@ export default function SquadTab({ header }: { header?: ReactNode }) {
               onRemove={async () => notify(await squad.remove(m))}
             />
           ))}
+          <SeeAllToggle total={squad.board.length} showAll={showAll} onToggle={() => setShowAll((v) => !v)} />
 
           {squad.board.length === 1 ? (
             <Txt s={12} color={c.mute} style={{ textAlign: 'center', marginBottom: 12 }}>
@@ -482,6 +485,54 @@ function LoggedSlot({
 
 // Snacks are not a slot (nobody should be nudged to snack); a quiet line under the
 // three main meals shows how many were logged, with a thumbnail when one was shared.
+const PREVIEW_ROWS = 3;
+
+function previewRows<T>(rows: T[], showAll: boolean): T[] {
+  return showAll ? rows : rows.slice(0, PREVIEW_ROWS);
+}
+
+function BoardHeading({ logged, total }: { logged: number; total: number }) {
+  return (
+    <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 8, marginBottom: 12 }}>
+      <View>
+        <Txt s={18} w="800">Today's meal board</Txt>
+        <Txt s={12} color={c.mute} style={{ marginTop: 2 }}>
+          {logged} of {total} logged today
+        </Txt>
+      </View>
+      <Txt s={11} color={c.mute}>{todayLabel()}</Txt>
+    </Row>
+  );
+}
+
+function SeeAllToggle({ total, showAll, onToggle }: { total: number; showAll: boolean; onToggle: () => void }) {
+  if (total <= PREVIEW_ROWS) return null;
+  return (
+    <Pressable
+      onPress={onToggle}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: showAll }}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+        minHeight: 44,
+        borderRadius: 14,
+        borderWidth: 1,
+        borderColor: c.line,
+        backgroundColor: c.card,
+        marginBottom: 12,
+      }}
+    >
+      <Txt s={13} w="700">{showAll ? 'Show less' : `See all ${total} members`}</Txt>
+      <View style={{ transform: [{ rotate: showAll ? '-90deg' : '90deg' }] }}>
+        <Icon name="arrow" size={14} color={c.ink} />
+      </View>
+    </Pressable>
+  );
+}
+
 function SnackLine({ count, photo }: { count: number; photo: string | null }) {
   if (count <= 0) return null;
   return (
@@ -578,6 +629,7 @@ const DEMO_PHOTOS: Record<string, { photos: (string | null)[]; snacks: number; s
 
 function DemoSquad({ loading, header }: { loading: boolean; header?: ReactNode }) {
   const { groupMembers, nudgeMember, showToast } = useApp();
+  const [showAll, setShowAll] = useState(false);
 
   return (
     <>
@@ -618,12 +670,9 @@ function DemoSquad({ loading, header }: { loading: boolean; header?: ReactNode }
         </Pressable>
       </Card>
 
-      <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginTop: 8, marginBottom: 12 }}>
-        <Txt s={18} w="800">Today's meal board</Txt>
-        <Txt s={11} color={c.mute}>{todayLabel()}</Txt>
-      </Row>
+      <BoardHeading logged={groupMembers.filter((m) => m.slots > 0).length} total={groupMembers.length} />
 
-      {groupMembers.map((member) => (
+      {previewRows(groupMembers, showAll).map((member) => (
         <Card key={member.name} style={{ marginBottom: 12, padding: 12 }}>
         <Row style={{ alignItems: 'stretch' }}>
           <View style={{ alignItems: 'center', width: 75, borderRightWidth: 1, borderColor: c.line, paddingRight: 8 }}>
@@ -678,6 +727,7 @@ function DemoSquad({ loading, header }: { loading: boolean; header?: ReactNode }
           />
         </Card>
       ))}
+      <SeeAllToggle total={groupMembers.length} showAll={showAll} onToggle={() => setShowAll((v) => !v)} />
 
       <Txt s={11} color={c.mute} style={{ textAlign: 'center', marginTop: 8 }}>
         Photos show meals shared to the feed. Private meals show a check only.

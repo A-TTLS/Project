@@ -397,3 +397,32 @@ button:not(:disabled):active {
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
 }
+
+/* ---------------------------------------------------------------------------
+   Press feedback: every tappable thing sinks a little while held, so a tap is
+   felt even before the screen changes. react-native-web renders Pressable as a
+   focusable div, so this one rule covers every button, chip, tab and tile.
+   Elements that set their own inline transform keep it (inline wins).
+--------------------------------------------------------------------------- */
+div[tabindex="0"],
+button,
+[role="button"],
+[role="tab"] {
+  transition: transform 0.12s ease, filter 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+div[tabindex="0"]:active,
+button:active:not(:disabled),
+[role="button"]:active,
+[role="tab"]:active {
+  transform: scale(0.97);
+  filter: brightness(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+  div[tabindex="0"]:active,
+  button:active,
+  [role="button"]:active,
+  [role="tab"]:active {
+    transform: none;
+  }
+}
