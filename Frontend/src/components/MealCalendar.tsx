@@ -11,6 +11,7 @@ import {
   type MealCategory,
 } from '../services/calendarService';
 import { Card, Row, Txt, Pill, c } from '../ui';
+import { HealthinessScale } from './HealthinessScale';
 
 // Member 5 · Trend → Meal Calendar (SCRUM-63).
 // Monthly calendar with a coloured dot per day (vs. the calorie target),
@@ -373,6 +374,16 @@ function CategoryCard({ category, day }: { category: MealCategory; day: Calendar
                 <Txt s={11} color={c.mute}>
                   {m.time} · P {Math.round(m.protein)}g · C {Math.round(m.carbs)}g · F {Math.round(m.fat)}g
                 </Txt>
+                <HealthinessScale
+                  compact
+                  meal={{
+                    name: m.name,
+                    kcal: Number(m.kcal) || 0,
+                    protein: Number(m.protein) || 0,
+                    carbs: Number(m.carbs) || 0,
+                    fat: Number(m.fat) || 0,
+                  }}
+                />
               </View>
               <Txt s={13} w="700">
                 {m.kcal.toLocaleString()} kcal

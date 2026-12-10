@@ -5,6 +5,13 @@ import { Screen, Row, Txt, Pill, IconBox, Card, Btn, SectionHead, c } from '../u
 import { uploadMealImage } from '../services/mealImageUpload';
 import type { VisionFoodItem } from '../services/visionService';
 import { BackArrowIcon, RetakeCameraIcon } from '../components/CameraIcons';
+import {
+  fetchRecentMealsForAdvice,
+  generateAiHealthSuggestion,
+  type AdviceTone,
+  type MealNutritionInput,
+} from '../services/healthAdviceService';
+import { HealthinessScale } from '../components/HealthinessScale';
 
 interface ScanResultScreenProps {
   onNavigate: (screen: string) => void;
@@ -66,7 +73,21 @@ function RetakeButton({ label, onPress, marginTop = 0 }: { label: string; onPres
 }
 
 export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) {
-  const { logMeal, updateMeal, showToast, userId, capturedMeal, editingMeal, setEditingMeal, setCapturedMeal } = useApp();
+  const {
+    logMeal,
+    updateMeal,
+    showToast,
+    userId,
+    capturedMeal,
+    editingMeal,
+    setEditingMeal,
+    setCapturedMeal,
+    todayMeals,
+    weightHistory,
+    currentWeight,
+    targetWeight,
+    bmi,
+  } = useApp();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [category, setCategory] = useState<'Breakfast' | 'Lunch' | 'Dinner' | 'Snacks'>('Lunch');
   const [portionIndex, setPortionIndex] = useState(3); // 1x default
@@ -79,6 +100,25 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
   const [shareSocial, setShareSocial] = useState(true);
   const [mealName, setMealName] = useState('');
   const [selectedItemIndex, setSelectedItemIndex] = useState(0);
+  const [recentMeals, setRecentMeals] = useState<MealNutritionInput[]>(() =>
+    (todayMeals || []).map((m) => ({
+      name: m.name,
+      kcal: Number(m.kcal) || 0,
+      protein: Number(m.protein) || 0,
+      carbs: Number(m.carbs) || 0,
+      fat: Number(m.fat) || 0,
+    }))
+  );
+
+  useEffect(() => {
+    let active = true;
+    void fetchRecentMealsForAdvice(userId, todayMeals).then((meals) => {
+      if (active) setRecentMeals(meals);
+    });
+    return () => {
+      active = false;
+    };
+  }, [userId, todayMeals]);
 
   const visionResult = capturedMeal?.visionResult;
   const choices: NutritionChoice[] = useMemo(() => {
@@ -173,6 +213,49 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
   const currentProtein = Math.round(baseProtein * currentMult);
   const currentCarbs = Math.round(baseCarbs * currentMult);
   const currentFat = Math.round(baseFat * currentMult);
+
+  const aiSuggestion = useMemo(
+    () =>
+      generateAiHealthSuggestion({
+        currentMeal: {
+          name: mealName || activeItem?.name || 'Meal',
+          kcal: currentKcal,
+          protein: currentProtein,
+          carbs: currentCarbs,
+          fat: currentFat,
+          cookingMethod: activeItem?.cooking_method,
+          sauceOrGravy: activeItem?.sauce_or_gravy,
+        },
+        recentMeals,
+        weightHistory,
+        currentWeight,
+        targetWeight,
+        bmi,
+      }),
+    [
+      mealName,
+      activeItem?.name,
+      activeItem?.cooking_method,
+      activeItem?.sauce_or_gravy,
+      currentKcal,
+      currentProtein,
+      currentCarbs,
+      currentFat,
+      recentMeals,
+      weightHistory,
+      currentWeight,
+      targetWeight,
+      bmi,
+    ]
+  );
+
+  const suggestionPalette: Record<AdviceTone, { bg: string; border: string; badgeBg: string; badgeColor: string; icon: string }> = {
+    warning: { bg: '#FFF5F5', border: '#FCA5A5', badgeBg: '#FEE2E2', badgeColor: '#B91C1C', icon: '⚠️' },
+    cheat: { bg: '#FFFBEB', border: '#FCD34D', badgeBg: '#FEF3C7', badgeColor: '#B45309', icon: '🎉' },
+    healthy: { bg: '#F0FDF4', border: '#86EFAC', badgeBg: '#DCFCE7', badgeColor: '#15803D', icon: '🌿' },
+    moderate: { bg: '#FEFCE8', border: '#FDE68A', badgeBg: '#FEF3C7', badgeColor: '#A16207', icon: '💡' },
+  };
+  const activePalette = suggestionPalette[aiSuggestion.tone];
 
   const handleLog = async () => {
     if ((!capturedMeal && !editingMeal) || visionResult?.is_food === false || !activeItem) {
@@ -468,7 +551,7 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
         })}
       </View>
 
-      <Card style={{ marginVertical: 18 }}>
+      <Card style={{ marginTop: 18, marginBottom: 14 }}>
         <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
           <View style={{ flex: 1, paddingRight: 12 }}>
             <Txt w="700">Share to Group Circle</Txt>
@@ -476,6 +559,51 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
           </View>
           <Switch value={shareSocial} onValueChange={setShareSocial} trackColor={{ true: c.dark, false: c.line }} />
         </Row>
+      </Card>
+
+      {/* AI Health Suggestion & Healthiness Scale */}
+      <Card
+        bg={activePalette.bg}
+        style={{
+          marginBottom: 18,
+          borderWidth: 1.5,
+          borderColor: activePalette.border,
+          padding: 16,
+        }}
+      >
+        <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8, flexWrap: 'wrap' }}>
+          <Row style={{ alignItems: 'center', gap: 6 }}>
+            <Txt s={15}>{activePalette.icon}</Txt>
+            <Txt s={11} w="800" color={c.ink} style={{ letterSpacing: 0.6 }}>
+              AI HEALTH SUGGESTION
+            </Txt>
+          </Row>
+          <View
+            style={{
+              backgroundColor: activePalette.badgeBg,
+              borderRadius: 999,
+              paddingHorizontal: 9,
+              paddingVertical: 3,
+            }}
+          >
+            <Txt s={10} w="800" color={activePalette.badgeColor}>
+              {aiSuggestion.badge}
+            </Txt>
+          </View>
+        </Row>
+
+        <Txt s={15} w="800" color={c.ink} style={{ marginBottom: 4 }}>
+          {aiSuggestion.title}
+        </Txt>
+        <Txt s={12} color="#334155" style={{ lineHeight: 18 }}>
+          {aiSuggestion.message}
+        </Txt>
+
+        <HealthinessScale healthiness={aiSuggestion.healthiness} />
+
+        <Txt s={10} color={c.mute} style={{ marginTop: 8 }}>
+          {aiSuggestion.statsSummary}
+        </Txt>
       </Card>
 
       <Btn bg={c.yellow} onPress={handleLog} disabled={isSubmitting}>
