@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native-web";
-import type { UserMeasurements } from "../services/authService";
+import { MEASUREMENT_LIMITS, type UserMeasurements } from "../services/authService";
 import {
   ActionButton,
   colors,
@@ -68,20 +68,33 @@ export default function MeasurementsPage({
       setErrorMsg("Please select your biological sex for BMR calculation.");
       return;
     }
-    if (!initialValues.age || parseFloat(initialValues.age) <= 0) {
-      setErrorMsg("Please enter a valid age.");
+    const isImperial = initialValues.units === "imperial";
+    const { age: ageLim, heightCm: hLim, weightKg: wLim } = MEASUREMENT_LIMITS;
+    const ageVal = Number(initialValues.age);
+    const heightCm = parseFloat(initialValues.height) / (isImperial ? CM_TO_IN : 1);
+    const weightKg = parseFloat(initialValues.weight) / (isImperial ? KG_TO_LB : 1);
+    const targetKg = parseFloat(initialValues.target) / (isImperial ? KG_TO_LB : 1);
+    const hRange = isImperial
+      ? `${Math.round(hLim.min * CM_TO_IN)}–${Math.round(hLim.max * CM_TO_IN)} in`
+      : `${hLim.min}–${hLim.max} cm`;
+    const wRange = isImperial
+      ? `${Math.round(wLim.min * KG_TO_LB)}–${Math.round(wLim.max * KG_TO_LB)} lb`
+      : `${wLim.min}–${wLim.max} kg`;
+
+    if (!Number.isInteger(ageVal) || ageVal < ageLim.min || ageVal > ageLim.max) {
+      setErrorMsg(`Please enter an age between ${ageLim.min} and ${ageLim.max} (whole years).`);
       return;
     }
-    if (!initialValues.height || parseFloat(initialValues.height) <= 0) {
-      setErrorMsg("Please enter your height.");
+    if (!Number.isFinite(heightCm) || heightCm < hLim.min || heightCm > hLim.max) {
+      setErrorMsg(`Please enter a height between ${hRange}.`);
       return;
     }
-    if (!initialValues.weight || parseFloat(initialValues.weight) <= 0) {
-      setErrorMsg("Please enter your current weight.");
+    if (!Number.isFinite(weightKg) || weightKg < wLim.min || weightKg > wLim.max) {
+      setErrorMsg(`Please enter a current weight between ${wRange}.`);
       return;
     }
-    if (!initialValues.target || parseFloat(initialValues.target) <= 0) {
-      setErrorMsg("Please enter your target weight.");
+    if (!Number.isFinite(targetKg) || targetKg < wLim.min || targetKg > wLim.max) {
+      setErrorMsg(`Please enter a target weight between ${wRange}.`);
       return;
     }
     setErrorMsg("");

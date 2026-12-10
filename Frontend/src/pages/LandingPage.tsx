@@ -136,7 +136,11 @@ export default function LandingPage({ onNavigate }: LandingPageProps) {
 
         <View style={[styles.featureGrid, isWide && styles.featureGridWide]}>
           {features.map((f, i) => (
-            <View key={i} style={[styles.featureCard, isWide && styles.featureCardWide]}>
+            <View
+              key={i}
+              nativeID={`feature-${f.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")}`}
+              style={[styles.featureCard, isWide && styles.featureCardWide]}
+            >
               <View style={styles.featureIconWrap}>
                 <Icon name={f.icon} size={24} />
               </View>

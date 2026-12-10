@@ -11,9 +11,9 @@ interface DeleteConfirmModalProps {
 }
 
 export function DeleteConfirmModal({ meal, isOpen, onClose, onConfirm }: DeleteConfirmModalProps) {
-  if (!isOpen || !meal) return null;
-
+  // Hooks must run before any early return
   const [isDeleting, setIsDeleting] = useState(false);
+  if (!isOpen || !meal) return null;
 
   const handleDelete = async () => {
     setIsDeleting(true);

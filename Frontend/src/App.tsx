@@ -23,10 +23,39 @@ import { checkSupabaseHealth, supabase } from './services/supabaseClient';
 const OPENED_FROM_RESET_LINK =
   typeof window !== 'undefined' && /type=recovery/.test(window.location.hash + window.location.search);
 
+// The wireframe switcher is a team tool: shown in `npm run dev` or with ?prototype=1, hidden for real users.
+const PROTOTYPE_MODE =
+  import.meta.env.DEV || (typeof window !== 'undefined' && /[?&]prototype=1(&|$)/.test(window.location.search));
+
+// Screens that need a signed-in user
+const APP_SCREENS = new Set([
+  'Home', 'Social', 'Social · Following', 'Social · Discover', 'Social · Groups',
+  'Scan', 'Scan Result', 'Trend', 'Trend · Analytics', 'Trend · Calendar',
+  'Profile', 'Rewards', 'Profile Setup',
+]);
+
 function AppContent() {
-  const [currentScreen, setCurrentScreen] = useState(OPENED_FROM_RESET_LINK ? 'Reset Password' : 'Home');
+  const [currentScreen, setCurrentScreen] = useState(OPENED_FROM_RESET_LINK ? 'Reset Password' : 'Landing Page');
+  // null = still checking the saved session
+  const [hasSession, setHasSession] = useState<boolean | null>(null);
+
+  // Signed-in users skip the Landing page; signed-out users never see app screens
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      const signedIn = Boolean(data.session);
+      setHasSession(signedIn);
+      if (signedIn && !OPENED_FROM_RESET_LINK) {
+        setCurrentScreen((prev) => (prev === 'Landing Page' ? 'Home' : prev));
+      }
+    });
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      setHasSession(Boolean(session));
+      if (event === 'SIGNED_OUT') setCurrentScreen('Landing Page');
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
   const [dbStatus, setDbStatus] = useState<'checking' | 'connected' | 'offline'>('checking');
-  const [showNavSwitcher, setShowNavSwitcher] = useState(true);
+  const [showNavSwitcher, setShowNavSwitcher] = useState(PROTOTYPE_MODE);
 
   // A password-reset link signs the user in with a recovery session; show the new-password form.
   useEffect(() => {
@@ -89,6 +118,17 @@ function AppContent() {
   ];
 
   const renderActiveScreen = () => {
+    if (hasSession === false && !PROTOTYPE_MODE && APP_SCREENS.has(currentScreen)) {
+      return (
+        <LandingPage
+          onNavigate={(page) => {
+            if (page === 'login') setCurrentScreen('Login');
+            else if (page === 'register') setCurrentScreen('Register');
+            else setCurrentScreen('Landing Page');
+          }}
+        />
+      );
+    }
     switch (currentScreen) {
       // Main App Wireframes
       case 'Home':
@@ -210,7 +250,8 @@ function AppContent() {
 
   return (
     <View style={{ minHeight: '100vh', width: '100%', backgroundColor: c.bg, display: 'flex', flexDirection: 'column' }}>
-      {/* Top Prototype Wireframe Navigation Bar */}
+      {/* Top Prototype Wireframe Navigation Bar (team/demo builds only) */}
+      {PROTOTYPE_MODE && (
       <View
         style={{
           backgroundColor: '#fff',
@@ -281,13 +322,14 @@ function AppContent() {
           </ScrollView>
         )}
       </View>
+      )}
 
       {/* Live Toast Alert Notification */}
       {toastMessage && (
         <View
           style={{
             position: 'absolute',
-            top: showNavSwitcher ? 80 : 45,
+            top: !PROTOTYPE_MODE ? 16 : showNavSwitcher ? 80 : 45,
             left: 20,
             right: 20,
             zIndex: 999,

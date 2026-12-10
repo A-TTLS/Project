@@ -61,6 +61,7 @@ export function resolveFoodImageUrl(
   if (
     n.includes('laksa') ||
     n.includes('叻沙') ||
+    n.includes('beef noodle') ||
     n.includes('牛肉面') ||
     n.includes('pan mee') ||
     n.includes('板面') ||
@@ -96,7 +97,9 @@ export function resolveFoodImageUrl(
     n.includes('白米饭') ||
     n.includes('杂饭') ||
     n.includes('economy rice') ||
+    n.includes('tofu') ||
     n.includes('豆腐') ||
+    n.includes('kung pao') ||
     n.includes('宫保')
   ) {
     return '/images/foods/rice.jpg';
