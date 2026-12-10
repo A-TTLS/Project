@@ -9,6 +9,7 @@ import MealCalendar from '../components/MealCalendar';
 import WeeklyReview from '../components/WeeklyReview';
 import { buildBmiTrendAiInsight } from '../services/bmiTrendAiService';
 import type { TrendRange } from '../services/trendsService';
+import { bucketsFor } from '../services/activityTrendService';
 
 // One range for every chart on the page, so the cards can be read against each other.
 const RANGES: { key: TrendRange; label: string }[] = [
@@ -30,6 +31,16 @@ import {
   Icon,
   CardHeader,
 } from '../ui';
+
+// One weigh-in per day (the latest), the same rule the weight chart uses,
+// so several weigh-ins on one day never read as a trend.
+function latestPerDay<T extends { recordedAt: string }>(logs: T[]): T[] {
+  const byDay = new Map<string, T>();
+  [...logs]
+    .sort((x, y) => new Date(x.recordedAt).getTime() - new Date(y.recordedAt).getTime())
+    .forEach((l) => byDay.set(new Date(l.recordedAt).toDateString(), l));
+  return [...byDay.values()];
+}
 
 interface TrendScreenProps {
   onNavigate: (screen: string) => void;
@@ -84,11 +95,14 @@ export default function TrendScreen({
     recorded_at: w.recordedAt,
   }));
 
+  // BMI AI read (SCRUM-77) uses only the weigh-ins inside the selected range,
+  // so its trend matches the weight chart it sits under.
+  const rangeStart = bucketsFor(range)[0].start;
   const bmiAiInsight = buildBmiTrendAiInsight({
     bmi,
     currentWeight,
     targetWeight,
-    weightHistory,
+    weightHistory: latestPerDay((weightHistory || []).filter((w) => new Date(w.recordedAt) >= rangeStart)),
   });
 
   const getBmiBadgeStyle = () => {
@@ -162,6 +176,36 @@ export default function TrendScreen({
             targetWeight={targetWeight}
             weightLogs={mappedWeightLogs}
             range={range}
+            footer={
+              /* BMI TREND AI SUGGESTION (SCRUM-77), merged into the weight card */
+              <View style={{ marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderColor: c.line, gap: 8 }}>
+                <Row style={{ alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <AnimatedSparkleIcon />
+                  <Txt s={14} w="800">AI read</Txt>
+                  {bmi ? (
+                    <View style={{ paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, backgroundColor: badgePalette.bg }}>
+                      <Txt s={11} w="800" color={badgePalette.text}>
+                        BMI {bmi.toFixed(1)} · {bmiAiInsight.category}
+                      </Txt>
+                    </View>
+                  ) : null}
+                </Row>
+                <View
+                  style={{
+                    backgroundColor: badgePalette.boxBg,
+                    borderWidth: 1,
+                    borderColor: badgePalette.boxBorder,
+                    borderRadius: 14,
+                    padding: 12,
+                  }}
+                >
+                  <Txt s={13} color={c.ink} style={{ lineHeight: 19 }}>
+                    {bmiAiInsight.suggestion}
+                  </Txt>
+                </View>
+                <Txt s={11} color={c.mute}>AI can misread short-term weight shifts · not medical advice</Txt>
+              </View>
+            }
             onLogWeight={async (kg, note) => {
               await logWeight(kg, note);
               return { success: true };
@@ -172,61 +216,6 @@ export default function TrendScreen({
           <ActivityTrendCard metric="water" range={range} />
           <ActivityTrendCard metric="steps" range={range} />
 
-          {/* BMI TREND AI SUGGESTION (SCRUM-77) */}
-          <Card
-            style={{
-              marginBottom: 16,
-              gap: 10,
-            }}
-          >
-            <CardHeader icon={<AnimatedSparkleIcon />} title="BMI Trend AI Suggestion" sub="Smart trend read · May make mistakes" />
-            {bmi ? (
-              <View
-                style={{
-                  alignSelf: 'flex-start',
-                  paddingHorizontal: 10,
-                  paddingVertical: 4,
-                  borderRadius: 999,
-                  backgroundColor: badgePalette.bg,
-                }}
-              >
-                <Txt s={11} w="800" color={badgePalette.text}>
-                  BMI {bmi.toFixed(1)} · {bmiAiInsight.category}
-                </Txt>
-              </View>
-            ) : null}
-
-            {/* Trend Headline */}
-            <Txt s={13} w="700" color={c.ink}>
-              {bmiAiInsight.headline}
-            </Txt>
-
-            {/* Inner Suggestion Box */}
-            <View
-              style={{
-                backgroundColor: badgePalette.boxBg,
-                borderWidth: 1,
-                borderColor: badgePalette.boxBorder,
-                borderRadius: 14,
-                padding: 12,
-              }}
-            >
-              <Txt s={12} color={c.ink} style={{ lineHeight: 18 }}>
-                {bmiAiInsight.suggestion}
-              </Txt>
-            </View>
-
-            {/* Disclaimer */}
-            <View
-              style={{
-                paddingTop: 4,
-              }}
-            >
-              <Txt s={11} color={c.mute} style={{ lineHeight: 16 }}>
-                {bmiAiInsight.aiDisclaimer}
-              </Txt>
-            </View>
-          </Card>
 
 
           {/* WEEKLY REVIEW: a finished week, not tied to the range switch */}

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, type ReactNode } from 'react';
 import { View, Pressable, TextInput } from 'react-native-web';
 import {
   ResponsiveContainer,
@@ -22,6 +22,8 @@ interface WeightTrendCardProps {
   onLogWeight: (weightKg: number, note?: string) => Promise<any>;
   /** Shared Trends range. The window matches the bar charts on the same page. */
   range: TrendRange;
+  /** Extra content at the bottom of the card (the BMI AI read on Trends). */
+  footer?: ReactNode;
 }
 
 const RANGE_SUB: Record<TrendRange, string> = {
@@ -36,6 +38,7 @@ export function WeightTrendCard({
   weightLogs,
   onLogWeight,
   range,
+  footer,
 }: WeightTrendCardProps) {
   const [showLogModal, setShowLogModal] = useState(false);
   const [inputWeight, setInputWeight] = useState(String(currentWeight || 65));
@@ -252,6 +255,7 @@ export function WeightTrendCard({
             </View>
           )}
         </View>
+        {footer}
       </Card>
 
       {/* Log Weight Modal */}

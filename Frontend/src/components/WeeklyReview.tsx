@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { View, Pressable } from 'react-native-web';
 import { useApp } from '../context/AppContext';
 import { useMealCalendar } from '../hooks/useMealCalendar';
-import { CalendarDay, DayStatus, dateKey, dayStatus, emptyDay } from '../services/calendarService';
+import { CalendarDay, dateKey, dayStatus, emptyDay } from '../services/calendarService';
 import { Card, Row, Txt, Icon, CardHeader, c } from '../ui';
 
 // Weekly review: one finished week (Mon–Sun) read as a single card.
@@ -11,12 +11,13 @@ import { Card, Row, Txt, Icon, CardHeader, c } from '../ui';
 
 const MAX_WEEKS_BACK = 12;
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const STATUS_COLOR: Record<DayStatus, string> = {
-  none: c.block,
-  under: '#F5B83D',
-  on: '#3E9B5F',
-  over: '#E0574F',
-};
+// Same rule as the water and steps charts: one colour, dark when the day was on
+// target (within 10%), light when it was not. Over or under shows in the bar's
+// height against the dashed target line, not in a warning colour.
+const BAR_ON = c.dark;
+const BAR_OFF = c.mint;
+const BAR_EMPTY = c.block;
+const CHART_H = 70;
 
 function weekStarting(weeksBack: number): Date[] {
   const t = new Date();
@@ -108,19 +109,60 @@ export default function WeeklyReview() {
             </Txt>
           </View>
 
-          {/* Seven days at a glance */}
-          <Row style={{ alignItems: 'flex-end', justifyContent: 'space-between', height: 84 }}>
-            {days.map((d, i) => {
-              const status = dayStatus(d.kcal, target);
-              const h = d.kcal > 0 ? Math.max(8, Math.round((d.kcal / maxKcal) * 62)) : 6;
-              return (
-                <View key={d.date} style={{ flex: 1, alignItems: 'center' }} accessibilityLabel={`${WEEKDAYS[i]}: ${d.kcal ? `${Math.round(d.kcal)} kcal` : 'nothing logged'}`}>
-                  <View style={{ width: 22, height: h, borderRadius: 8, backgroundColor: STATUS_COLOR[status] }} />
-                  <Txt s={11} color={c.mute} style={{ marginTop: 6 }}>{WEEKDAYS[i]}</Txt>
-                </View>
-              );
-            })}
-          </Row>
+          {/* Seven days at a glance, with the daily target as a dashed line */}
+          <View>
+            <View style={{ height: CHART_H, position: 'relative', marginTop: 20 }}>
+              <View
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  right: 0,
+                  top: CHART_H - Math.round((target / maxKcal) * CHART_H),
+                  borderTopWidth: 1.5,
+                  borderStyle: 'dashed',
+                  borderColor: c.ink,
+                  opacity: 0.35,
+                }}
+              />
+              <Txt
+                s={11}
+                color={c.mute}
+                style={{ position: 'absolute', right: 0, top: Math.max(CHART_H - Math.round((target / maxKcal) * CHART_H) - 16, 0) }}
+              >
+                Target {target.toLocaleString()}
+              </Txt>
+              <Row style={{ height: '100%', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+                {days.map((d, i) => {
+                  const on = dayStatus(d.kcal, target) === 'on';
+                  const h = d.kcal > 0 ? Math.max(8, Math.round((d.kcal / maxKcal) * CHART_H)) : 6;
+                  return (
+                    <View
+                      key={d.date}
+                      style={{ flex: 1, alignItems: 'center' }}
+                      accessibilityLabel={`${WEEKDAYS[i]}: ${d.kcal ? `${Math.round(d.kcal)} kcal${on ? ', on target' : ''}` : 'nothing logged'}`}
+                    >
+                      <View style={{ width: 22, height: h, borderRadius: 8, backgroundColor: d.kcal > 0 ? (on ? BAR_ON : BAR_OFF) : BAR_EMPTY }} />
+                    </View>
+                  );
+                })}
+              </Row>
+            </View>
+            <Row style={{ justifyContent: 'space-between', marginTop: 6 }}>
+              {WEEKDAYS.map((w) => (
+                <Txt key={w} s={11} color={c.mute} style={{ flex: 1, textAlign: 'center' }}>{w}</Txt>
+              ))}
+            </Row>
+            <Row style={{ alignItems: 'center', gap: 16, flexWrap: 'wrap', marginTop: 8 }}>
+              <Row style={{ alignItems: 'center', gap: 6 }}>
+                <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: BAR_ON }} />
+                <Txt s={11} color={c.mute}>On target</Txt>
+              </Row>
+              <Row style={{ alignItems: 'center', gap: 6 }}>
+                <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: BAR_OFF }} />
+                <Txt s={11} color={c.mute}>Over or under</Txt>
+              </Row>
+            </Row>
+          </View>
 
           {/* Stats */}
           <Row style={{ gap: 8 }}>
