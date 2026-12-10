@@ -1,4 +1,4 @@
-import { loadLocalFoods, type LocalFood } from './localFoodSearch';
+import { loadLocalFoods, validateManualFoodName, type LocalFood } from './localFoodSearch';
 
 export interface VisionFoodItem {
   name: string;
@@ -448,5 +448,222 @@ export async function testGeminiConnection(): Promise<{
   } finally {
     window.clearTimeout(timeoutId);
   }
+}
+
+export interface AIFoodNameValidationResult {
+  valid: boolean;
+  reason?: string;
+  checkedBy: 'ai' | 'local';
+}
+
+/**
+ * Validates a manually entered food/drink name using local dataset + Gemini AI.
+ * Rejects non-food items, objects, and nonsense before logging to the diary.
+ */
+export async function validateFoodNameWithAI(
+  foodName: string,
+  knownFoods: LocalFood[] = []
+): Promise<AIFoodNameValidationResult> {
+  const trimmed = (foodName || '').trim();
+  const localCheck = validateManualFoodName(trimmed, knownFoods);
+  if (!localCheck.valid) {
+    return { valid: false, reason: localCheck.reason, checkedBy: 'local' };
+  }
+
+  // Exact or alias match in our curated/Malaysian/USDA food datasets is always valid.
+  const lower = trimmed.toLowerCase();
+  const isKnownDatasetFood = knownFoods.some(
+    (food) =>
+      food.name.toLowerCase() === lower ||
+      (food.aliases || []).some((alias) => alias.toLowerCase() === lower)
+  );
+  if (isKnownDatasetFood) {
+    return { valid: true, checkedBy: 'local' };
+  }
+
+  const apiKey = import.meta.env.VITE_GEMINI_API_KEY?.trim();
+  if (!apiKey || apiKey === PLACEHOLDER_API_KEY) {
+    return { valid: true, checkedBy: 'local' };
+  }
+
+  const prompt = `You are a food diary validator.
+Determine whether the user's manual food diary entry "${trimmed.replace(/"/g, '\\"')}" is a real edible food, drink, beverage, meal, snack, dessert, or cooking ingredient (in any language such as English, Malay, or Chinese, including common food/drink brands).
+Reject non-food objects, electronics, furniture, stationery, clothing, vehicles, places, people, household items, non-edible substances, or random gibberish.
+
+Return ONLY valid JSON with no markdown:
+{"is_food": boolean, "reason": string | null}
+
+If is_food is false, provide a short clear reason starting with: "${trimmed}" is not a food or drink.`;
+
+  for (const model of MODELS) {
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 8_000);
+    try {
+      const response = await fetch(`${API_ROOT}/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0,
+            maxOutputTokens: 160,
+            responseMimeType: 'application/json',
+          },
+        }),
+      });
+
+      if (!response.ok) continue;
+
+      const payload = await response.json();
+      const text =
+        payload?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || '').join('') || '';
+      if (!text.trim()) continue;
+
+      const parsed = JSON.parse(cleanJsonText(text)) as { is_food?: boolean; reason?: string | null };
+      if (typeof parsed.is_food === 'boolean') {
+        if (!parsed.is_food) {
+          return {
+            valid: false,
+            reason: `"${trimmed}" is not a food or drink.`,
+            checkedBy: 'ai',
+          };
+        }
+        return { valid: true, checkedBy: 'ai' };
+      }
+    } catch (err) {
+      console.warn(`[Vision] Manual food AI check failed on ${model}:`, err);
+    } finally {
+      window.clearTimeout(timeoutId);
+    }
+  }
+
+  // Fallback to local result if AI is temporarily unreachable
+  return { valid: true, checkedBy: 'local' };
+}
+
+export interface AIEstimatedNutrition {
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  serving_size: string;
+}
+
+export interface AIEstimateFoodResult {
+  valid: boolean;
+  reason?: string;
+  isUnavailable?: boolean;
+  nutrition?: AIEstimatedNutrition;
+}
+
+/**
+ * Estimates standard 1-serving nutrition for a manually entered food/drink using Gemini AI
+ * (or returns exact dataset nutrition if found locally). Rejects non-food items.
+ */
+export async function estimateFoodNutritionWithAI(
+  foodName: string,
+  knownFoods: LocalFood[] = []
+): Promise<AIEstimateFoodResult> {
+  const trimmed = (foodName || '').trim();
+  const localCheck = validateManualFoodName(trimmed, knownFoods);
+  if (!localCheck.valid) {
+    return { valid: false, reason: localCheck.reason };
+  }
+
+  const lower = trimmed.toLowerCase();
+  const matched = knownFoods.find(
+    (food) =>
+      food.name.toLowerCase() === lower ||
+      (food.aliases || []).some((alias) => alias.toLowerCase() === lower)
+  );
+  if (matched) {
+    return {
+      valid: true,
+      nutrition: {
+        calories: Math.round(matched.calories || 0),
+        protein_g: Math.round((matched.protein_g || 0) * 10) / 10,
+        carbs_g: Math.round((matched.carbs_g || 0) * 10) / 10,
+        fat_g: Math.round((matched.fat_g || 0) * 10) / 10,
+        serving_size: matched.serving_size || '1 serving',
+      },
+    };
+  }
+
+  const apiKey = import.meta.env.VITE_GEMINI_API_KEY?.trim();
+  if (!apiKey || apiKey === PLACEHOLDER_API_KEY) {
+    return { valid: false, isUnavailable: true, reason: 'Gemini API key is not configured. Please enter calories manually.' };
+  }
+
+  const prompt = `You are a nutritionist and food diary validator.
+For the user's entry "${trimmed.replace(/"/g, '\\"')}":
+1. Check if it is a real edible food, drink, beverage, meal, snack, dessert, or ingredient (any language).
+2. If it is NOT food or drink, return:
+   {"is_food": false, "reason": "\\"${trimmed}\\" is not a food or drink."}
+3. If it IS food or drink, estimate standard 1-serving nutrition and return ONLY valid JSON:
+   {"is_food": true, "reason": null, "calories": number, "protein_g": number, "carbs_g": number, "fat_g": number, "serving_size": string}`;
+
+  for (const model of MODELS) {
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 8_000);
+    try {
+      const response = await fetch(`${API_ROOT}/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.1,
+            maxOutputTokens: 200,
+            responseMimeType: 'application/json',
+          },
+        }),
+      });
+
+      if (!response.ok) continue;
+
+      const payload = await response.json();
+      const text =
+        payload?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || '').join('') || '';
+      if (!text.trim()) continue;
+
+      const parsed = JSON.parse(cleanJsonText(text)) as {
+        is_food?: boolean;
+        reason?: string | null;
+        calories?: number;
+        protein_g?: number;
+        carbs_g?: number;
+        fat_g?: number;
+        serving_size?: string;
+      };
+
+      if (parsed.is_food === false) {
+        return {
+          valid: false,
+          reason: `"${trimmed}" is not a food or drink.`,
+        };
+      }
+
+      if (parsed.is_food === true) {
+        return {
+          valid: true,
+          nutrition: {
+            calories: Math.max(0, Math.round(Number(parsed.calories) || 0)),
+            protein_g: Math.max(0, Math.round((Number(parsed.protein_g) || 0) * 10) / 10),
+            carbs_g: Math.max(0, Math.round((Number(parsed.carbs_g) || 0) * 10) / 10),
+            fat_g: Math.max(0, Math.round((Number(parsed.fat_g) || 0) * 10) / 10),
+            serving_size: (typeof parsed.serving_size === 'string' && parsed.serving_size.trim()) || '1 serving',
+          },
+        };
+      }
+    } catch (err) {
+      console.warn(`[Vision] AI nutrition estimate failed on ${model}:`, err);
+    } finally {
+      window.clearTimeout(timeoutId);
+    }
+  }
+
+  return { valid: false, isUnavailable: true, reason: 'Could not reach AI estimator right now. Please enter calories manually.' };
 }
 

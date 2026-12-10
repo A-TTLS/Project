@@ -339,3 +339,103 @@ export function clearLocalFoodCache(): void {
   _unifiedCache = null;
   _loadPromise = null;
 }
+
+const NON_FOOD_LATIN_WORDS = [
+  // Electronics & gadgets
+  'phone', 'iphone', 'smartphone', 'laptop', 'computer', 'pc', 'keyboard', 'monitor',
+  'screen', 'ipad', 'charger', 'cable', 'headphone', 'headphones', 'earphone', 'earphones',
+  'airpods', 'camera', 'television', 'tv', 'printer', 'router', 'battery', 'remote',
+  // Furniture & household objects
+  'chair', 'desk', 'sofa', 'couch', 'bed', 'pillow', 'blanket', 'lamp', 'door', 'window',
+  'wall', 'floor', 'curtain', 'mirror', 'clock', 'broom', 'mop', 'bucket', 'trash',
+  'garbage', 'rubbish', 'tissue', 'toilet', 'soap', 'shampoo', 'detergent', 'toothpaste',
+  'toothbrush', 'towel', 'spoon', 'fork', 'chopstick', 'chopsticks', 'scissors',
+  // Stationery & personal items
+  'pen', 'pencil', 'eraser', 'ruler', 'notebook', 'book', 'paper', 'document', 'folder',
+  'stapler', 'glue', 'backpack', 'wallet', 'purse', 'money', 'cash', 'coin', 'coins',
+  'passport', 'key', 'keys', 'lock',
+  // Clothing & accessories
+  'shirt', 'tshirt', 't-shirt', 'pants', 'jeans', 'shorts', 'skirt', 'dress', 'jacket',
+  'coat', 'hoodie', 'sweater', 'sock', 'socks', 'shoe', 'shoes', 'sneaker', 'sneakers',
+  'slipper', 'slippers', 'hat', 'cap', 'glasses', 'sunglasses', 'belt', 'necklace', 'bracelet',
+  // Vehicles, materials, tools, people, pests & non-edibles
+  'car', 'bike', 'bicycle', 'motorcycle', 'bus', 'train', 'airplane', 'truck', 'tire',
+  'wheel', 'petrol', 'gasoline', 'diesel', 'stone', 'rock', 'sand', 'dirt', 'mud', 'soil',
+  'brick', 'wood', 'plastic', 'metal', 'iron', 'steel', 'cement', 'concrete', 'hammer',
+  'screwdriver', 'wrench', 'person', 'human', 'dog', 'cat', 'pet', 'cockroach', 'ant',
+  'mosquito', 'rat', 'medicine', 'pill', 'pills', 'cigarette', 'cigarettes', 'vape',
+  'tobacco', 'bleach', 'poison', 'acid', 'kerusi', 'meja', 'pensel', 'buku', 'kasut',
+  'baju', 'seluar', 'kereta', 'telefon', 'komputer', 'kunci', 'sampah', 'sabun',
+];
+
+const NON_FOOD_LATIN_REGEX = new RegExp(`\\b(${NON_FOOD_LATIN_WORDS.join('|')})\\b`, 'i');
+
+const NON_FOOD_SUBSTRINGS = [
+  '手机', '电脑', '笔记本', '键盘', '鼠标', '耳机', '充电器', '相机', '电视',
+  '椅子', '桌子', '沙发', '枕头', '台灯', '窗户', '垃圾', '纸巾', '肥皂',
+  '洗发水', '牙膏', '牙刷', '毛巾', '勺子', '筷子', '剪刀', '铅笔', '橡皮',
+  '文件', '书包', '钱包', '钥匙', '身份证', '衣服', '裤子', '鞋子', '袜子',
+  '帽子', '眼镜', '项链', '汽车', '摩托车', '自行车', '石头', '泥土', '木头',
+  '塑料', '锤子', '蟑螂', '蚊子', '香烟', '手机壳', '塑料袋', 'plastic bag',
+  'toilet paper', 'id card', 'credit card', 'wooden table', 'empty plate',
+];
+
+const GIBBERISH_REGEX = /^(asdf+|qwer+|zxcv+|test+|testing|none|nothing|nil|null|n\/a|na|idk|xxx+|aaa+|bbb+|ccc+)$/i;
+
+export interface ManualFoodValidationResult {
+  valid: boolean;
+  reason?: string;
+}
+
+/**
+ * Rejects obvious non-food items, household objects, stationery, electronics,
+ * and gibberish during manual meal entry while allowing all real foods/drinks.
+ */
+export function validateManualFoodName(
+  name: string,
+  knownFoods: LocalFood[] = []
+): ManualFoodValidationResult {
+  const trimmed = (name || '').trim();
+  if (trimmed.length < 2) {
+    return { valid: false, reason: 'Please enter a valid food or drink name (at least 2 characters).' };
+  }
+
+  // Must contain at least one letter or CJK character
+  if (!/[\p{L}\u4e00-\u9fff]/u.test(trimmed)) {
+    return { valid: false, reason: 'Meal name must contain letters — numbers or symbols alone are not allowed.' };
+  }
+
+  const lower = trimmed.toLowerCase();
+
+  if (GIBBERISH_REGEX.test(lower)) {
+    return { valid: false, reason: `"${trimmed}" is not a food or drink.` };
+  }
+
+  // Allow any exact or alias match from the loaded food datasets (e.g. "Super Ring")
+  const matchesKnownFood = knownFoods.some(
+    (food) =>
+      food.name.toLowerCase() === lower ||
+      (food.aliases || []).some((alias) => alias.toLowerCase() === lower)
+  );
+  if (matchesKnownFood) {
+    return { valid: true };
+  }
+
+  const latinMatch = lower.match(NON_FOOD_LATIN_REGEX);
+  if (latinMatch) {
+    return {
+      valid: false,
+      reason: `"${trimmed}" is not a food or drink.`,
+    };
+  }
+
+  const subMatch = NON_FOOD_SUBSTRINGS.find((term) => lower.includes(term));
+  if (subMatch) {
+    return {
+      valid: false,
+      reason: `"${trimmed}" is not a food or drink.`,
+    };
+  }
+
+  return { valid: true };
+}
