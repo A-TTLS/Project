@@ -22,6 +22,7 @@ import {
   Icon,
   c,
 } from '../ui';
+import StreakCard from '@/components/StreakCard';
 
 interface ProfileScreenProps {
   onNavigate: (screen: string) => void;
@@ -293,7 +294,7 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
           </Btn>
         </Row>
       </Card>
-
+      <StreakCard/>
       {/* Health & Body Metrics Card */}
       <Card style={{ marginBottom: 14 }}>
         <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
