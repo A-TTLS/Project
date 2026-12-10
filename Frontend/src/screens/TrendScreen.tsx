@@ -6,6 +6,7 @@ import { WeightTrendCard } from '../components/WeightTrendCard';
 import ActivityTrendCard from '../components/ActivityTrendCard';
 import { AnimatedSparkleIcon } from '../components/AnimatedIcons';
 import MealCalendar from '../components/MealCalendar';
+import WeeklyReview from '../components/WeeklyReview';
 import { buildBmiTrendAiInsight } from '../services/bmiTrendAiService';
 import type { TrendRange } from '../services/trendsService';
 
@@ -227,6 +228,9 @@ export default function TrendScreen({
             </View>
           </Card>
 
+
+          {/* WEEKLY REVIEW: a finished week, not tied to the range switch */}
+          <WeeklyReview />
         </>
       )}
 

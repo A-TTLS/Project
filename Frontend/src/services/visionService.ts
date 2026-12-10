@@ -674,3 +674,106 @@ For the user's entry "${trimmed.replace(/"/g, '\\"')}":
   return { valid: false, isUnavailable: true, reason: 'Could not reach AI estimator right now. Please enter calories manually.' };
 }
 
+
+export interface AIDescribedMeal {
+  valid: boolean;
+  reason?: string;
+  isUnavailable?: boolean;
+  /** Short name to log the meal under, e.g. "Nasi lemak with egg & teh tarik". */
+  name?: string;
+  /** What the AI understood, one line per item, e.g. "Teh tarik (1 cup) · 120 kcal". */
+  items?: string[];
+  nutrition?: AIEstimatedNutrition;
+}
+
+/**
+ * Turns a free-text description of a whole meal ("2 roti canai with dhal and a
+ * teh tarik kurang manis") into one entry: a short name, the items it read, and
+ * total calories and macros for everything described.
+ */
+export async function describeMealWithAI(description: string): Promise<AIDescribedMeal> {
+  const text = (description || '').trim().slice(0, 400);
+  if (text.length < 3) {
+    return { valid: false, reason: 'Describe what you ate, for example "2 roti canai and a teh tarik".' };
+  }
+
+  const apiKey = import.meta.env.VITE_GEMINI_API_KEY?.trim();
+  if (!apiKey || apiKey === PLACEHOLDER_API_KEY) {
+    return { valid: false, isUnavailable: true, reason: 'AI is not set up here. Type the meal name and calories instead.' };
+  }
+
+  const prompt = `You are a nutritionist for a Malaysian calorie diary.
+The user described what they ate: "${text.replace(/"/g, '\\"')}"
+Read every food and drink in it with its amount (assume 1 standard Malaysian serving when no amount is given).
+If nothing in it is food or drink, return {"is_food": false, "reason": "short reason"}.
+Otherwise return ONLY valid JSON:
+{"is_food": true, "name": "short meal name under 40 characters, in English",
+ "items": [{"name": string, "amount": string, "calories": number}],
+ "calories": number, "protein_g": number, "carbs_g": number, "fat_g": number}
+where calories and macros are the TOTAL for everything described.`;
+
+  for (const model of MODELS) {
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 10_000);
+    try {
+      const response = await fetch(`${API_ROOT}/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.1, maxOutputTokens: 500, responseMimeType: 'application/json' },
+        }),
+      });
+      if (!response.ok) continue;
+
+      const payload = await response.json();
+      const raw = payload?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || '').join('') || '';
+      if (!raw.trim()) continue;
+
+      const parsed = JSON.parse(cleanJsonText(raw)) as {
+        is_food?: boolean;
+        reason?: string | null;
+        name?: string;
+        items?: { name?: string; amount?: string; calories?: number }[];
+        calories?: number;
+        protein_g?: number;
+        carbs_g?: number;
+        fat_g?: number;
+      };
+
+      if (parsed.is_food === false) {
+        return { valid: false, reason: parsed.reason || 'That does not look like food or drink.' };
+      }
+      if (parsed.is_food === true) {
+        const r1 = (n: unknown) => Math.max(0, Math.round((Number(n) || 0) * 10) / 10);
+        const calories = Math.max(0, Math.round(Number(parsed.calories) || 0));
+        if (calories > 5000) {
+          return { valid: false, reason: 'That adds up to more than 5,000 kcal. Split it into separate meals.' };
+        }
+        const items = (parsed.items || [])
+          .filter((i) => i && i.name)
+          .slice(0, 8)
+          .map((i) => `${i.name}${i.amount ? ` (${i.amount})` : ''} · ${Math.round(Number(i.calories) || 0)} kcal`);
+        return {
+          valid: true,
+          name: (parsed.name || text).trim().slice(0, 60),
+          items,
+          nutrition: {
+            calories,
+            protein_g: r1(parsed.protein_g),
+            carbs_g: r1(parsed.carbs_g),
+            fat_g: r1(parsed.fat_g),
+            serving_size: 'as described',
+          },
+        };
+      }
+    } catch (err) {
+      console.warn(`[Vision] Describe meal failed on ${model}:`, err);
+    } finally {
+      window.clearTimeout(timeoutId);
+    }
+  }
+
+  return { valid: false, isUnavailable: true, reason: 'Could not reach the AI right now. Type the meal name and calories instead.' };
+}
