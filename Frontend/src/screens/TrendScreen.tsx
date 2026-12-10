@@ -115,6 +115,22 @@ export default function TrendScreen({
     weightHistory,
   });
 
+  const getBmiBadgeStyle = () => {
+    switch (bmiAiInsight.category) {
+      case 'Normal':
+        return { bg: '#DCFCE7', text: '#15803D', boxBg: '#F0FDF4', boxBorder: '#BBF7D0' };
+      case 'Underweight':
+        return { bg: '#E0F2FE', text: '#0369A1', boxBg: '#F0F9FF', boxBorder: '#BAE6FD' };
+      case 'Overweight':
+      case 'Obese':
+        return { bg: '#FEF3C7', text: '#B45309', boxBg: '#FFFBEB', boxBorder: '#FDE68A' };
+      default:
+        return { bg: '#F1F5F9', text: c.mute, boxBg: '#F8FAFC', boxBorder: '#E2E8F0' };
+    }
+  };
+
+  const badgePalette = getBmiBadgeStyle();
+
   return (
     <Screen tab="Trend" onSelectTab={onNavigate}>
       {/* HEADER */}
@@ -156,50 +172,91 @@ export default function TrendScreen({
           />
 
           {/* BMI TREND AI SUGGESTION (SCRUM-77) */}
-          <Card style={{ marginTop: 14, gap: 8 }}>
+          <Card
+            style={{
+              marginTop: 14,
+              padding: 16,
+              borderRadius: 20,
+              gap: 10,
+            }}
+          >
+            {/* Card Top Row */}
             <Row
               style={{
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 gap: 8,
+                flexWrap: 'wrap',
               }}
             >
-              <Txt s={14} w="800">
-                BMI Trend AI Suggestion
-              </Txt>
+              <Row style={{ alignItems: 'center', gap: 8 }}>
+                <View
+                  style={{
+                    width: 30,
+                    height: 30,
+                    borderRadius: 15,
+                    backgroundColor: '#FEF9C3',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Txt s={13} w="800" color={c.ink}>
+                    ✦
+                  </Txt>
+                </View>
+                <View>
+                  <Txt s={14} w="800" color={c.ink}>
+                    BMI Trend AI Suggestion
+                  </Txt>
+                  <Txt s={10} w="600" color={c.mute}>
+                    Smart trend read · May make mistakes
+                  </Txt>
+                </View>
+              </Row>
+
               {bmi ? (
                 <View
                   style={{
-                    paddingHorizontal: 8,
-                    paddingVertical: 3,
-                    borderRadius: 8,
-                    backgroundColor: '#F1F5F9',
+                    paddingHorizontal: 10,
+                    paddingVertical: 4,
+                    borderRadius: 999,
+                    backgroundColor: badgePalette.bg,
                   }}
                 >
-                  <Txt s={11} w="700" color={c.ink}>
-                    BMI {bmi.toFixed(1)}
+                  <Txt s={11} w="800" color={badgePalette.text}>
+                    BMI {bmi.toFixed(1)} · {bmiAiInsight.category}
                   </Txt>
                 </View>
               ) : null}
             </Row>
 
-            <Txt s={12} w="700" color={c.ink}>
+            {/* Trend Headline */}
+            <Txt s={13} w="700" color={c.ink}>
               {bmiAiInsight.headline}
             </Txt>
 
-            <Txt s={12} color={c.mute}>
-              {bmiAiInsight.suggestion}
-            </Txt>
-
+            {/* Inner Suggestion Box */}
             <View
               style={{
-                marginTop: 4,
-                paddingTop: 8,
-                borderTopWidth: 1,
-                borderTopColor: c.line,
+                backgroundColor: badgePalette.boxBg,
+                borderWidth: 1,
+                borderColor: badgePalette.boxBorder,
+                borderRadius: 14,
+                padding: 12,
               }}
             >
-              <Txt s={11} color={c.mute}>
+              <Txt s={12} color={c.ink} style={{ lineHeight: 18 }}>
+                {bmiAiInsight.suggestion}
+              </Txt>
+            </View>
+
+            {/* Disclaimer */}
+            <View
+              style={{
+                paddingTop: 4,
+              }}
+            >
+              <Txt s={11} color={c.mute} style={{ lineHeight: 16 }}>
                 {bmiAiInsight.aiDisclaimer}
               </Txt>
             </View>

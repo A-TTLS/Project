@@ -87,10 +87,24 @@ export function buildBmiTrendAiInsight(params: {
   let suggestion =
     'Your logged weight is staying fairly steady. Keep your daily calories, hydration, and movement consistent.';
 
-  if (direction === 'up') {
+  if (direction === 'steady') {
+    if (category === 'Underweight') {
+      suggestion =
+        'Your weight is holding steady in the underweight BMI range. Consider checking your daily meal portions and nutrient density, and check in with a healthcare professional if you want guidance.';
+    } else if (category === 'Overweight' || category === 'Obese') {
+      suggestion =
+        'Your weight is holding steady rather than climbing further in a higher BMI range. Small, gradual adjustments to portions, hydration, and daily movement can help if you are aiming lower.';
+    } else {
+      suggestion =
+        'Your logged weight is staying fairly steady in a normal BMI range. Keep your daily calories, hydration, and movement consistent.';
+    }
+  } else if (direction === 'up') {
     if (category === 'Overweight' || category === 'Obese') {
       suggestion =
         'Your recent logs show a slight upward shift while your BMI is in a higher range. Try double-checking portion sizes and keeping steady daily walks or workouts—and remember, water retention can temporarily bump the scale.';
+    } else if (category === 'Underweight') {
+      suggestion =
+        'Your recent logs are trending slightly upward from an underweight range. Pairing regular, nutrient-dense meals with steady habits can support a gradual, healthy pace.';
     } else if (targetWeight && currentWeight && targetWeight < currentWeight) {
       suggestion =
         'Your recent logs moved slightly upward toward a higher number than your goal. Review recent snacks/meals and keep your routine steady.';
