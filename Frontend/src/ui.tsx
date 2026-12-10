@@ -75,9 +75,15 @@ export const Ph = ({ w, h, r = 12, label, style }: { w?: number | string; h: num
   </View>
 );
 
-export const Avatar = ({ size = 40, label }: { size?: number; label?: string }) => (
-  <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.yellow, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: c.line }}>
-    {label ? <Txt s={size * 0.38} w="700">{label}</Txt> : <Icon name="user" size={size * 0.55} />}
+export const Avatar = ({ size = 40, label, uri }: { size?: number; label?: string; uri?: string | null }) => (
+  <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.yellow, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: c.line, overflow: 'hidden' }}>
+    {uri ? (
+      <img src={uri} alt={label ? `${label} profile photo` : 'Profile photo'} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+    ) : label ? (
+      <Txt s={size * 0.38} w="700">{label}</Txt>
+    ) : (
+      <Icon name="user" size={size * 0.55} />
+    )}
   </View>
 );
 
@@ -178,8 +184,13 @@ export const TwoToneCalorieRing = ({
   const overflowDashoffset = circumference - overflowRatio * circumference;
 
   return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+    <View
+      accessibilityRole="image"
+      accessibilityLabel={`${Math.round(safeConsumed)} of ${Math.round(safeGoal)} kcal, ${Math.round(rawRatio * 100)} percent`}
+      style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center', position: 'relative' }}
+    >
       <svg
+        aria-hidden="true"
         width={size}
         height={size}
         viewBox={`0 0 ${size} ${size}`}
