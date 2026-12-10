@@ -7,6 +7,7 @@ import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { calculateStreakFromDates } from './nutritionService';
 import { uploadMealImage } from './mealImageUpload';
 import { loadLocalFoods, searchLocalFoods, LocalFood } from './localFoodSearch';
+import { stripTranslatedChinese } from '../utils/textSanitizer';
 
 export interface DbMeal {
   id?: string;
@@ -345,9 +346,10 @@ export const mealsService = {
       }
 
       // Step B: Insert into public.meals (setting is_public: true)
+      const cleanMealName = stripTranslatedChinese(meal.name) || meal.name;
       const mealPayload = {
         user_id: targetUserId,
-        name: meal.name,
+        name: cleanMealName,
         category: meal.category,
         calories: Math.round(meal.calories),
         protein_g: Number(meal.protein_g) || 0,
@@ -368,13 +370,13 @@ export const mealsService = {
       if (mealError) throw mealError;
 
       // Step C: Automatically insert linked post into public.social_posts
-      const caption = `Just logged ${meal.name} for ${meal.category.toLowerCase()} 🍽️ ${Math.round(meal.calories)} kcal · ${meal.protein_g}g protein`;
+      const caption = `Just logged ${cleanMealName} for ${meal.category.toLowerCase()} 🍽️ ${Math.round(meal.calories)} kcal · ${meal.protein_g}g protein`;
       const postPayload = {
         user_id: targetUserId,
         meal_id: createdMeal?.id || null,
         caption,
         location_name: 'UTM Campus',
-        image_url: finalImageUrl || `https://source.unsplash.com/400x300/?${encodeURIComponent(meal.name + ' food')}`,
+        image_url: finalImageUrl || `https://source.unsplash.com/400x300/?${encodeURIComponent(cleanMealName + ' food')}`,
         calories: Math.round(meal.calories),
         pct_daily_goal: Math.min(100, Math.round((meal.calories / 1850) * 100)),
         visibility: 'public', // Appears immediately on shared Discover feed

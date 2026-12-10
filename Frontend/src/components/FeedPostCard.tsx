@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, TextInput, Pressable } from 'react-native-web';
 import type { FeedPost, Visibility } from '../services/socialService';
+import { stripTranslatedChinese } from '../utils/textSanitizer';
 import { Row, Txt, Avatar, Pill, Card, c } from '../ui';
 
 // Member 5 · One post in the Following or Discover feed (SCRUM-64).
@@ -134,6 +135,7 @@ export default function FeedPostCard({ post, onLike, onComment, onFollow, onVisi
 
   const comments = showAllComments ? post.comments : post.comments.slice(-2);
   const place = [post.location_name || 'Campus spot', timeAgo(post.created_at)].join(' · ');
+  const displayCaption = post.caption ? stripTranslatedChinese(post.caption) : null;
 
   const send = async () => {
     if (!draft.trim()) return;
@@ -207,7 +209,7 @@ export default function FeedPostCard({ post, onLike, onComment, onFollow, onVisi
         const tags = getFoodTags({
           calories: post.calories,
           protein_g: post.protein_g,
-          caption: post.caption,
+          caption: displayCaption,
           location: post.location_name,
         });
         if (!tags.length) return null;
@@ -237,7 +239,7 @@ export default function FeedPostCard({ post, onLike, onComment, onFollow, onVisi
         <View style={{ width: '100%', height: 200, borderRadius: 16, overflow: 'hidden', backgroundColor: c.block }}>
           <img
             src={post.image_url}
-            alt={post.caption || 'Meal photo'}
+            alt={displayCaption || 'Meal photo'}
             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
           />
         </View>
@@ -251,7 +253,7 @@ export default function FeedPostCard({ post, onLike, onComment, onFollow, onVisi
         </Pressable>
         <Txt s={12} color={c.mute}>🔥 {post.author_streak}-day streak</Txt>
       </Row>
-      {post.caption ? <Txt s={13} style={{ marginVertical: 8 }}>{post.caption}</Txt> : null}
+      {displayCaption ? <Txt s={13} style={{ marginVertical: 8 }}>{displayCaption}</Txt> : null}
 
       {/* Comments */}
       {post.comments.length > 2 && !showAllComments ? (
