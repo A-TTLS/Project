@@ -3,7 +3,8 @@ import { View, Pressable } from 'react-native-web';
 import { useApp } from '../context/AppContext';
 import { useCalorieHistory } from '../hooks/useCalorieHistory';
 import type { CalorieBar, TrendRange } from '../services/trendsService';
-import { Row, Txt, Card, Pill, c } from '../ui';
+import { Row, Txt, Card, Segmented, CardHeader, c } from '../ui';
+import { AnimatedChartIcon } from './AnimatedIcons';
 
 // Member 5 · Trend → Calorie intake chart with Week / Month / 6 Months toggle.
 // Stacked bars by meal, a dashed line for the daily target, and tap-to-inspect.
@@ -78,23 +79,17 @@ export default function CalorieIntakeChart() {
 
   return (
     <>
-      {/* Range toggle */}
-      <Row style={{ marginBottom: 14, gap: 6 }}>
-        {RANGES.map((r) => (
-          <Pill key={r.key} active={range === r.key} onPress={() => setRange(r.key)}>
-            {r.label}
-          </Pill>
-        ))}
-      </Row>
-
-      <Card>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <View style={{ flex: 1 }}>
-            <Txt s={17} w="800">Calorie intake</Txt>
-            <Txt s={11} color={c.mute}>{SUBTITLE[range]}</Txt>
-          </View>
-          <Pill bg={c.yellow}>kcal</Pill>
-        </Row>
+      <Card style={{ marginBottom: 16 }}>
+        <CardHeader icon={<AnimatedChartIcon />} title="Calorie intake" sub={SUBTITLE[range]} />
+        {/* Range toggle */}
+        <View style={{ marginTop: 12 }}>
+          <Segmented
+            compact
+            items={RANGES.map((r) => r.label)}
+            active={Math.max(0, RANGES.findIndex((r) => r.key === range))}
+            onSelect={(i) => setRange(RANGES[i].key)}
+          />
+        </View>
 
         <Row style={{ alignItems: 'baseline', marginTop: 12 }}>
           <Txt s={34} w="800">{(picked ? picked.total : average).toLocaleString()}</Txt>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { View, ScrollView, Pressable, SafeAreaView } from 'react-native-web';
 import { AppProvider, useApp } from './context/AppContext';
 import LandingPage from './pages/LandingPage';
@@ -34,8 +34,43 @@ const APP_SCREENS = new Set([
   'Profile', 'Rewards', 'Profile Setup',
 ]);
 
+// Sign-in and onboarding screens. Moving between these and the app replaces the history
+// entry, so the phone's back button never returns to Login after signing in.
+const AUTH_SCREENS = new Set([
+  'Landing Page', 'landing', 'Login', 'login', 'Register', 'Forgot Password', 'Reset Password', 'Profile Setup',
+]);
+
 function AppContent() {
-  const [currentScreen, setCurrentScreen] = useState(OPENED_FROM_RESET_LINK ? 'Reset Password' : 'Landing Page');
+  const [currentScreen, setScreenState] = useState(OPENED_FROM_RESET_LINK ? 'Reset Password' : 'Landing Page');
+  const screenRef = useRef(currentScreen);
+
+  // Each screen change adds a browser history entry, so the phone's back button/gesture
+  // goes to the previous screen instead of leaving the app.
+  const setCurrentScreen = useCallback((next: string | ((prev: string) => string)) => {
+    const prev = screenRef.current;
+    const target = typeof next === 'function' ? next(prev) : next;
+    if (!target || target === prev) return;
+    try {
+      if (AUTH_SCREENS.has(prev) !== AUTH_SCREENS.has(target)) window.history.replaceState({ screen: target }, '');
+      else window.history.pushState({ screen: target }, '');
+    } catch { /* history unavailable */ }
+    screenRef.current = target;
+    setScreenState(target);
+    window.scrollTo?.(0, 0);
+  }, []);
+
+  useEffect(() => {
+    try { window.history.replaceState({ screen: screenRef.current }, ''); } catch { /* ignore */ }
+    const onPop = (e: PopStateEvent) => {
+      const s = e.state?.screen;
+      if (typeof s === 'string') {
+        screenRef.current = s;
+        setScreenState(s);
+      }
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
   // null = still checking the saved session
   const [hasSession, setHasSession] = useState<boolean | null>(null);
 
@@ -328,16 +363,19 @@ function AppContent() {
       {toastMessage && (
         <View
           style={{
-            position: 'absolute',
-            top: !PROTOTYPE_MODE ? 16 : showNavSwitcher ? 80 : 45,
+            position: 'fixed' as any,
+            top: !PROTOTYPE_MODE ? 'calc(16px + env(safe-area-inset-top))' as any : showNavSwitcher ? 80 : 45,
             left: 20,
             right: 20,
-            zIndex: 999,
+            zIndex: 10000,
             alignItems: 'center',
+            pointerEvents: 'none' as any,
           }}
         >
           <View
+            accessibilityRole={'alert' as any}
             style={{
+              maxWidth: 440,
               backgroundColor: '#1e293b',
               paddingVertical: 10,
               paddingHorizontal: 18,

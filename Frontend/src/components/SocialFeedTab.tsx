@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, type ReactNode } from 'react';
 import { View, TextInput } from 'react-native-web';
 import { useApp, type SocialPost } from '../context/AppContext';
 import { useSocial } from '../hooks/useSocial';
@@ -45,18 +45,18 @@ const searchStyle = {
   outlineStyle: 'none',
 } as any;
 
-export default function SocialFeedTab({ tab }: { tab: FeedTab }) {
+export default function SocialFeedTab({ tab, header }: { tab: FeedTab; header?: ReactNode }) {
   const { showToast } = useApp();
   const feed = useSocial(tab);
   const [selectedChip, setSelectedChip] = useState<ExtendedFilter>('all');
   const [showExportCard, setShowExportCard] = useState(false);
 
   const notify = (res: { success: boolean; message: string }) => {
-    showToast(res.success ? `✅ ${res.message}` : `⚠️ ${res.message}`);
+    showToast(res.message);
     return res.success;
   };
 
-  if (!feed.isLive && !feed.loading) return <DemoFeed tab={tab} />;
+  if (!feed.isLive && !feed.loading) return <DemoFeed tab={tab} header={header} />;
 
   const isFollowing = tab === 'following';
 
@@ -92,15 +92,16 @@ export default function SocialFeedTab({ tab }: { tab: FeedTab }) {
         <Title
           title="Better together."
           sub="A little inspiration from your people."
-          right={<IconBox label="↻" onPress={() => void feed.reload()} />}
+          right={<IconBox label="rotate" onPress={() => void feed.reload()} />}
         />
       ) : (
         <Title
           title="Find your next favourite."
           sub="Fresh ideas, from campus and beyond."
-          right={<IconBox label="↻" onPress={() => void feed.reload()} />}
+          right={<IconBox label="rotate" onPress={() => void feed.reload()} />}
         />
       )}
+      {header}
 
       {/* Following: progress rings for me and my squad */}
       {isFollowing && feed.people.length > 0 ? (
@@ -190,7 +191,7 @@ export default function SocialFeedTab({ tab }: { tab: FeedTab }) {
 
       {isFollowing && feed.posts.length > 0 ? (
         <View style={{ alignSelf: 'center', marginVertical: 16 }}>
-          <Pill bg={c.green}>✓ You're all caught up with your circle</Pill>
+          <Pill bg={c.green} icon="check">You're all caught up with your circle</Pill>
         </View>
       ) : null}
 
@@ -221,7 +222,7 @@ function ShareCard({
             <Txt s={11} color={c.mute}>Let your squad cheer you on or export to other apps.</Txt>
           </View>
           <Row style={{ gap: 6 }}>
-            <Pill bg={c.card} onPress={onExportExternal}>📤 Export to apps</Pill>
+            <Pill bg={c.card} icon="share" onPress={onExportExternal}>Export to apps</Pill>
             <Pill bg={c.card} onPress={() => setOpen(true)}>Share card</Pill>
           </Row>
         </Row>
@@ -242,8 +243,8 @@ function ShareCard({
       />
       <Txt s={11} color={c.mute} style={{ marginBottom: 6 }}>Who can see it?</Txt>
       <Row style={{ gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
-        <Pill active={visibility === 'circle'} onPress={() => setVisibility('circle')}>👥 My squad</Pill>
-        <Pill active={visibility === 'public'} onPress={() => setVisibility('public')}>🌍 Everyone</Pill>
+        <Pill icon="users" active={visibility === 'circle'} onPress={() => setVisibility('circle')}>My squad</Pill>
+        <Pill icon="globe" active={visibility === 'public'} onPress={() => setVisibility('public')}>Everyone</Pill>
       </Row>
       <Row style={{ gap: 8 }}>
         <Btn
@@ -278,7 +279,7 @@ function ShareCard({
 }
 
 // The original prototype feed, shown when nobody is signed in.
-function DemoFeed({ tab }: { tab: FeedTab }) {
+function DemoFeed({ tab, header }: { tab: FeedTab; header?: ReactNode }) {
   const { followingPosts, discoverPosts, toggleLikePost, addPostComment, showToast } = useApp();
   const [demoSearch, setDemoSearch] = useState('');
   const [demoFilter, setDemoFilter] = useState<ExtendedFilter>('all');
@@ -348,6 +349,7 @@ function DemoFeed({ tab }: { tab: FeedTab }) {
         sub={isDiscover ? 'Fresh ideas, from campus and beyond.' : 'A little inspiration from your people.'}
         right={<IconBox label="bell" onPress={() => showToast('Sign in to see your own feed')} />}
       />
+      {header}
       {isDiscover ? (
         <>
           <TextInput
@@ -370,7 +372,7 @@ function DemoFeed({ tab }: { tab: FeedTab }) {
         <Txt s={12} color={c.mute} style={{ flex: 1 }}>
           Showing demo data. Sign in to see your own feed.
         </Txt>
-        <Pill bg={c.yellow} onPress={() => setShowExportCard(true)}>📤 Export card</Pill>
+        <Pill bg={c.yellow} icon="share" onPress={() => setShowExportCard(true)}>Export card</Pill>
       </Row>
       {filteredPosts.map((post) => {
         const cleanCaption = stripTranslatedChinese(post.caption);
@@ -382,25 +384,6 @@ function DemoFeed({ tab }: { tab: FeedTab }) {
         });
         return (
           <View key={post.id}>
-            {tags.length > 0 ? (
-              <Row style={{ gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
-                {tags.map((t) => (
-                  <View
-                    key={t.label}
-                    style={{
-                      backgroundColor: t.bg,
-                      paddingHorizontal: 8,
-                      paddingVertical: 3,
-                      borderRadius: 999,
-                    }}
-                  >
-                    <Txt s={10} w="700" color={t.color}>
-                      {t.label}
-                    </Txt>
-                  </View>
-                ))}
-              </Row>
-            ) : null}
             <Post
               user={post.user}
               place={post.place}
@@ -415,6 +398,7 @@ function DemoFeed({ tab }: { tab: FeedTab }) {
               comments={post.comments}
               onLike={() => toggleLikePost(post.id, isDiscover)}
               onAddComment={(text) => addPostComment(post.id, text, isDiscover)}
+              tags={tags}
             />
           </View>
         );

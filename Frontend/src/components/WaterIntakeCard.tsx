@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Pressable, useWindowDimensions } from 'react-native-web';
 import { Card, Row, Txt, Icon, c } from '../ui';
+import { AnimatedDropIcon } from './AnimatedIcons';
 
 interface WaterIntakeCardProps {
   waterMl: number;
@@ -12,6 +13,7 @@ interface WaterIntakeCardProps {
  * Animated Dual-Wave Water Fill Background (inspired by RiceCal WaterTank)
  * Rises smoothly from the bottom of the Water card as hydration increases.
  */
+
 function WaterTankWaveBackdrop({ fillPct }: { fillPct: number }) {
   const clamped = Math.min(100, Math.max(0, fillPct));
   // Keep a 16% shallow puddle at 0ml and stop around 90% so the animated crest stays visible even at 100%
@@ -167,24 +169,12 @@ export function WaterIntakeCard({
       <View style={{ position: 'relative', zIndex: 2, flex: 1, justifyContent: 'space-between' }}>
         <View>
           {/* Header */}
-          <Row style={{ justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            <Row style={{ alignItems: 'center', gap: 7, minWidth: 0 }}>
-              <View
-                style={{
-                  width: 30,
-                  height: 30,
-                  borderRadius: 10,
-                  backgroundColor: '#E0F2FE',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}
-              >
-                <Icon name="water" size={16} color="#0284C7" />
+          <Row style={{ alignItems: 'center', gap: 8, minWidth: 0 }}>
+              <AnimatedDropIcon active={waterMl > 0} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Txt s={14} w="800" color="#0C4A6E">Water</Txt>
+                <Txt s={11} w="600" color="#0369A1" numberOfLines={1}>Goal {targetMl.toLocaleString()} ml</Txt>
               </View>
-              <Txt s={13} w="700" color="#0C4A6E">Water</Txt>
-            </Row>
-            <Txt s={10} w="600" color="#0369A1">Goal {targetMl.toLocaleString()} ml</Txt>
           </Row>
 
           {/* Main Stat and Progress Ring */}
@@ -195,12 +185,12 @@ export function WaterIntakeCard({
                 <Txt s={11} w="600" color="#334155">ml</Txt>
               </Txt>
               <Txt s={11} color="#0369A1" w="700" style={{ marginTop: 2 }}>
-                {pct >= 100 ? 'Goal achieved! 💧' : `${pct}% hydrated`}
+                {pct >= 100 ? 'Goal reached!' : `${pct}% hydrated`}
               </Txt>
             </View>
 
-            <View style={{ width: 42, height: 42, position: 'relative', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <svg width="42" height="42" viewBox="0 0 44 44">
+            <View style={{ width: 46, height: 46, position: 'relative', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <svg width="46" height="46" viewBox="0 0 44 44">
                 <circle
                   cx="22"
                   cy="22"
@@ -260,6 +250,7 @@ export function WaterIntakeCard({
               onPress={() => handleAdd(250)}
               style={({ pressed }: { pressed: boolean }) => ({
                 flex: 1,
+                minHeight: 38,
                 paddingVertical: 7,
                 paddingHorizontal: 4,
                 borderRadius: 10,
@@ -268,7 +259,6 @@ export function WaterIntakeCard({
                 borderColor: '#BAE6FD',
                 alignItems: 'center',
                 justifyContent: 'center',
-                opacity: pressed ? 0.75 : 1,
                 cursor: 'pointer' as any,
               })}
             >
@@ -279,15 +269,15 @@ export function WaterIntakeCard({
               onPress={() => handleAdd(500)}
               style={({ pressed }: { pressed: boolean }) => ({
                 flex: 1,
+                minHeight: 38,
                 paddingVertical: 7,
                 paddingHorizontal: 4,
                 borderRadius: 10,
-                backgroundColor: 'rgba(224, 242, 254, 0.95)',
+                backgroundColor: 'rgba(255, 255, 255, 0.92)',
                 borderWidth: 1,
-                borderColor: '#7DD3FC',
+                borderColor: '#BAE6FD',
                 alignItems: 'center',
                 justifyContent: 'center',
-                opacity: pressed ? 0.75 : 1,
                 cursor: 'pointer' as any,
               })}
             >
@@ -301,19 +291,20 @@ export function WaterIntakeCard({
               disabled={waterMl < 250}
               style={({ pressed }: { pressed: boolean }) => ({
                 flex: 1,
+                minHeight: 38,
                 paddingVertical: 7,
                 paddingHorizontal: 4,
                 borderRadius: 10,
-                backgroundColor: waterMl >= 250 ? 'rgba(241, 245, 249, 0.95)' : 'rgba(248, 250, 252, 0.85)',
+                backgroundColor: 'rgba(255, 255, 255, 0.92)',
                 borderWidth: 1,
-                borderColor: '#E2E8F0',
+                borderColor: '#BAE6FD',
                 alignItems: 'center',
                 justifyContent: 'center',
                 opacity: pressed && waterMl >= 250 ? 0.75 : waterMl >= 250 ? 1 : 0.45,
                 cursor: waterMl >= 250 ? ('pointer' as any) : ('default' as any),
               })}
             >
-              <Txt s={11} w="700" color={waterMl >= 250 ? '#475569' : '#94A3B8'}>-250 ml</Txt>
+              <Txt s={11} w="700" color="#0369A1">-250 ml</Txt>
             </Pressable>
 
             <Pressable
@@ -322,19 +313,23 @@ export function WaterIntakeCard({
               accessibilityLabel="Undo last water entry"
               style={({ pressed }: { pressed: boolean }) => ({
                 flex: 1,
+                minHeight: 38,
                 paddingVertical: 7,
                 paddingHorizontal: 4,
                 borderRadius: 10,
-                backgroundColor: waterMl > 0 ? 'rgba(254, 243, 199, 0.95)' : 'rgba(248, 250, 252, 0.85)',
+                flexDirection: 'row',
+                gap: 4,
+                backgroundColor: 'rgba(255, 255, 255, 0.92)',
                 borderWidth: 1,
-                borderColor: waterMl > 0 ? '#FDE68A' : '#E2E8F0',
+                borderColor: '#BAE6FD',
                 alignItems: 'center',
                 justifyContent: 'center',
                 opacity: pressed && waterMl > 0 ? 0.75 : waterMl > 0 ? 1 : 0.45,
                 cursor: waterMl > 0 ? ('pointer' as any) : ('default' as any),
               })}
             >
-              <Txt s={11} w="700" color={waterMl > 0 ? '#92400E' : c.mute}>↩ Undo</Txt>
+              <Icon name="rotate" size={12} color="#0369A1" />
+              <Txt s={11} w="700" color="#0369A1">Undo</Txt>
             </Pressable>
           </Row>
         </View>

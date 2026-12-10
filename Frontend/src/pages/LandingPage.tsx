@@ -261,14 +261,15 @@ const styles = StyleSheet.create({
   },
   statsRow: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: 14,
+    alignItems: "flex-start",
+    gap: 12,
     paddingTop: 20,
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
   statItem: {
+    flex: 1,
+    minWidth: 0,
     gap: 2,
   },
   statNumber: {
@@ -284,7 +285,8 @@ const styles = StyleSheet.create({
   },
   statDivider: {
     width: 1,
-    height: 30,
+    height: 36,
+    alignSelf: "center",
     backgroundColor: colors.border,
   },
   heroCardCol: {

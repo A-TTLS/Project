@@ -1,7 +1,8 @@
 import React from 'react';
 import { View } from 'react-native-web';
 import { useStreak } from '../hooks/useStreak';
-import { Row, Txt, Card, Pill, c } from '../ui';
+import { Row, Txt, Card, Pill, c, Icon, CardHeader } from '../ui';
+import { AnimatedFlameIcon } from './AnimatedIcons';
 
 // Member 5 · SCRUM-40: "See my logging streak" card on Profile.
 // Current streak, best streak, total logged days and a 5-week calendar.
@@ -35,40 +36,45 @@ export default function StreakCard() {
   const logged = new Set(summary.recent_days);
   const days = calendarDays(today);
   const message = summary.logged_today
-    ? 'Today is logged. Your streak is safe 🎉'
+    ? 'Today is logged. Your streak is safe.'
     : summary.current_streak > 0
       ? `Log a meal today to keep your ${summary.current_streak}-day streak alive.`
       : 'Log a meal today to start a new streak.';
 
   return (
-    <Card style={{ marginBottom: 14 }}>
-      <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-        <Txt w="800">My logging streak</Txt>
-        <Pill bg={summary.logged_today ? c.green : c.yellow}>{summary.logged_today ? 'Logged today' : 'Not yet today'}</Pill>
-      </Row>
+    <Card style={{ marginBottom: 16 }}>
+      <CardHeader
+        icon={<AnimatedFlameIcon active={summary.logged_today} />}
+        title="Logging streak"
+        right={<Pill bg={summary.logged_today ? c.green : c.yellow}>{summary.logged_today ? 'Logged today' : 'Not yet today'}</Pill>}
+      />
 
-      <Row style={{ marginTop: 14, justifyContent: 'space-around' }}>
-        {[
-          [`🔥 ${summary.current_streak}`, 'Current'],
-          [`🏆 ${summary.longest_streak}`, 'Best'],
-          [`${summary.total_days}`, 'Days logged'],
-        ].map(([value, label]) => (
-          <View key={label} style={{ alignItems: 'center' }}>
-            <Txt s={22} w="800">{value}</Txt>
-            <Txt s={11} color={c.mute}>{label}</Txt>
+      {/* Three equal columns so the numbers line up with each other and the calendar below. */}
+      <Row style={{ marginTop: 16, paddingVertical: 12, borderRadius: 14, backgroundColor: c.bg }}>
+        {([
+          [summary.current_streak, 'Current', 'flame'],
+          [summary.longest_streak, 'Best', 'starFill'],
+          [summary.total_days, 'Days logged', 'calendar'],
+        ] as const).map(([value, label, icon]) => (
+          <View key={label} style={{ flex: 1, alignItems: 'center', gap: 2 }}>
+            <Row style={{ alignItems: 'center', gap: 6 }}>
+              <Icon name={icon} size={16} color={c.ink} />
+              <Txt s={22} w="800">{value}</Txt>
+            </Row>
+            <Txt s={12} color={c.mute}>{label}</Txt>
           </View>
         ))}
       </Row>
 
       {/* Last 5 weeks */}
       <View style={{ marginTop: 16 }}>
-        <Row style={{ justifyContent: 'space-between', marginBottom: 6 }}>
+        <Row style={{ gap: 6, marginBottom: 6 }}>
           {WEEKDAYS.map((d, i) => (
-            <Txt key={i} s={10} color={c.mute} style={{ width: 30, textAlign: 'center' }}>{d}</Txt>
+            <Txt key={i} s={11} w="700" color={c.mute} style={{ flex: 1, textAlign: 'center' }}>{d}</Txt>
           ))}
         </Row>
         {[0, 1, 2, 3, 4].map((week) => (
-          <Row key={week} style={{ justifyContent: 'space-between', marginBottom: 6 }}>
+          <Row key={week} style={{ gap: 6, marginBottom: 6 }}>
             {days.slice(week * 7, week * 7 + 7).map((day) => {
               const isLogged = logged.has(day);
               const isToday = day === today;
@@ -77,9 +83,9 @@ export default function StreakCard() {
                 <View
                   key={day}
                   style={{
-                    width: 30,
-                    height: 30,
-                    borderRadius: 8,
+                    flex: 1,
+                    height: 34,
+                    borderRadius: 10,
                     alignItems: 'center',
                     justifyContent: 'center',
                     backgroundColor: isLogged ? c.mint : isFuture ? 'transparent' : c.bg,
@@ -88,7 +94,7 @@ export default function StreakCard() {
                     opacity: isFuture ? 0.35 : 1,
                   }}
                 >
-                  <Txt s={10} w={isLogged ? '800' : '400'} color={isLogged ? c.ink : c.mute}>
+                  <Txt s={12} w={isLogged ? '800' : '500'} color={isLogged ? c.ink : c.mute}>
                     {Number(day.slice(8, 10))}
                   </Txt>
                 </View>
@@ -98,7 +104,7 @@ export default function StreakCard() {
         ))}
       </View>
 
-      <Txt s={12} color={c.mute} style={{ marginTop: 6 }}>{message}</Txt>
+      <Txt s={13} color={c.mute} style={{ marginTop: 6 }}>{message}</Txt>
     </Card>
   );
 }

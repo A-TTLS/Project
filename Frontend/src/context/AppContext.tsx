@@ -334,10 +334,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     Number(initialCache.proteinGoal ?? initialCache.target_protein_g) || 90
   );
   const [carbsGoal, setCarbsGoal] = useState<number>(
-    Number(initialCache.carbsGoal ?? initialCache.target_carbs_g) || 180
+    Number(initialCache.carbsGoal ?? initialCache.target_carbs_g) || 230
   );
   const [fatGoal, setFatGoal] = useState<number>(
-    Number(initialCache.fatGoal ?? initialCache.target_fat_g) || 50
+    Number(initialCache.fatGoal ?? initialCache.target_fat_g) || 62
   );
   const [isCustomTarget, setIsCustomTarget] = useState<boolean>(
     Boolean(initialCache.isCustomTarget ?? initialCache.is_custom_target)
@@ -486,10 +486,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // Group Circle
   const [groupMembers, setGroupMembers] = useState<GroupMember[]>([
-    { name: 'Marcus Chen', streak: '🔥 14-day streak', pct: '88% of daily goal', slots: 3 },
-    { name: 'Sarah Lee', streak: '🔥 9-day streak', pct: '74% of daily goal', slots: 2 },
-    { name: 'Amirul Hakim', streak: '🔥 4-day streak', pct: '52% of daily goal', slots: 2 },
-    { name: 'Chloe Lim', streak: '🔥 1-day streak', pct: '38% of daily goal', slots: 1 },
+    { name: 'Marcus Chen', streak: '14-day streak', pct: '88% of daily goal', slots: 3 },
+    { name: 'Sarah Lee', streak: '9-day streak', pct: '74% of daily goal', slots: 2 },
+    { name: 'Amirul Hakim', streak: '4-day streak', pct: '52% of daily goal', slots: 2 },
+    { name: 'Chloe Lim', streak: '1-day streak', pct: '38% of daily goal', slots: 1 },
   ]);
 
   // Set Current User manually
@@ -904,7 +904,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const prevMetrics = JSON.parse(localStorage.getItem('caloriesnap_today_metrics') || '{}');
       localStorage.setItem('caloriesnap_today_metrics', JSON.stringify({ ...prevMetrics, water: newWater }));
     } catch { }
-    showToast(`💧 ${amount > 0 ? '+' : ''}${amount}ml Water logged (${newWater}ml total)`);
+    showToast(`${amount > 0 ? '+' : ''}${amount}ml Water logged (${newWater}ml total)`);
 
     if (isSupabaseConfigured && userId) {
       try {
@@ -936,7 +936,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       );
     } catch { }
 
-    showToast(`👟 +${cleanAmount.toLocaleString()} steps logged (${newSteps.toLocaleString()} total)`);
+    showToast(`+${cleanAmount.toLocaleString()} steps logged (${newSteps.toLocaleString()} total)`);
 
     if (isSupabaseConfigured && userId) {
       try {
@@ -1007,9 +1007,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setWeightHistory((prev) =>
         prev.map((item) => (item.id === tempId ? { ...item, id: res.data!.id } : item))
       );
-      showToast(`⚖️ Weight logged: ${cleanWeight.toFixed(1)} kg`);
+      showToast(`Weight logged: ${cleanWeight.toFixed(1)} kg`);
     } else {
-      showToast(`⚖️ Weight updated to ${cleanWeight.toFixed(1)} kg`);
+      showToast(`Weight updated to ${cleanWeight.toFixed(1)} kg`);
     }
     return res;
   };
@@ -1041,7 +1041,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       );
     } catch { }
 
-    showToast(`💪 Logged ${cleanMins}m (${cleanKcal} kcal burned)`);
+    showToast(`Logged ${cleanMins}m (${cleanKcal} kcal burned)`);
 
     if (isSupabaseConfigured && userId) {
       try {
@@ -1091,7 +1091,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         : null;
     const dailyGoal = calorieGoal || 1850;
     const pct = Math.round((newMeal.kcal / dailyGoal) * 100);
-    const caption = `Just logged ${cleanMealName} for ${newMeal.category.toLowerCase()} 🍽️ ${newMeal.kcal} kcal · ${newMeal.protein}g protein`;
+    const caption = `Just logged ${cleanMealName} for ${newMeal.category.toLowerCase()} · ${newMeal.kcal} kcal · ${newMeal.protein}g protein`;
 
     const optimisticPost: SocialPost = {
       id: `sp_${Date.now()}`,
@@ -1114,7 +1114,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (shareVisibility === 'public') setDiscoverPosts((prev) => [optimisticPost, ...prev]);
     }
 
-    showToast(`🥗 Logged "${cleanMealName}" (+${newMeal.kcal} kcal)`);
+    showToast(`Logged "${cleanMealName}" (+${newMeal.kcal} kcal)`);
 
     if (isSupabaseConfigured && userId) {
       try {
@@ -1206,7 +1206,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (error) console.warn('Supabase meal update error:', error.message);
       } catch (error) { console.warn('Failed to update meal in Supabase:', error); }
     }
-    showToast(`🥗 Updated "${updatedMeal.name}" (${updatedMeal.kcal} kcal)`);
+    showToast(`Updated "${updatedMeal.name}" (${updatedMeal.kcal} kcal)`);
     return { success: true };
   };
 
@@ -1378,7 +1378,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       },
       { silent: true }
     );
-    showToast('🎯 Custom daily target saved');
+    showToast('Custom daily target saved');
     return { success: true };
   };
 
@@ -1394,7 +1394,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       },
       { silent: true }
     );
-    showToast('↺ Target reset to your calculated target');
+    showToast('Target reset to your calculated target');
   };
 
   // Sign Out
@@ -1519,7 +1519,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       expiry: '31 Dec 2026',
     };
     setClaimedVouchers((prev) => [claimed, ...prev]);
-    showToast(`🎁 Claimed ${voucher.title}! Code: ${code}`);
+    showToast(`Claimed ${voucher.title}! Code: ${code}`);
 
     if (isSupabaseConfigured && userId) {
       supabase.from('claimed_vouchers').insert({
@@ -1591,7 +1591,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setGroupMembers((prev) =>
       prev.map((m) => (m.name === memberName ? { ...m, nudged: true } : m))
     );
-    showToast(`🔔 Nudged ${memberName} to log dinner!`);
+    showToast(`Nudged ${memberName} to log dinner!`);
   };
 
   return (

@@ -8,6 +8,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
   type StyleProp,
   type TextStyle,
@@ -59,8 +60,11 @@ export const fonts = {
 
 
 // Wireframe Typography & Layout Primitives
+// Smallest readable text size on a phone. Smaller sizes are raised to this.
+export const MIN_TEXT_SIZE = 11;
+
 export const Txt = ({ s = 14, w = '400', color = c.ink, style, children, ...rest }: any) => (
-  <Text {...rest} style={[{ fontSize: s, fontWeight: w, color, fontFamily: fonts.interRegular }, style]}>
+  <Text {...rest} style={[{ fontSize: Math.max(s, MIN_TEXT_SIZE), fontWeight: w, color, fontFamily: fonts.interRegular }, style]}>
     {children}
   </Text>
 );
@@ -87,8 +91,9 @@ export const Avatar = ({ size = 40, label, uri }: { size?: number; label?: strin
   </View>
 );
 
-export const Pill = ({ children, active, bg, onPress }: { children: ReactNode; active?: boolean; bg?: string; onPress?: () => void }) => (
+export const Pill = ({ children, active, bg, icon, onPress }: { children: ReactNode; active?: boolean; bg?: string; icon?: IconName; onPress?: () => void }) => (
   <Pressable onPress={onPress} style={[st.pill, { backgroundColor: bg ?? (active ? c.yellow : c.card) }]}>
+    {icon ? <Icon name={icon} size={14} color={c.ink} /> : null}
     <Txt s={12} w={active ? '700' : '500'}>{children}</Txt>
   </Pressable>
 );
@@ -97,7 +102,7 @@ export const Btn = ({ children, bg = c.yellow, onPress, style, disabled = false 
   <Pressable
     disabled={disabled}
     onPress={disabled ? undefined : onPress}
-    style={({ pressed }: { pressed: boolean }) => [st.btn, { backgroundColor: bg, opacity: disabled ? 0.55 : 1 }, pressed && !disabled && { opacity: 0.8 }, style]}
+    style={({ pressed }: { pressed: boolean }) => [st.btn, { backgroundColor: bg, opacity: disabled ? 0.55 : 1 }, style]}
   >
     <Txt w="700">{children}</Txt>
   </Pressable>
@@ -118,7 +123,6 @@ export const IconBox = ({ size = 36, label = '', onPress }: { size?: number; lab
         justifyContent: 'center',
         cursor: onPress ? ('pointer' as any) : undefined,
       },
-      pressed && { opacity: 0.7 },
     ]}
   >
     {label === 'cal' ? <Icon name="calendar" size={size * 0.52} color={c.ink} /> :
@@ -134,7 +138,7 @@ export const IconBox = ({ size = 36, label = '', onPress }: { size?: number; lab
      label === 'plus' ? <Icon name="plus" size={size * 0.52} color={c.ink} /> :
      label === 'lock' ? <Icon name="lock" size={size * 0.52} color={c.ink} /> :
      label === 'mail' ? <Icon name="mail" size={size * 0.52} color={c.ink} /> :
-     <Txt s={12} color={c.mute}>{label}</Txt>}
+     <Icon name={label} size={size * 0.52} color={c.ink} />}
   </Pressable>
 );
 
@@ -325,13 +329,16 @@ export const Title = ({ title, sub, right }: { title: string; sub?: string; righ
   </Row>
 );
 
-export const Segmented = ({ items, active, onSelect }: { items: string[]; active: number; onSelect?: (index: number) => void }) => (
-  <Row style={st.seg}>
+// One segmented control for every tab/range switch. `compact` fits in a card header.
+export const Segmented = ({ items, active, onSelect, compact = false }: { items: string[]; active: number; onSelect?: (index: number) => void; compact?: boolean }) => (
+  <Row style={[st.seg, compact && { marginBottom: 0, padding: 3 }]}>
     {items.map((t, i) => (
       <Pressable
         key={t}
+        accessibilityRole={'tab' as any}
+        accessibilityState={{ selected: i === active }}
         onPress={() => onSelect && onSelect(i)}
-        style={[st.segItem, i === active && { backgroundColor: c.card }]}
+        style={[st.segItem, compact && { minHeight: 34, paddingVertical: 0, justifyContent: 'center' }, i === active && { backgroundColor: c.card, boxShadow: '0 1px 3px rgba(0,0,0,0.08)' as any }]}
       >
         <Txt s={12} w={i === active ? '700' : '500'} color={i === active ? c.ink : c.mute}>{t}</Txt>
       </Pressable>
@@ -339,9 +346,31 @@ export const Segmented = ({ items, active, onSelect }: { items: string[]; active
   </Row>
 );
 
+// Card title row used by every dashboard card: icon circle, title, optional subtitle and right slot.
+// `icon` takes an icon name, or a ready-made animated icon from components/AnimatedIcons.
+export const CardHeader = ({ icon, title, sub, right, iconBg = c.yellow }: { icon: IconName | ReactNode; title: string; sub?: string; right?: ReactNode; iconBg?: string }) => (
+  <Row style={{ justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+    <Row style={{ alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
+      {typeof icon === 'string' ? (
+        <View style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: iconBg, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+          <Icon name={icon as IconName} size={16} color={c.ink} />
+        </View>
+      ) : (
+        icon
+      )}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Txt s={16} w="800">{title}</Txt>
+        {sub ? <Txt s={12} color={c.mute}>{sub}</Txt> : null}
+      </View>
+    </Row>
+    {right}
+  </Row>
+);
+
+// Section title between cards. Cards keep 16px below them, so 8px here gives 24px above a section.
 export const SectionHead = ({ title, right }: { title: string; right?: string }) => (
-  <Row style={{ justifyContent: 'space-between', marginTop: 20, marginBottom: 10 }}>
-    <Txt s={16} w="800">{title}</Txt>
+  <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginTop: 8, marginBottom: 12 }}>
+    <Txt s={18} w="800">{title}</Txt>
     {right ? <Txt s={12} color={c.mute}>{right}</Txt> : null}
   </Row>
 );
@@ -388,7 +417,7 @@ export const TabBar = ({ active, onSelectTab }: { active: string; onSelectTab?: 
                 color={isSelected || isScan ? c.ink : c.mute}
               />
             </View>
-            <Txt s={10} w={isSelected ? '800' : '600'} color={isSelected ? c.ink : c.mute}>
+            <Txt s={11} w={isSelected ? '800' : '600'} color={isSelected ? c.ink : c.mute}>
               {item.label}
             </Txt>
           </Pressable>
@@ -423,7 +452,7 @@ export const Screen = ({
         overflowX: 'hidden' as any,
         backgroundColor: c.bg,
         position: 'relative',
-        paddingBottom: shouldShowTabBar ? 110 : 32,
+        paddingBottom: (shouldShowTabBar ? 'calc(110px + env(safe-area-inset-bottom))' : 'calc(32px + env(safe-area-inset-bottom))') as any,
       }}
     >
       <View
@@ -465,7 +494,7 @@ export const MealRow = ({
       <Txt s={12} color={c.mute}>{kcal}</Txt>
     </View>
     {onDelete ? (
-      <IconBox label="✕" onPress={onDelete} size={30} />
+      <IconBox label="close" onPress={onDelete} size={36} />
     ) : (
       <IconBox label="+" onPress={onPress} size={30} />
     )}
@@ -486,7 +515,9 @@ export const Post = ({
   comments = [],
   onLike,
   onAddComment,
+  tags = [],
 }: {
+  tags?: Array<{ label: string; bg: string; color: string }>;
   user: string;
   place: string;
   kcal: string;
@@ -504,16 +535,28 @@ export const Post = ({
   const [commentInput, setCommentInput] = React.useState('');
   return (
     <Card style={{ marginBottom: 16 }}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Row>
-          <Avatar size={36} />
-          <View style={{ marginLeft: 10 }}>
-            <Txt w="700">{user}</Txt>
-            <Txt s={11} color={c.mute}>{place}</Txt>
+      <Row style={{ justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <Row style={{ flex: 1, minWidth: 0, alignItems: 'center' }}>
+          <Avatar size={36} uri={avatarUrl} label={user.charAt(0)} />
+          <View style={{ marginLeft: 10, flex: 1, minWidth: 0 }}>
+            <Txt w="700" numberOfLines={1}>{user}</Txt>
+            <Txt s={12} color={c.mute} numberOfLines={1}>{place}</Txt>
           </View>
         </Row>
-        <Pill active>{streak}d streak</Pill>
+        <Row style={{ flexShrink: 0, alignItems: 'center', gap: 4, backgroundColor: c.yellow, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 }}>
+          <Icon name="flame" size={13} color={c.ink} />
+          <Txt s={12} w="700">{streak}-day streak</Txt>
+        </Row>
       </Row>
+      {tags.length > 0 ? (
+        <Row style={{ gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
+          {tags.map((t) => (
+            <View key={t.label} style={{ backgroundColor: t.bg, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 }}>
+              <Txt s={11} w="700" color={t.color}>{t.label}</Txt>
+            </View>
+          ))}
+        </Row>
+      ) : null}
       <Row style={{ justifyContent: 'space-between', marginVertical: 10 }}>
         <Txt s={12} w="700">{kcal}</Txt>
         <Txt s={11} color={c.mute}>{pct}</Txt>
@@ -529,31 +572,49 @@ export const Post = ({
         </View>
       ) : null}
       <Row style={{ marginTop: 10, justifyContent: 'space-between' }}>
-        <Pressable onPress={onLike} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Txt s={14}>{liked ? '❤️' : '🤍'}</Txt>
-          <Txt s={12} w="600">{likes} likes</Txt>
+        <Pressable
+          onPress={onLike}
+          accessibilityLabel={liked ? 'Unlike' : 'Like'}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingRight: 8 }}
+        >
+          <Icon name={liked ? 'heartFill' : 'heart'} size={18} color={liked ? '#E05D5D' : c.mute} />
+          <Txt s={12} w="600">{likes} {likes === 1 ? 'like' : 'likes'}</Txt>
         </Pressable>
-        <Txt s={12} color={c.mute}>{comments.length} comments</Txt>
+        <Txt s={12} color={c.mute}>{comments.length} {comments.length === 1 ? 'comment' : 'comments'}</Txt>
       </Row>
       <Txt s={13} style={{ marginVertical: 8 }}>{caption}</Txt>
 
       {comments.map((cm, i) => (
         <Row key={i} style={{ backgroundColor: c.bg, borderRadius: 10, padding: 8, marginBottom: 4 }}>
-          <Txt s={11}>{cm}</Txt>
+          <Txt s={12}>{cm}</Txt>
         </Row>
       ))}
 
-      <Row style={{ marginTop: 10 }}>
-        <Avatar size={24} />
-        <Pressable
-          onPress={() => {
-            const input = prompt('Add a comment:');
-            if (input && onAddComment) onAddComment(input);
+      <Row style={{ marginTop: 10, alignItems: 'center', gap: 8 }}>
+        <TextInput
+          value={commentInput}
+          onChangeText={setCommentInput}
+          onSubmitEditing={() => {
+            const text = commentInput.trim();
+            if (text && onAddComment) onAddComment(text);
+            setCommentInput('');
           }}
-          style={{ flex: 1, marginLeft: 8, paddingVertical: 6, paddingHorizontal: 12, backgroundColor: c.bg, borderRadius: 16 }}
-        >
-          <Txt s={12} color={c.mute}>Add a comment...</Txt>
-        </Pressable>
+          placeholder="Add a comment..."
+          placeholderTextColor="#94A3B8"
+          accessibilityLabel="Add a comment"
+          style={{ flex: 1, minWidth: 0, height: 40, paddingHorizontal: 14, backgroundColor: c.bg, borderRadius: 999, fontSize: 14, color: c.ink }}
+        />
+        {commentInput.trim() ? (
+          <Pressable
+            onPress={() => {
+              if (onAddComment) onAddComment(commentInput.trim());
+              setCommentInput('');
+            }}
+            style={{ height: 40, paddingHorizontal: 14, borderRadius: 999, backgroundColor: c.yellow, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Txt s={12} w="700">Post</Txt>
+          </Pressable>
+        ) : null}
       </Row>
     </Card>
   );
@@ -646,7 +707,7 @@ export function FieldLabel({ children }: { children: ReactNode }) {
 
 const st = StyleSheet.create({
   card: { borderRadius: 20, padding: 16, borderWidth: 1, borderColor: '#EFEFEF', backgroundColor: c.card },
-  pill: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, marginRight: 8, borderWidth: 1, borderColor: '#EEE', cursor: 'pointer' as any },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, marginRight: 8, borderWidth: 1, borderColor: '#EEE', cursor: 'pointer' as any },
   btn: { height: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, cursor: 'pointer' as any },
   seg: { backgroundColor: '#EDECE6', borderRadius: 999, padding: 4, marginBottom: 16 },
   segItem: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 999, cursor: 'pointer' as any },
@@ -656,7 +717,7 @@ const st = StyleSheet.create({
     left: 12,
     right: 12,
     marginHorizontal: 'auto' as any,
-    bottom: 14,
+    bottom: 'calc(14px + env(safe-area-inset-bottom))' as any,
     height: 64,
     borderRadius: 9999,
     backgroundColor: 'rgba(255, 255, 255, 0.92)' as any,
@@ -708,10 +769,8 @@ const st = StyleSheet.create({
     opacity: 0.5,
     cursor: "not-allowed" as any,
   },
-  pressed: {
-    opacity: 0.72,
-    transform: [{ scale: 0.99 }],
-  },
+  // Press feedback comes from the shared :active style in index.css
+  pressed: {},
   actionLabel: {
     color: colors.ink,
     fontFamily: fonts.interBold,
@@ -791,6 +850,9 @@ export const ModalOverlay = ({
   if (!visible) return null;
   const overlay = (
     <div
+      className="cs-overlay"
+      role="dialog"
+      aria-modal="true"
       style={{
         position: 'fixed',
         inset: 0,
