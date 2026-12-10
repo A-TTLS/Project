@@ -102,6 +102,7 @@ export default function ActivityPage({
       proteinGoal: target.protein,
       carbsGoal: target.carbs,
       fatGoal: target.fat,
+      isCustomTarget: false,
     });
     setHasCompletedOnboarding(true);
     try { localStorage.setItem('caloriesnap_onboarding_completed', 'true'); } catch {}
