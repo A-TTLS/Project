@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, type ReactNode } from 'react';
 import { View, Pressable, TextInput } from 'react-native-web';
 import {
   ResponsiveContainer,
@@ -10,7 +10,9 @@ import {
   ReferenceLine,
 } from 'recharts';
 import { type WeightLog } from '../services/weightService';
-import { Card, Row, Txt, Btn, Icon, ModalOverlay, Segmented, CardHeader, c } from '../ui';
+import { Card, Row, Txt, Btn, Icon, ModalOverlay, CardHeader, c } from '../ui';
+import type { TrendRange } from '../services/trendsService';
+import { bucketsFor } from '../services/activityTrendService';
 import { AnimatedScaleIcon } from './AnimatedIcons';
 
 interface WeightTrendCardProps {
@@ -18,36 +20,39 @@ interface WeightTrendCardProps {
   targetWeight?: number;
   weightLogs: WeightLog[];
   onLogWeight: (weightKg: number, note?: string) => Promise<any>;
+  /** Shared Trends range. The window matches the bar charts on the same page. */
+  range: TrendRange;
+  /** Extra content at the bottom of the card (the BMI AI read on Trends). */
+  footer?: ReactNode;
 }
+
+const RANGE_SUB: Record<TrendRange, string> = {
+  week: 'This week · each weigh-in',
+  month: 'Last 5 weeks · each weigh-in',
+  '6months': 'Last 6 months · each weigh-in',
+};
 
 export function WeightTrendCard({
   currentWeight,
   targetWeight,
   weightLogs,
   onLogWeight,
+  range,
+  footer,
 }: WeightTrendCardProps) {
-  const [timeframe, setTimeframe] = useState<'7D' | '30D' | 'All'>('30D');
   const [showLogModal, setShowLogModal] = useState(false);
   const [inputWeight, setInputWeight] = useState(String(currentWeight || 65));
   const [note, setNote] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Filter and prepare chart data based on timeframe
+  // Filter and prepare chart data for the shared Trends range
   const chartData = useMemo(() => {
     let filtered = [...weightLogs].sort(
       (a, b) => new Date(a.recorded_at).getTime() - new Date(b.recorded_at).getTime()
     );
 
-    const now = new Date();
-    if (timeframe === '7D') {
-      const cut = new Date();
-      cut.setDate(cut.getDate() - 7);
-      filtered = filtered.filter((l) => new Date(l.recorded_at) >= cut);
-    } else if (timeframe === '30D') {
-      const cut = new Date();
-      cut.setDate(cut.getDate() - 30);
-      filtered = filtered.filter((l) => new Date(l.recorded_at) >= cut);
-    }
+    const cut = bucketsFor(range)[0].start;
+    filtered = filtered.filter((l) => new Date(l.recorded_at) >= cut);
 
     if (filtered.length === 0 && currentWeight > 0) {
       // Single fallback point today
@@ -72,7 +77,7 @@ export function WeightTrendCard({
         note: l.note,
       };
     });
-  }, [weightLogs, timeframe, currentWeight]);
+  }, [weightLogs, range, currentWeight]);
 
   // Compute net change over selected period
   const { netChange, changeLabel, isLoss, isGain } = useMemo(() => {
@@ -134,15 +139,7 @@ export function WeightTrendCard({
     <>
       <Card style={{ marginBottom: 16 }}>
         {/* Header & Timeframe */}
-        <CardHeader icon={<AnimatedScaleIcon />} title="Weight Trend" />
-        <View style={{ marginTop: 12 }}>
-          <Segmented
-            compact
-            items={['7D', '30D', 'All']}
-            active={(['7D', '30D', 'All'] as const).indexOf(timeframe)}
-            onSelect={(i) => setTimeframe((['7D', '30D', 'All'] as const)[i])}
-          />
-        </View>
+        <CardHeader icon={<AnimatedScaleIcon />} title="Weight trend" sub={RANGE_SUB[range]} />
 
         {/* Current Weight, Net Change & Quick Log Button */}
         <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 8, marginTop: 12, marginBottom: 12 }}>
@@ -258,6 +255,7 @@ export function WeightTrendCard({
             </View>
           )}
         </View>
+        {footer}
       </Card>
 
       {/* Log Weight Modal */}

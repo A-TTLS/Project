@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, type ReactNode } from 'react';
 import { supabase, isSupabaseConfigured } from '../services/supabaseClient';
 import { authService } from '../services/authService';
 import type { VisionRecognitionResult } from '../services/visionService';
@@ -363,6 +363,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Daily Metrics
   const [burnedKcal, setBurnedKcal] = useState<number>(initialDay.burned);
   const [waterMl, setWaterMl] = useState<number>(initialDay.water);
+  // Latest water total, read by addWater so quick taps never start from a stale value.
+  const waterRef = useRef(initialDay.water);
+  const waterPending = useRef(0);
+  useEffect(() => {
+    waterRef.current = waterMl;
+  }, [waterMl]);
   const [stepsCount, setStepsCount] = useState<number>(initialDay.steps);
   const [workoutMins, setWorkoutMins] = useState<number>(initialDay.workout);
   const [workoutLabel, setWorkoutLabel] = useState<string>(initialDay.workoutLabel || 'Afternoon strength');
@@ -898,24 +904,44 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // Water Hydration Action (+250ml or undo delta)
   const addWater = async (amount = 250) => {
-    const newWater = Math.max(0, waterMl + amount);
+    const saveLocal = (total: number) => {
+      try {
+        const prevMetrics = JSON.parse(localStorage.getItem('caloriesnap_today_metrics') || '{}');
+        localStorage.setItem('caloriesnap_today_metrics', JSON.stringify({ ...prevMetrics, water: total }));
+      } catch { }
+    };
+
+    // The screen moves first; the database answer corrects it afterwards.
+    const newWater = Math.max(0, waterRef.current + amount);
+    waterRef.current = newWater;
     setWaterMl(newWater);
-    try {
-      const prevMetrics = JSON.parse(localStorage.getItem('caloriesnap_today_metrics') || '{}');
-      localStorage.setItem('caloriesnap_today_metrics', JSON.stringify({ ...prevMetrics, water: newWater }));
-    } catch { }
+    saveLocal(newWater);
     showToast(`${amount > 0 ? '+' : ''}${amount}ml Water logged (${newWater}ml total)`);
 
     if (isSupabaseConfigured && userId) {
+      const todayStr = getLocalYYYYMMDD();
+      waterPending.current += 1;
       try {
-        const todayStr = getLocalYYYYMMDD();
-        await supabase.from('daily_metrics').upsert({
-          user_id: userId,
-          metric_date: todayStr,
-          water_ml: newWater,
-        }, { onConflict: 'user_id,metric_date' });
+        // add_water adds in the database itself, so two quick taps both count
+        // (database/member3_add_water.sql).
+        const { data, error } = await supabase.rpc('add_water', { p_ml: amount, p_date: todayStr });
+        if (error) {
+          // Database without add_water yet: save the total the old way.
+          await supabase.from('daily_metrics').upsert({
+            user_id: userId,
+            metric_date: todayStr,
+            water_ml: waterRef.current,
+          }, { onConflict: 'user_id,metric_date' });
+        } else if (typeof data === 'number' && waterPending.current === 1) {
+          // Only the last answer of a burst of taps is the real total.
+          waterRef.current = data;
+          setWaterMl(data);
+          saveLocal(data);
+        }
       } catch (err) {
         console.warn('Failed to persist water to Supabase:', err);
+      } finally {
+        waterPending.current -= 1;
       }
     }
   };

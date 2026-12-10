@@ -79,6 +79,19 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   }
 }
 
+// Press feedback (see index.css). iOS Safari only applies :active once the page
+// listens for touches; Android phones also get a very light tap vibration.
+document.addEventListener('touchstart', () => {}, { passive: true });
+document.addEventListener(
+  'pointerdown',
+  (e) => {
+    if (e.pointerType !== 'touch' || !('vibrate' in navigator)) return;
+    const target = (e.target as HTMLElement | null)?.closest('div[tabindex="0"], button, [role="button"], [role="tab"]');
+    if (target && !(target as HTMLButtonElement).disabled) navigator.vibrate(8);
+  },
+  { passive: true },
+);
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <ErrorBoundary>

@@ -50,13 +50,15 @@ function demoPerDay(metric: ActivityMetric, todayValue: number): Record<string, 
   return out;
 }
 
-export default function ActivityTrendCard({ metric }: { metric: ActivityMetric }) {
+/** `range` comes from the Trends page switch; without it the card shows its own switch. */
+export default function ActivityTrendCard({ metric, range: sharedRange }: { metric: ActivityMetric; range?: TrendRange }) {
   const { waterMl, stepsCount, preferences } = useApp();
   const look = STYLE[metric];
   const goal = metric === 'water' ? preferences.waterGoalMl || 2000 : preferences.stepGoal || 8000;
   const todayValue = Math.round(metric === 'water' ? waterMl : stepsCount);
 
-  const [range, setRange] = useState<TrendRange>('week');
+  const [ownRange, setRange] = useState<TrendRange>('week');
+  const range = sharedRange ?? ownRange;
   const [selected, setSelected] = useState<number | null>(null);
   const [liveBars, setLiveBars] = useState<ActivityBar[] | null>(null);
   const [isLive, setIsLive] = useState(false);
@@ -106,14 +108,16 @@ export default function ActivityTrendCard({ metric }: { metric: ActivityMetric }
     <Card style={{ marginBottom: 16 }}>
       <CardHeader icon={metric === 'water' ? <AnimatedDropIcon /> : <AnimatedRunnerIcon />} title={look.title} sub={SUBTITLE[range]} />
 
-      <View style={{ marginTop: 12 }}>
-        <Segmented
-          compact
-          items={RANGES.map((r) => r.label)}
-          active={Math.max(0, RANGES.findIndex((r) => r.key === range))}
-          onSelect={(i) => setRange(RANGES[i].key)}
-        />
-      </View>
+      {!sharedRange && (
+        <View style={{ marginTop: 12 }}>
+          <Segmented
+            compact
+            items={RANGES.map((r) => r.label)}
+            active={Math.max(0, RANGES.findIndex((r) => r.key === range))}
+            onSelect={(i) => setRange(RANGES[i].key)}
+          />
+        </View>
+      )}
 
       <Row style={{ alignItems: 'baseline', marginTop: 12, flexWrap: 'wrap' }}>
         <Txt s={34} w="800">{(picked ? picked.value : average).toLocaleString()}</Txt>

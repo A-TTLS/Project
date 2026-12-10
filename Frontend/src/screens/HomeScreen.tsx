@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Pressable, TextInput, ScrollView, Image, useWindowDimensions } from 'react-native-web';
 import { useApp, type MealItem, type WeightLogItem } from '../context/AppContext';
+import WeekStrip from '../components/WeekStrip';
 import { loadLocalFoods, searchLocalFoods, resolveFoodImageUrl, validateManualFoodName, LocalFood } from '../services/localFoodSearch';
-import { estimateFoodNutritionWithAI, validateFoodNameWithAI } from '../services/visionService';
+import { describeMealWithAI, estimateFoodNutritionWithAI, validateFoodNameWithAI } from '../services/visionService';
 import { WaterIntakeCard } from '../components/WaterIntakeCard';
 import { StepCounterCard } from '../components/StepCounterCard';
 import { PortionWheelPicker } from '../components/PortionWheelPicker';
@@ -513,6 +514,11 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
   const [nonFoodPopupMessage, setNonFoodPopupMessage] = useState<{ title: string; message: string } | null>(null);
   const [isValidatingFoodAI, setIsValidatingFoodAI] = useState(false);
   const [isEstimatingNutritionAI, setIsEstimatingNutritionAI] = useState(false);
+  // "Describe it in words": one sentence about the whole meal, filled in by AI
+  const [describeOpen, setDescribeOpen] = useState(false);
+  const [describeText, setDescribeText] = useState('');
+  const [isDescribing, setIsDescribing] = useState(false);
+  const [describedItems, setDescribedItems] = useState<string[]>([]);
 
   // Base Nutritional Values for Live Recalculation (null until a meal is selected)
   const [baseNutrients, setBaseNutrients] = useState<{
@@ -739,6 +745,35 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
     }
   };
 
+  const handleDescribeMeal = async () => {
+    if (isDescribing) return;
+    setIsDescribing(true);
+    try {
+      const res = await describeMealWithAI(describeText);
+      if (!res.valid || !res.nutrition) {
+        const msg = res.reason || 'Could not read that description.';
+        setNonFoodPopupMessage({ title: res.isUnavailable ? 'AI unavailable' : 'Could not read that', message: msg });
+        return;
+      }
+      const n = res.nutrition;
+      setMealName(res.name || describeText.trim());
+      setBaseNutrients({ kcal: n.calories, protein: n.protein_g, carbs: n.carbs_g, fat: n.fat_g, servingSize: 'as described' });
+      setPortionMultiplier(1.0);
+      setSelectedFraction('1');
+      setSelectedGrams(null);
+      setMealKcal(String(n.calories));
+      setMealProtein(String(n.protein_g));
+      setMealCarbs(String(n.carbs_g));
+      setMealFat(String(n.fat_g));
+      setDescribedItems(res.items || []);
+      setManualFoodError(null);
+      setShowSuggestions(false);
+      showToast(`Filled in ${n.calories} kcal from your description`);
+    } finally {
+      setIsDescribing(false);
+    }
+  };
+
   const handleQuickAddMeal = async () => {
     if (isValidatingFoodAI || isEstimatingNutritionAI) return;
 
@@ -869,6 +904,9 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
     setManualFoodError(null);
     setFoodSuggestions([]);
     setShowSuggestions(false);
+    setDescribeText('');
+    setDescribedItems([]);
+    setDescribeOpen(false);
   }
 
   return (
@@ -911,6 +949,9 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
           </Pill>
         </Row>
       </Row>
+
+      {/* This week at a glance: tap an earlier day to see what was eaten */}
+      <WeekStrip todayKcal={safeConsumed} calorieGoal={safeGoal} refreshKey={todayMeals.length} />
 
       {/* Main Calorie Budget Ring Card */}
       <Card bg={c.blue} style={{ alignItems: 'center', paddingVertical: 20, marginBottom: 16 }}>
@@ -1849,6 +1890,76 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                 </ScrollView>
               </View>
             )}
+
+            {/* Describe it in words: AI reads the whole sentence and fills the form below */}
+            <View
+              style={{
+                borderWidth: 1,
+                borderColor: describeOpen ? '#C7D2FE' : c.line,
+                backgroundColor: describeOpen ? '#EEF2FF' : c.card,
+                borderRadius: 16,
+                padding: 12,
+                gap: 10,
+              }}
+            >
+              <Pressable
+                onPress={() => setDescribeOpen((v) => !v)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: describeOpen }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}
+              >
+                <View style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: '#E0E7FF', alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name="sparkles" size={18} color="#4338CA" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Txt s={14} w="800">Describe it in words</Txt>
+                  <Txt s={11} color={c.mute}>Several items at once, e.g. "2 roti canai and a teh tarik"</Txt>
+                </View>
+                <View style={{ transform: [{ rotate: describeOpen ? '-90deg' : '90deg' }] }}>
+                  <Icon name="arrow" size={14} color={c.mute} />
+                </View>
+              </Pressable>
+
+              {describeOpen && (
+                <>
+                  <TextInput
+                    value={describeText}
+                    onChangeText={setDescribeText}
+                    multiline
+                    maxLength={400}
+                    placeholder="e.g. Nasi lemak with fried chicken, half a plate, and an iced Milo"
+                    placeholderTextColor="#9CA3AF"
+                    style={{
+                      minHeight: 72,
+                      borderWidth: 1,
+                      borderColor: '#C7D2FE',
+                      borderRadius: 12,
+                      padding: 10,
+                      fontSize: 16,
+                      backgroundColor: '#FFFFFF',
+                      textAlignVertical: 'top' as any,
+                    }}
+                  />
+                  <Btn
+                    bg="#4338CA"
+                    onPress={handleDescribeMeal}
+                    disabled={isDescribing || describeText.trim().length < 3}
+                    style={{ minHeight: 44 }}
+                  >
+                    <Txt s={14} w="800" color="#FFFFFF">{isDescribing ? 'Reading your meal…' : 'Fill in with AI'}</Txt>
+                  </Btn>
+                  {describedItems.length > 0 && (
+                    <View style={{ gap: 2 }}>
+                      <Txt s={11} w="700" color={c.mute}>AI read this as</Txt>
+                      {describedItems.map((it) => (
+                        <Txt key={it} s={12} color={c.ink}>• {it}</Txt>
+                      ))}
+                      <Txt s={11} color={c.mute} style={{ marginTop: 2 }}>Check the numbers below before saving · AI may make mistakes.</Txt>
+                    </View>
+                  )}
+                </>
+              )}
+            </View>
 
             <View style={{ position: 'relative', gap: 6, zIndex: 20 }}>
               <Txt s={12} color={c.mute}>
