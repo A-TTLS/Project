@@ -17,38 +17,47 @@ export interface UserMeasurements {
 
 export type ActivityLevel = "seated" | "light" | "moderate" | "very";
 
+/** 3–20 letters, numbers, dots or underscores, with an optional leading @ */
+export const USERNAME_PATTERN = /^@?[A-Za-z0-9._]{3,20}$/;
+
+export function validateUsername(raw: string): string | null {
+  const value = raw.trim();
+  if (!value) return "Please choose a username.";
+  if (!USERNAME_PATTERN.test(value)) {
+    return "Username must be 3–20 characters: letters, numbers, dots or underscores only.";
+  }
+  return null;
+}
+
+/** Realistic ranges for profile setup, in metric units */
+export const MEASUREMENT_LIMITS = {
+  age: { min: 13, max: 100 },
+  heightCm: { min: 100, max: 250 },
+  weightKg: { min: 30, max: 300 },
+};
+
 export const authService = {
   /**
    * Google OAuth Sign-In via Supabase
    */
   async signInWithGoogle(): Promise<{ success: boolean; user?: { email: string; name: string }; error?: string }> {
-    if (isSupabaseConfigured) {
-      try {
-        const { data, error } = await supabase.auth.signInWithOAuth({
-          provider: 'google',
-          options: {
-            redirectTo: window.location.origin,
-          },
-        });
-        if (error) throw error;
-        return { success: true };
-      } catch (err: any) {
-        console.warn('Supabase Google OAuth fallback:', err.message);
-      }
+    if (!isSupabaseConfigured) {
+      return { success: false, error: "Google sign-in is not available right now. Please use email and password." };
     }
-
-    // Demo fallback for instant UI testing if OAuth is not yet enabled in Supabase dashboard
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        resolve({
-          success: true,
-          user: {
-            email: "student@utm.my",
-            name: "UTM Student",
-          },
-        });
-      }, 500);
-    });
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: window.location.origin,
+        },
+      });
+      if (error) throw error;
+      // The browser is now redirecting to Google
+      return { success: true };
+    } catch (err: any) {
+      console.warn('Supabase Google OAuth error:', err?.message);
+      return { success: false, error: "Google sign-in failed. Please try again or use email and password." };
+    }
   },
 
   /**
@@ -88,29 +97,34 @@ export const authService = {
       }
     }
 
-    // Offline demo fallback
-    return {
-      success: true,
-      user: {
-        email: email.trim(),
-        name: email.split('@')[0],
-        username: `@${email.split('@')[0]}`,
-      },
-    };
+    return { success: false, error: "Sign-in is not available right now. Please try again later." };
   },
 
   /**
    * New User Registration via Supabase Auth
    */
-  async register(profile: UserProfile, password: string): Promise<{ success: boolean; error?: string; user?: any }> {
+  async register(profile: UserProfile, password: string): Promise<{ success: boolean; error?: string; user?: any; needsConfirmation?: boolean }> {
     if (!profile.name || !profile.username || !profile.email || !password) {
       return { success: false, error: "All registration fields are required." };
     }
 
-    const cleanUsername = profile.username.startsWith('@') ? profile.username : `@${profile.username.trim()}`;
+    const trimmedUsername = profile.username.trim();
+    const cleanUsername = trimmedUsername.startsWith('@') ? trimmedUsername : `@${trimmedUsername}`;
+    const usernameError = validateUsername(cleanUsername);
+    if (usernameError) return { success: false, error: usernameError };
 
     if (isSupabaseConfigured) {
       try {
+        // Usernames are unique in profiles; check before creating the auth user
+        const { data: taken } = await supabase
+          .from('profiles')
+          .select('id')
+          .ilike('username', cleanUsername)
+          .maybeSingle();
+        if (taken) {
+          return { success: false, error: `${cleanUsername} is already taken. Please choose another username.` };
+        }
+
         const { data, error } = await supabase.auth.signUp({
           email: profile.email.trim().toLowerCase(),
           password,
@@ -126,9 +140,14 @@ export const authService = {
           return { success: false, error: error.message };
         }
 
+        // Supabase returns a user with no identities when the email is already registered
+        if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          return { success: false, error: "An account with this email already exists. Please sign in instead." };
+        }
+
         // Also ensure a profiles row is created or synced
-        if (data.user) {
-          await supabase.from('profiles').upsert({
+        if (data.user && data.session) {
+          const { error: profileError } = await supabase.from('profiles').upsert({
             id: data.user.id,
             email: profile.email.trim().toLowerCase(),
             full_name: profile.name.trim(),
@@ -136,11 +155,23 @@ export const authService = {
             daily_calorie_target: 1850,
             streak_days: 1,
             snap_points: 100,
-          }).then(() => {});
+          });
+          if (profileError) {
+            console.warn('Profile create error:', profileError.message);
+            const duplicate = /duplicate|unique/i.test(profileError.message);
+            return {
+              success: false,
+              error: duplicate
+                ? `${cleanUsername} is already taken. Please choose another username.`
+                : "Your account was created, but your profile could not be saved. Please sign in to try again.",
+            };
+          }
         }
 
         return {
           success: true,
+          // Email confirmation is on: no session until the user clicks the link
+          needsConfirmation: !data.session,
           user: {
             id: data.user?.id,
             email: profile.email.trim(),
@@ -153,14 +184,7 @@ export const authService = {
       }
     }
 
-    return {
-      success: true,
-      user: {
-        email: profile.email.trim(),
-        name: profile.name.trim(),
-        username: cleanUsername,
-      },
-    };
+    return { success: false, error: "Registration is not available right now. Please try again later." };
   },
 
   /**
@@ -198,7 +222,7 @@ export const authService = {
       try {
         const { data: { user } } = await supabase.auth.getUser();
         if (user) {
-          await supabase.from('profiles').upsert({
+          const { error } = await supabase.from('profiles').upsert({
             id: user.id,
             email: user.email,
             full_name: user.user_metadata?.full_name,
@@ -214,9 +238,14 @@ export const authService = {
             target_fat_g: targets?.fat || 50,
             updated_at: new Date().toISOString(),
           });
+          if (error) {
+            console.warn('Supabase onboarding save error:', error.message);
+            return false;
+          }
         }
       } catch (err) {
         console.warn('Supabase onboarding save error:', err);
+        return false;
       }
     }
 
