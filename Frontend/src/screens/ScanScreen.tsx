@@ -1,11 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Pressable, ActivityIndicator } from 'react-native-web';
 import { useApp, type CapturedMeal } from '../context/AppContext';
-import { Row, Txt, Pill, c } from '../ui';
-import { BackArrowIcon, FlipCameraIcon, GalleryFoodIcon, RetakeCameraIcon } from '../components/CameraIcons';
+import { Row, Txt, Pill, Icon, c } from '../ui';
+import { BackArrowIcon, FlipCameraIcon, GalleryFoodIcon } from '../components/CameraIcons';
 import {
   analyzeFoodImage,
-  testGeminiConnection,
   stripImageDataUrl,
   type VisionRecognitionResult,
 } from '../services/visionService';
@@ -37,23 +36,6 @@ const FlashIcon = ({ color }: { color: string }) => (
   </svg>
 );
 
-const Corner = ({ style }: { style?: object }) => (
-  <View
-    style={[
-      {
-        position: 'absolute',
-        width: 44,
-        height: 44,
-        borderColor: '#fff',
-        borderWidth: 3.5,
-        borderRadius: 16,
-        zIndex: 9,
-        pointerEvents: 'none' as const,
-      },
-      style,
-    ]}
-  />
-);
 
 function freezeFrame(source: CanvasImageSource, width: number, height: number): string {
   const scale = Math.min(1, MAX_DIMENSION / Math.max(width, height));
@@ -125,7 +107,6 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [isTestingApi, setIsTestingApi] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -176,7 +157,7 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
         const name = error instanceof DOMException ? error.name : '';
         setCameraError(
           name === 'NotAllowedError' || name === 'PermissionDeniedError'
-            ? 'Camera permission denied. Use Gallery to upload a photo.'
+            ? 'Camera permission was blocked. You can still pick a meal photo.'
             : 'Could not start the camera. Use Gallery to upload a photo.'
         );
         setCameraActive(false);
@@ -334,28 +315,6 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
     }
   };
 
-  const handleTestApi = async () => {
-    if (isTestingApi) return;
-    setIsTestingApi(true);
-    showToast('Testing AI connection to Gemini...');
-    try {
-      const res = await testGeminiConnection();
-      if (res.success) {
-        alert(`Gemini AI Status: OK (${res.message})`);
-        showToast(res.message);
-      } else {
-        alert(`Gemini AI Error: ${res.message}`);
-        showToast(`Test failed: ${res.message}`);
-      }
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Network block or connection failure';
-      alert(`Gemini AI Connection Failed: ${msg}`);
-      showToast(msg);
-    } finally {
-      setIsTestingApi(false);
-    }
-  };
-
   const status =
     progress === 100
       ? 'Complete!'
@@ -370,10 +329,13 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
   const inputStyle: React.CSSProperties = {
     width: '100%',
     boxSizing: 'border-box',
-    padding: 12,
-    borderRadius: 12,
-    border: '1px solid #cbd5e1',
-    fontSize: 14,
+    height: 48,
+    padding: '0 14px',
+    borderRadius: 14,
+    border: '1px solid #D9D9D9',
+    backgroundColor: '#F7F6F2',
+    color: '#1F2A44',
+    fontSize: 16,
     outline: 'none',
   };
 
@@ -412,25 +374,11 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
           <BackArrowIcon />
         </Pressable>
         <View style={{ alignItems: 'center', gap: 6 }}>
-          <Pill bg={c.yellow}>AI Vision Meal Scanner</Pill>
-          <Pressable
-            onPress={handleTestApi}
-            disabled={isTestingApi}
-            style={{
-              paddingHorizontal: 10,
-              paddingVertical: 3,
-              borderRadius: 12,
-              backgroundColor: isTestingApi ? 'rgba(255, 255, 255, 0.3)' : 'rgba(255, 255, 255, 0.15)',
-              borderWidth: 1,
-              borderColor: 'rgba(255, 255, 255, 0.25)',
-              cursor: 'pointer' as const,
-            }}
-          >
-            <Txt s={11} w="600" color="#fff">
-              {isTestingApi ? 'Testing API...' : '⚡ Test API'}
-            </Txt>
-          </Pressable>
+          <Pill bg={c.yellow}>{capturedImageUrl ? 'Review your photo' : 'AI Vision Meal Scanner'}</Pill>
         </View>
+        {capturedImageUrl ? (
+          <View style={{ width: 44, height: 44 }} />
+        ) : (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={flashOn ? 'Turn flashlight off' : 'Turn flashlight on'}
@@ -453,21 +401,23 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
         >
           <FlashIcon color={flashOn ? '#1E293B' : '#FAF8F2'} />
         </Pressable>
+        )}
       </Row>
 
       <div
         className="touch-none relative flex w-full items-center justify-center overflow-hidden"
         style={{
-          height: capturedImageUrl ? 380 : undefined,
+          height: capturedImageUrl ? 'min(48vh, 380px)' : undefined,
           flex: capturedImageUrl ? '0 0 auto' : '1 1 0%',
           minHeight: capturedImageUrl ? 220 : 160,
-          width: '100%',
+          width: 'calc(100% - 32px)',
           maxWidth: 540,
           alignSelf: 'center',
           marginTop: 8,
           marginBottom: 8,
-          borderRadius: 24,
-          backgroundColor: '#18181B',
+          borderRadius: 28,
+          backgroundColor: '#0F172A',
+          border: '1px solid rgba(255, 255, 255, 0.08)',
           touchAction: 'none',
         }}
       >
@@ -496,21 +446,118 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
           />
         )}
 
-        {!cameraActive && !capturedImageUrl && (
-          <View style={{ paddingHorizontal: 28, alignItems: 'center' }}>
-            <Txt s={16} w="700" color="#fff" style={{ textAlign: 'center' }}>
-              Camera preview unavailable
-            </Txt>
-            <Txt s={12} color="#cbd5e1" style={{ marginTop: 8, textAlign: 'center' }}>
-              {cameraError || 'Allow camera access, or use Gallery to choose a photo.'}
-            </Txt>
-          </View>
+        {capturedImageUrl && !isProcessing && (
+          <Pressable
+            onPress={retake}
+            accessibilityRole="button"
+            accessibilityLabel="Retake photo"
+            style={{
+              position: 'absolute',
+              left: 12,
+              bottom: 12,
+              zIndex: 5,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              height: 40,
+              paddingHorizontal: 16,
+              borderRadius: 999,
+              backgroundColor: 'rgba(15, 23, 42, 0.62)',
+              backdropFilter: 'blur(8px)' as any,
+              WebkitBackdropFilter: 'blur(8px)' as any,
+              borderWidth: 1,
+              borderColor: 'rgba(255, 255, 255, 0.22)',
+              cursor: 'pointer' as const,
+            }}
+          >
+            <Icon name="rotate" size={16} color="#FFFFFF" />
+            <Txt s={13} w="700" color="#FFFFFF">Retake</Txt>
+          </Pressable>
         )}
 
-        <Corner style={{ top: 16, left: 16, borderRightWidth: 0, borderBottomWidth: 0 }} />
-        <Corner style={{ top: 16, right: 16, borderLeftWidth: 0, borderBottomWidth: 0 }} />
-        <Corner style={{ bottom: 16, left: 16, borderRightWidth: 0, borderTopWidth: 0 }} />
-        <Corner style={{ bottom: 16, right: 16, borderLeftWidth: 0, borderTopWidth: 0 }} />
+        {/* Live camera: one soft guide frame plus a hint, instead of four hard corners. */}
+        {cameraActive && !capturedImageUrl && (
+          <>
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                top: '14%',
+                bottom: '20%',
+                left: '10%',
+                right: '10%',
+                borderRadius: 24,
+                borderWidth: 1.5,
+                borderStyle: 'dashed',
+                borderColor: 'rgba(255, 255, 255, 0.45)',
+              }}
+            />
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                bottom: 16,
+                alignSelf: 'center',
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                height: 32,
+                paddingHorizontal: 14,
+                borderRadius: 999,
+                backgroundColor: 'rgba(15, 23, 42, 0.6)',
+                backdropFilter: 'blur(8px)' as any,
+              }}
+            >
+              <Icon name="sparkles" size={13} color={c.yellow} />
+              <Txt s={12} w="600" color="#FFFFFF">Fit the whole plate inside the frame</Txt>
+            </View>
+          </>
+        )}
+
+        {/* No camera (blocked or unsupported): a friendly empty state that points to Gallery. */}
+        {!cameraActive && !capturedImageUrl && (
+          <View style={{ paddingHorizontal: 28, alignItems: 'center', width: '100%', maxWidth: 320 }}>
+            <View
+              style={{
+                width: 72,
+                height: 72,
+                borderRadius: 36,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: 'rgba(253, 230, 138, 0.12)',
+                borderWidth: 1,
+                borderColor: 'rgba(253, 230, 138, 0.35)',
+                marginBottom: 16,
+              }}
+            >
+              <Icon name="camera" size={30} color={c.yellow} />
+            </View>
+            <Txt s={17} w="800" color="#fff" style={{ textAlign: 'center' }}>
+              Camera is off
+            </Txt>
+            <Txt s={13} color="#CBD5E1" style={{ marginTop: 6, textAlign: 'center', lineHeight: 19 }}>
+              {cameraError || 'Allow camera access in your browser, or pick a meal photo instead.'}
+            </Txt>
+            <Pressable
+              onPress={openGallery}
+              accessibilityRole="button"
+              style={{
+                marginTop: 20,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+                height: 44,
+                paddingHorizontal: 20,
+                borderRadius: 999,
+                backgroundColor: c.yellow,
+                cursor: 'pointer' as const,
+              }}
+            >
+              <Icon name="plus" size={16} color={c.ink} />
+              <Txt s={14} w="800">Choose a photo</Txt>
+            </Pressable>
+          </View>
+        )}
 
         {isProcessing && (
           <View
@@ -562,102 +609,103 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
             width: '100%',
             maxWidth: 540,
             alignSelf: 'center',
-            padding: 16,
-            borderRadius: 18,
+            paddingHorizontal: 20,
+            paddingTop: 22,
+            paddingBottom: 'calc(20px + env(safe-area-inset-bottom))' as any,
+            borderTopLeftRadius: 28,
+            borderTopRightRadius: 28,
             backgroundColor: c.card,
-            marginBottom: 14,
+            marginTop: 8,
+            gap: 14,
           }}
         >
-          <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-            <Txt s={16} w="800">
-              Add meal details
-            </Txt>
-            <Pressable
-              onPress={retake}
-              accessibilityRole="button"
-              accessibilityLabel="Retake photo"
-              style={({ pressed }: { pressed: boolean }) => ({
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 8,
-                paddingVertical: 7,
-                paddingHorizontal: 10,
-                borderRadius: 12,
-                backgroundColor: '#FAF8F2',
-                borderWidth: 1,
-                borderColor: '#D9D9D9',
-                transform: [{ scale: pressed ? 0.97 : 1 }],
-                cursor: 'pointer' as const,
-              })}
-            >
-              <RetakeCameraIcon frameColor="#1E293B" arrowColor="#F59E0B" />
-              <Txt s={13} w="700" color="#1E293B">Retake</Txt>
-            </Pressable>
-          </Row>
+          <View style={{ gap: 2 }}>
+            <Txt s={18} w="800">Add details</Txt>
+            <Txt s={13} color={c.mute}>Optional. Helps the AI estimate portions more accurately.</Txt>
+          </View>
+
           <input
             aria-label="Describe your meal (optional)"
-            placeholder="Describe your meal (optional, e.g., Nasi Lemak Ayam Goreng)"
+            placeholder="e.g. Nasi lemak ayam goreng"
             value={description}
             onChange={(event) => setDescription(event.target.value)}
             style={inputStyle}
           />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
-            {TAGS.map((tag) => {
-              const active = selectedTags.includes(tag);
-              return (
-                <Pressable
-                  key={tag}
-                  onPress={() =>
-                    setSelectedTags((current) =>
-                      active ? current.filter((item) => item !== tag) : [...current, tag]
-                    )
-                  }
-                  style={{
-                    paddingVertical: 7,
-                    paddingHorizontal: 9,
-                    borderRadius: 999,
-                    backgroundColor: active ? c.yellow : '#edf2f7',
-                    borderWidth: 1,
-                    borderColor: active ? '#d69e00' : '#e2e8f0',
-                    cursor: 'pointer' as const,
-                  }}
-                >
-                  <Txt s={11} w={active ? '700' : '500'}>
-                    {tag}
-                  </Txt>
-                </Pressable>
-              );
-            })}
+
+          <View style={{ gap: 8 }}>
+            <Txt s={12} w="700" color={c.mute}>Portion & cooking</Txt>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {TAGS.map((tag) => {
+                const active = selectedTags.includes(tag);
+                return (
+                  <Pressable
+                    key={tag}
+                    accessibilityRole={'checkbox' as any}
+                    accessibilityState={{ checked: active }}
+                    onPress={() =>
+                      setSelectedTags((current) =>
+                        active ? current.filter((item) => item !== tag) : [...current, tag]
+                      )
+                    }
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 4,
+                      minHeight: 36,
+                      paddingHorizontal: 12,
+                      borderRadius: 999,
+                      backgroundColor: active ? c.yellow : c.card,
+                      borderWidth: 1,
+                      borderColor: active ? '#E8C84A' : c.line,
+                      cursor: 'pointer' as const,
+                    }}
+                  >
+                    {active ? <Icon name="check" size={13} color={c.ink} /> : null}
+                    <Txt s={12} w={active ? '700' : '500'}>
+                      {tag}
+                    </Txt>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
+
+          {scanError ? (
+            <View style={{ paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, backgroundColor: '#FDE8E8' }}>
+              <Txt s={13} color="#7f1d1d">{scanError}</Txt>
+            </View>
+          ) : null}
+
           <Pressable
             onPress={handleAnalyzeClick}
+            accessibilityRole="button"
             style={{
+              flexDirection: 'row',
               alignItems: 'center',
-              padding: 12,
-              marginTop: 10,
-              borderRadius: 12,
+              justifyContent: 'center',
+              gap: 8,
+              height: 52,
+              borderRadius: 999,
               backgroundColor: c.yellow,
               cursor: 'pointer' as const,
             }}
           >
-            <Txt s={15} w="800">
-              Analyze Meal
-            </Txt>
+            <Icon name="sparkles" size={18} color={c.ink} />
+            <Txt s={15} w="800">Analyze meal</Txt>
           </Pressable>
         </View>
       )}
 
-      <View style={{ alignItems: 'center', paddingHorizontal: 20 }}>
+      {!capturedImageUrl && (
+      <View style={{ alignItems: 'center', paddingHorizontal: 20, minHeight: 24 }}>
         <Txt s={20} w="800" color="#fff">
           Good food. Great focus.
         </Txt>
-        <Txt s={12} color="#cbd5e1" style={{ marginTop: 4, textAlign: 'center' }}>
-          {capturedImageUrl
-            ? 'Snapshot frozen. Add optional details, then analyze your meal.'
-            : cameraActive
-            ? 'Camera active. Frame your plate and tap the shutter.'
-            : cameraError || 'Align your plate within the frame, or upload a photo from Gallery.'}
-        </Txt>
+        {cameraActive ? (
+          <Txt s={13} color="#cbd5e1" style={{ marginTop: 4, textAlign: 'center' }}>
+            Tap the shutter when your plate looks good.
+          </Txt>
+        ) : null}
         {scanError ? (
           <View
             style={{
@@ -675,6 +723,7 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
           </View>
         ) : null}
       </View>
+      )}
 
       {!capturedImageUrl && (
         <Row
@@ -710,10 +759,13 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
           </Pressable>
 
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Take photo"
             onPress={handleSnap}
-            disabled={isProcessing}
+            disabled={isProcessing || !cameraActive}
             style={({ pressed }: { pressed: boolean }) => [
               {
+                opacity: cameraActive ? 1 : 0.4,
                 width: 80,
                 height: 80,
                 borderRadius: 40,

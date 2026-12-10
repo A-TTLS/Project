@@ -10,7 +10,8 @@ import {
   ReferenceLine,
 } from 'recharts';
 import { type WeightLog } from '../services/weightService';
-import { Card, Row, Txt, Btn, Icon, ModalOverlay, c } from '../ui';
+import { Card, Row, Txt, Btn, Icon, ModalOverlay, Segmented, CardHeader, c } from '../ui';
+import { AnimatedScaleIcon } from './AnimatedIcons';
 
 interface WeightTrendCardProps {
   currentWeight: number;
@@ -57,7 +58,12 @@ export function WeightTrendCard({
       }];
     }
 
-    return filtered.map((l) => {
+    // One point per day: several weigh-ins on the same day keep only the latest,
+    // so the x-axis never repeats the same date.
+    const latestPerDay = new Map<string, (typeof filtered)[number]>();
+    for (const l of filtered) latestPerDay.set(new Date(l.recorded_at).toDateString(), l);
+
+    return [...latestPerDay.values()].map((l) => {
       const d = new Date(l.recorded_at);
       return {
         date: d.toLocaleDateString([], { month: 'short', day: 'numeric' }),
@@ -126,49 +132,17 @@ export function WeightTrendCard({
 
   return (
     <>
-      <Card style={{ padding: 16, marginBottom: 16 }}>
-        {/* Header & Timeframe Pills */}
-        <Row style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-          <Row style={{ alignItems: 'center', gap: 8 }}>
-            <View
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: 16,
-                backgroundColor: '#FFEFA0',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-              }}
-            >
-              <Icon name="scale" size={16} color={c.ink} />
-            </View>
-            <Txt s={15} w="800">Weight Trend</Txt>
-          </Row>
-
-          <Row style={{ gap: 4, backgroundColor: c.bg, padding: 3, borderRadius: 10, flexShrink: 0 }}>
-            {(['7D', '30D', 'All'] as const).map((tf) => {
-              const active = timeframe === tf;
-              return (
-                <Pressable
-                  key={tf}
-                  onPress={() => setTimeframe(tf)}
-                  style={{
-                    paddingHorizontal: 10,
-                    paddingVertical: 4,
-                    borderRadius: 7,
-                    backgroundColor: active ? '#FFFFFF' : 'transparent',
-                    boxShadow: active ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                  }}
-                >
-                  <Txt s={11} w={active ? '700' : '500'} color={active ? c.ink : c.mute}>
-                    {tf}
-                  </Txt>
-                </Pressable>
-              );
-            })}
-          </Row>
-        </Row>
+      <Card style={{ marginBottom: 16 }}>
+        {/* Header & Timeframe */}
+        <CardHeader icon={<AnimatedScaleIcon />} title="Weight Trend" />
+        <View style={{ marginTop: 12 }}>
+          <Segmented
+            compact
+            items={['7D', '30D', 'All']}
+            active={(['7D', '30D', 'All'] as const).indexOf(timeframe)}
+            onSelect={(i) => setTimeframe((['7D', '30D', 'All'] as const)[i])}
+          />
+        </View>
 
         {/* Current Weight, Net Change & Quick Log Button */}
         <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 8, marginTop: 12, marginBottom: 12 }}>
@@ -222,7 +196,7 @@ export function WeightTrendCard({
         <View style={{ width: '100%', height: 160, marginTop: 4 }}>
           {chartData.length > 0 ? (
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+              <AreaChart data={chartData} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="weightGrad" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#10B981" stopOpacity={0.3} />
@@ -231,16 +205,16 @@ export function WeightTrendCard({
                 </defs>
                 <XAxis
                   dataKey="date"
-                  tick={{ fontSize: 10, fill: '#94A3B8' }}
+                  tick={{ fontSize: 11, fill: '#94A3B8' }}
                   axisLine={{ stroke: '#E2E8F0' }}
                   tickLine={false}
                 />
                 <YAxis
                   domain={[minWeight, maxWeight]}
-                  tick={{ fontSize: 10, fill: '#94A3B8' }}
+                  tick={{ fontSize: 11, fill: '#94A3B8' }}
                   axisLine={false}
                   tickLine={false}
-                  width={35}
+                  width={40}
                 />
                 <Tooltip
                   contentStyle={{
@@ -273,7 +247,7 @@ export function WeightTrendCard({
                   strokeWidth={2.5}
                   fillOpacity={1}
                   fill="url(#weightGrad)"
-                  dot={{ r: 3, fill: '#10B981', strokeWidth: 1, stroke: '#FFFFFF' }}
+                  dot={{ r: chartData.length === 1 ? 6 : 3, fill: '#10B981', strokeWidth: 1, stroke: '#FFFFFF' }}
                   activeDot={{ r: 5, fill: '#059669' }}
                 />
               </AreaChart>

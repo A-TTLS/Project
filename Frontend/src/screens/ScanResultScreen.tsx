@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Switch, Pressable, Image } from 'react-native-web';
+import { View, Switch, Pressable, Image, TextInput } from 'react-native-web';
 import { useApp } from '../context/AppContext';
 import { Screen, Row, Txt, Pill, IconBox, Card, Btn, SectionHead, c } from '../ui';
 import { uploadMealImage } from '../services/mealImageUpload';
@@ -99,6 +99,8 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
   const [isCalorieFocused, setIsCalorieFocused] = useState<boolean>(false);
   const [shareSocial, setShareSocial] = useState(true);
   const [mealName, setMealName] = useState('');
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState('');
   const [selectedItemIndex, setSelectedItemIndex] = useState(0);
   const [recentMeals, setRecentMeals] = useState<MealNutritionInput[]>(() =>
     (todayMeals || []).map((m) => ({
@@ -405,24 +407,47 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
         ))}
       </Row>
 
-      <Txt s={11} w="700" color={c.dark} style={{ marginTop: 18, letterSpacing: 0.8 }}>
-        AI DETECTED · REVIEW & EDIT
+      <Txt s={12} w="700" color={c.dark} style={{ marginTop: 18 }}>
+        AI detected · Review & edit
       </Txt>
 
-      <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginVertical: 6 }}>
-        <Txt s={26} w="800" style={{ flex: 1 }}>{mealName || activeItem?.name}</Txt>
+      <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginVertical: 6, gap: 8 }}>
+        {editingName ? (
+          <TextInput
+            autoFocus
+            value={nameDraft}
+            onChangeText={setNameDraft}
+            onSubmitEditing={() => {
+              if (nameDraft.trim()) setMealName(nameDraft.trim());
+              setEditingName(false);
+            }}
+            onBlur={() => {
+              if (nameDraft.trim()) setMealName(nameDraft.trim());
+              setEditingName(false);
+            }}
+            accessibilityLabel="Food name"
+            style={{ flex: 1, minWidth: 0, height: 48, paddingHorizontal: 12, borderWidth: 1, borderColor: c.line, borderRadius: 12, fontSize: 18, fontWeight: '700', color: c.ink }}
+          />
+        ) : (
+          <Txt s={26} w="800" style={{ flex: 1, minWidth: 0 }}>{mealName || activeItem?.name}</Txt>
+        )}
         <IconBox
-          label="✎"
-          size={32}
+          label={editingName ? 'check' : 'edit'}
+          size={40}
           onPress={() => {
-            const input = prompt('Edit the detected food name:', mealName || activeItem?.name || '');
-            if (input && input.trim()) setMealName(input.trim());
+            if (editingName) {
+              if (nameDraft.trim()) setMealName(nameDraft.trim());
+              setEditingName(false);
+            } else {
+              setNameDraft(mealName || activeItem?.name || '');
+              setEditingName(true);
+            }
           }}
         />
       </Row>
 
       <View style={{ marginTop: 12, marginBottom: 6 }}>
-        <Txt s={11} w="700" color={c.dark} style={{ letterSpacing: 0.8 }}>DETECTED FOOD LABELS</Txt>
+        <Txt s={12} w="700" color={c.dark}>Detected food labels</Txt>
         <Row style={{ marginTop: 8, flexWrap: 'wrap', gap: 8 }}>
           {choices.map((item, index) => (
             <Pressable key={item.key} onPress={() => setSelectedItemIndex(index)} style={{ cursor: 'pointer' as const }}>
@@ -481,7 +506,7 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
             </Txt>
           </View>
           <View style={{ flex: 1 }}>
-            <Txt s={11} w="700" color="#94A3B8" style={{ textTransform: 'uppercase', letterSpacing: 0.6 }}>
+            <Txt s={12} w="700" color="#94A3B8">
               Tap to edit
             </Txt>
             <Txt s={11} color="#64748B">

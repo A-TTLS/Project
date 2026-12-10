@@ -13,14 +13,14 @@ interface SocialScreenProps {
 
 export default function SocialScreen({ onNavigate, initialTab = 0 }: SocialScreenProps) {
   const [activeTab, setActiveTab] = useState(initialTab);
+  // Page title comes first (inside each tab), then this switch, the same order as Trends.
+  const tabs = <Segmented items={['Following', 'Discover', 'Groups']} active={activeTab} onSelect={setActiveTab} />;
 
   return (
     <Screen tab="Social" onSelectTab={onNavigate}>
-      <Segmented items={['Following', 'Discover', 'Groups']} active={activeTab} onSelect={setActiveTab} />
-
-      {activeTab === 0 && <SocialFeedTab key="following" tab="following" />}
-      {activeTab === 1 && <SocialFeedTab key="discover" tab="discover" />}
-      {activeTab === 2 && <SquadTab />}
+      {activeTab === 0 && <SocialFeedTab key="following" tab="following" header={tabs} />}
+      {activeTab === 1 && <SocialFeedTab key="discover" tab="discover" header={tabs} />}
+      {activeTab === 2 && <SquadTab header={tabs} />}
     </Screen>
   );
 }

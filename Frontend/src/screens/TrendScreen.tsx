@@ -3,12 +3,9 @@ import { View } from 'react-native-web';
 import { useApp } from '../context/AppContext';
 import CalorieIntakeChart from '../components/CalorieIntakeChart';
 import { WeightTrendCard } from '../components/WeightTrendCard';
+import ActivityTrendCard from '../components/ActivityTrendCard';
+import { AnimatedSparkleIcon } from '../components/AnimatedIcons';
 import MealCalendar from '../components/MealCalendar';
-import {
-  collectPilotEvaluationMetrics,
-  formatPilotMetricsCsv,
-  triggerFileDownload,
-} from '../services/pilotEvaluationService';
 import { buildBmiTrendAiInsight } from '../services/bmiTrendAiService';
 
 import {
@@ -21,6 +18,8 @@ import {
   IconBox,
   Btn,
   c,
+  Icon,
+  CardHeader,
 } from '../ui';
 
 interface TrendScreenProps {
@@ -66,39 +65,6 @@ export default function TrendScreen({
     showToast,
   } = useApp();
 
-  const handleExportPilotCsv = async () => {
-    const metrics = await collectPilotEvaluationMetrics({
-      userId,
-      userName,
-      userHandle,
-      streakDays,
-      snapPoints,
-      currentWeight,
-      targetWeight,
-      bmi,
-      calorieGoal,
-      proteinGoal,
-      carbsGoal,
-      fatGoal,
-      consumedKcal,
-      burnedKcal,
-      proteinGrams,
-      carbsGrams,
-      fatsGrams,
-      waterMl,
-      stepsCount,
-      workoutMins,
-      todayMeals,
-      weightHistory,
-    });
-    const csv = formatPilotMetricsCsv(metrics);
-    triggerFileDownload(
-      `caloriesnap-pilot-metrics-${metrics.exportedAt.slice(0, 10)}.csv`,
-      csv,
-      'text/csv;charset=utf-8;'
-    );
-    showToast('📊 Pilot evaluation metrics exported (CSV)');
-  };
 
   const mappedWeightLogs = (weightHistory || []).map((w) => ({
     id: w.id,
@@ -174,61 +140,26 @@ export default function TrendScreen({
           {/* BMI TREND AI SUGGESTION (SCRUM-77) */}
           <Card
             style={{
-              marginTop: 14,
-              padding: 16,
-              borderRadius: 20,
+              marginBottom: 16,
               gap: 10,
             }}
           >
-            {/* Card Top Row */}
-            <Row
-              style={{
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: 8,
-                flexWrap: 'wrap',
-              }}
-            >
-              <Row style={{ alignItems: 'center', gap: 8 }}>
-                <View
-                  style={{
-                    width: 30,
-                    height: 30,
-                    borderRadius: 15,
-                    backgroundColor: '#FEF9C3',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Txt s={13} w="800" color={c.ink}>
-                    ✦
-                  </Txt>
-                </View>
-                <View>
-                  <Txt s={14} w="800" color={c.ink}>
-                    BMI Trend AI Suggestion
-                  </Txt>
-                  <Txt s={10} w="600" color={c.mute}>
-                    Smart trend read · May make mistakes
-                  </Txt>
-                </View>
-              </Row>
-
-              {bmi ? (
-                <View
-                  style={{
-                    paddingHorizontal: 10,
-                    paddingVertical: 4,
-                    borderRadius: 999,
-                    backgroundColor: badgePalette.bg,
-                  }}
-                >
-                  <Txt s={11} w="800" color={badgePalette.text}>
-                    BMI {bmi.toFixed(1)} · {bmiAiInsight.category}
-                  </Txt>
-                </View>
-              ) : null}
-            </Row>
+            <CardHeader icon={<AnimatedSparkleIcon />} title="BMI Trend AI Suggestion" sub="Smart trend read · May make mistakes" />
+            {bmi ? (
+              <View
+                style={{
+                  alignSelf: 'flex-start',
+                  paddingHorizontal: 10,
+                  paddingVertical: 4,
+                  borderRadius: 999,
+                  backgroundColor: badgePalette.bg,
+                }}
+              >
+                <Txt s={11} w="800" color={badgePalette.text}>
+                  BMI {bmi.toFixed(1)} · {bmiAiInsight.category}
+                </Txt>
+              </View>
+            ) : null}
 
             {/* Trend Headline */}
             <Txt s={13} w="700" color={c.ink}>
@@ -262,50 +193,10 @@ export default function TrendScreen({
             </View>
           </Card>
 
-          {/* WATER + STEPS */}
-          <Row style={{ marginTop: 16 }}>
-            <Card bg={c.blue} style={{ flex: 1, marginRight: 6 }}>
-              <Txt s={26} w="800">
-                {(waterMl / 1000).toFixed(1)}L
-              </Txt>
-              <Txt s={11} color={c.mute}>
-                Daily average water
-              </Txt>
-            </Card>
+          {/* WATER + STEPS: full trend charts, same layout as Calorie intake */}
+          <ActivityTrendCard metric="water" />
+          <ActivityTrendCard metric="steps" />
 
-            <Card bg={c.green} style={{ flex: 1, marginLeft: 6 }}>
-              <Txt s={26} w="800">
-                {stepsCount.toLocaleString()}
-              </Txt>
-              <Txt s={11} color={c.mute}>
-                Daily average steps
-              </Txt>
-            </Card>
-          </Row>
-
-          <Card style={{ marginTop: 16 }}>
-            <Row
-              style={{
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: 10,
-              }}
-            >
-              <View style={{ flex: 1 }}>
-                <Txt s={14} w="800">
-                  Pilot Evaluation Metrics
-                </Txt>
-                <Txt s={11} color={c.mute}>
-                  Export adherence, engagement & daily nutrition summary as CSV.
-                </Txt>
-              </View>
-              <Btn bg={c.yellow} onPress={handleExportPilotCsv}>
-                <Txt s={12} w="800">
-                  Export CSV
-                </Txt>
-              </Btn>
-            </Row>
-          </Card>
         </>
       )}
 

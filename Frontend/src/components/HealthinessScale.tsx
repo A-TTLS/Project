@@ -45,11 +45,11 @@ export function HealthinessScale({ healthiness, meal, compact = false }: Healthi
           style={{
             backgroundColor: result.bg,
             borderRadius: 999,
-            paddingHorizontal: 7,
-            paddingVertical: 1.5,
+            paddingHorizontal: 8,
+            paddingVertical: 2,
           }}
         >
-          <Txt s={10} w="700" color={result.color}>
+          <Txt s={11} w="700" color={result.color}>
             Healthiness {result.score}/10 · {result.label}
           </Txt>
         </View>
@@ -60,8 +60,8 @@ export function HealthinessScale({ healthiness, meal, compact = false }: Healthi
   return (
     <View style={{ marginTop: 10 }}>
       <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-        <Txt s={11} w="700" color="#475569" style={{ letterSpacing: 0.4 }}>
-          HEALTHINESS SCALE
+        <Txt s={12} w="700" color="#475569">
+          Healthiness scale
         </Txt>
         <View
           style={{
@@ -96,9 +96,9 @@ export function HealthinessScale({ healthiness, meal, compact = false }: Healthi
           );
         })}
       </Row>
-      <Row style={{ justifyContent: 'space-between', marginTop: 3 }}>
-        <Txt s={10} color={c.mute}>Less healthy</Txt>
-        <Txt s={10} color={c.mute}>Very healthy</Txt>
+      <Row style={{ justifyContent: 'space-between', marginTop: 4 }}>
+        <Txt s={11} color={c.mute}>Less healthy</Txt>
+        <Txt s={11} color={c.mute}>Very healthy</Txt>
       </Row>
     </View>
   );

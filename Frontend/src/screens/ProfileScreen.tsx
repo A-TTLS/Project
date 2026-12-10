@@ -22,6 +22,7 @@ import {
   SectionHead,
   Icon,
   c,
+  ModalOverlay,
 } from '../ui';
 import StreakCard from '@/components/StreakCard';
 
@@ -126,11 +127,11 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
     if (format === 'csv') {
       const csv = formatPilotMetricsCsv(pilotMetrics);
       triggerFileDownload(`caloriesnap-pilot-metrics-${dateSlug}.csv`, csv, 'text/csv;charset=utf-8;');
-      showToast('📊 Pilot evaluation metrics exported (CSV)');
+      showToast('Pilot evaluation metrics exported (CSV)');
     } else {
       const json = JSON.stringify(pilotMetrics, null, 2);
       triggerFileDownload(`caloriesnap-pilot-metrics-${dateSlug}.json`, json, 'application/json');
-      showToast('📊 Pilot evaluation metrics exported (JSON)');
+      showToast('Pilot evaluation metrics exported (JSON)');
     }
   };
 
@@ -176,7 +177,7 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
     setIsUploadingAvatar(true);
     const res = await uploadAvatar(file);
     setIsUploadingAvatar(false);
-    showToast(res.success ? '📸 Profile photo updated' : `⚠️ ${res.error}`);
+    showToast(res.success ? 'Profile photo updated' : res.error || 'Could not update photo');
   };
 
   // Change Password Form
@@ -211,7 +212,7 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
   const handleCopyEmail = () => {
     if (navigator.clipboard) {
       navigator.clipboard.writeText(userEmail);
-      showToast('📋 Email copied to clipboard!');
+      showToast('Email copied to clipboard!');
     } else {
       showToast(userEmail);
     }
@@ -248,7 +249,7 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
       setPasswordError(res.error || 'Could not update your password.');
       return;
     }
-    showToast('🔒 Password updated');
+    showToast('Password updated');
     setShowPasswordModal(false);
     setOldPassword('');
     setNewPassword('');
@@ -265,10 +266,11 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
       <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <View style={{ flex: 1, minWidth: 0, paddingRight: 8 }}>
           <Txt s={12} color={c.mute}>Account & Health</Txt>
-          <Txt s={24} w="800">Your Profile</Txt>
+          <Txt s={26} w="800">Your Profile</Txt>
         </View>
         <Row style={{ gap: 8 }}>
           <IconBox
+            size={40}
             label="settings"
             onPress={() => setShowSettingsModal(true)}
           />
@@ -276,7 +278,7 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
       </Row>
 
       {/* Profile Overview Header Card */}
-      <Card style={{ alignItems: 'center', paddingVertical: 22, marginBottom: 14 }}>
+      <Card style={{ alignItems: 'center', paddingVertical: 22, marginBottom: 16 }}>
         <View style={{ position: 'relative' }}>
           <Avatar size={88} label={userName.charAt(0)} uri={avatarUrl} />
           <input
@@ -296,16 +298,16 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
               bottom: 0,
               right: 0,
               backgroundColor: c.ink,
-              width: 28,
-              height: 28,
-              borderRadius: 14,
+              width: 34,
+              height: 34,
+              borderRadius: 17,
               alignItems: 'center',
               justifyContent: 'center',
               borderWidth: 2,
               borderColor: '#fff',
             }}
           >
-            <Icon name="camera" size={14} color="#fff" />
+            <Icon name="camera" size={16} color="#fff" />
           </Pressable>
         </View>
 
@@ -317,12 +319,12 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
         </Txt>
 
         <Row style={{ gap: 8, marginTop: 4, flexWrap: 'wrap', justifyContent: 'center' }}>
-          <Pressable onPress={() => onNavigate('Rewards')}>
-            <Pill active bg={c.yellow}>🔥 {shownStreak}-Day Streak</Pill>
-          </Pressable>
-          <Pressable onPress={() => onNavigate('Rewards')}>
-            <Pill bg={c.blue}>🎁 {shownPoints.toLocaleString()} SnapPoints</Pill>
-          </Pressable>
+          <Pill active bg={c.yellow} icon="flame" onPress={() => onNavigate('Rewards')}>
+            {shownStreak}-day streak
+          </Pill>
+          <Pill bg={c.blue} icon="gift" onPress={() => onNavigate('Rewards')}>
+            {shownPoints.toLocaleString()} SnapPoints
+          </Pill>
         </Row>
 
         {/* Social Network Counters */}
@@ -341,23 +343,20 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
 
         {/* Action Button */}
         <Row style={{ width: '100%', gap: 10, marginTop: 16 }}>
-          <Btn bg={c.bg} onPress={openEditModal} style={{ flex: 1, height: 42, borderRadius: 12 }}>
+          <Btn bg={c.bg} onPress={openEditModal} style={{ flex: 1, height: 44 }}>
             <Row style={{ gap: 6, justifyContent: 'center' }}>
               <Icon name="edit" size={14} color={c.ink} />
               <Txt s={13} w="700">Edit Profile & Bio</Txt>
             </Row>
           </Btn>
-          <Btn bg={c.bg} onPress={() => setShowSettingsModal(true)} style={{ width: 44, height: 42, borderRadius: 12, paddingHorizontal: 0 }}>
-            <Icon name="settings" size={16} color={c.ink} />
-          </Btn>
         </Row>
       </Card>
       <StreakCard/>
       {/* Health & Body Metrics Card */}
-      <Card style={{ marginBottom: 14 }}>
+      <Card style={{ marginBottom: 16 }}>
         <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <Txt w="800">Body Stats & Targets</Txt>
-          <Pressable onPress={openEditModal}>
+          <Txt s={16} w="800">Body stats & targets</Txt>
+          <Pressable onPress={openEditModal} style={{ minHeight: 40, minWidth: 64, alignItems: 'flex-end', justifyContent: 'center' }}>
             <Txt s={12} color={c.mute} w="600">Update ›</Txt>
           </Pressable>
         </Row>
@@ -389,17 +388,17 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
       </Card>
 
       {/* Gamification & Vouchers Card */}
-      <Card bg={c.yellow} style={{ marginBottom: 14 }}>
+      <Card bg={c.yellow} style={{ marginBottom: 16 }}>
         <Row style={{ justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Txt s={11} color="#665200" w="700">CAMPUS REWARDS</Txt>
+            <Txt s={12} color="#665200" w="700">Campus rewards</Txt>
             <Txt s={16} w="800">Little wins. Real treats.</Txt>
           </View>
           <IconBox size={32} label="wallet" onPress={() => onNavigate('Rewards')} />
         </Row>
 
         <Txt s={28} w="800" style={{ marginVertical: 8 }}>
-          {shownPoints.toLocaleString()} <Txt s={16} w="600">pts</Txt>
+          {shownPoints.toLocaleString()} <Txt s={16} w="600">SnapPoints</Txt>
         </Txt>
 
         <Card style={{ marginBottom: 12, padding: 12 }}>
@@ -422,11 +421,11 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
 
       {/* Main Settings Menu (RiceCal Inspired) */}
       <SectionHead title="Settings & Preferences" />
-      <Card style={{ padding: 0, overflow: 'hidden', marginBottom: 24 }}>
+      <Card style={{ padding: 0, overflow: 'hidden', marginBottom: 16 }}>
         {[
           { label: 'Account & Security', icon: 'lock', desc: userEmail, action: () => setShowSettingsModal(true) },
-          { label: 'Nutrition & Macro Targets', icon: 'target', desc: `${calorieGoal} kcal · ${proteinGoal}g P · ${isCustomTarget ? 'Custom' : 'Calculated'}`, action: () => setShowTargetsModal(true) },
-          { label: 'Connected Health Apps', icon: 'smartphone', desc: 'Apple Health / Health Connect', action: () => showToast('📱 Connected Devices: CalorieSnap Health Sync') },
+          { label: 'Nutrition & Macro Targets', icon: 'target', desc: `${calorieGoal.toLocaleString()} kcal · ${proteinGoal}g P · ${isCustomTarget ? 'Custom' : 'Calculated'}`, action: () => setShowTargetsModal(true) },
+          { label: 'Connected Health Apps', icon: 'smartphone', desc: 'Apple Health / Health Connect', action: () => showToast('Connected Devices: CalorieSnap Health Sync') },
           { label: 'Privacy & Group Circles', icon: 'shield', desc: isPrivateProfile ? 'Private' : 'Public', action: () => setShowSettingsModal(true) },
           { label: 'Vouchers & My Wallet', icon: 'gift', desc: 'Active student discounts', action: () => onNavigate('Rewards') },
           { label: 'Export My Card to Other Apps', icon: 'share', desc: 'Share PNG progress card to WhatsApp, X, Telegram', action: () => setShowExportCardModal(true) },
@@ -481,7 +480,7 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
 
       {/* Edit Profile & Bio Modal */}
       {isEditing && (
-        <View style={{ position: 'fixed' as any, top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'center', alignItems: 'center', padding: 16, zIndex: 999 }}>
+        <ModalOverlay visible>
           <View style={{ width: '100%', maxWidth: 440, maxHeight: '90vh', backgroundColor: c.card, borderRadius: 24, padding: 22, overflow: 'hidden' }}>
             <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
               <Txt s={18} w="800">Edit Profile</Txt>
@@ -571,12 +570,12 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
               </Btn>
             </ScrollView>
           </View>
-        </View>
+        </ModalOverlay>
       )}
 
       {/* Comprehensive Settings Modal */}
       {showSettingsModal && (
-        <View style={{ position: 'fixed' as any, top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'center', alignItems: 'center', padding: 16, zIndex: 999 }}>
+        <ModalOverlay visible>
           <View style={{ width: '100%', maxWidth: 440, maxHeight: '90vh', backgroundColor: c.card, borderRadius: 24, padding: 22, overflow: 'hidden' }}>
             <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
               <Txt s={18} w="800">Account & Settings</Txt>
@@ -588,7 +587,7 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 16, paddingBottom: 10 }}>
               {/* Account info card */}
               <View style={{ backgroundColor: c.bg, borderRadius: 16, padding: 14 }}>
-                <Txt s={11} color={c.mute} w="700">SIGNED IN AS</Txt>
+                <Txt s={12} color={c.mute} w="700">Signed in as</Txt>
                 <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
                   <Txt s={14} w="700">{userEmail}</Txt>
                   <Pressable onPress={handleCopyEmail} style={{ padding: 6, backgroundColor: '#fff', borderRadius: 8 }}>
@@ -703,12 +702,12 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
               </View>
             </ScrollView>
           </View>
-        </View>
+        </ModalOverlay>
       )}
 
       {/* Change Password Modal */}
       {showPasswordModal && (
-        <View style={{ position: 'fixed' as any, top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'center', alignItems: 'center', padding: 16, zIndex: 1000 }}>
+        <ModalOverlay visible>
           <View style={{ width: '100%', maxWidth: 400, backgroundColor: c.card, borderRadius: 24, padding: 22, gap: 14 }}>
             <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
               <Txt s={18} w="800">Change Password</Txt>
@@ -759,12 +758,12 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
               {isChangingPassword ? 'Updating...' : 'Update Password'}
             </Btn>
           </View>
-        </View>
+        </ModalOverlay>
       )}
 
       {/* Delete Account Modal (RiceCal standard) */}
       {showDeleteModal && (
-        <View style={{ position: 'fixed' as any, top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', alignItems: 'center', padding: 16, zIndex: 1000 }}>
+        <ModalOverlay visible>
           <View style={{ width: '100%', maxWidth: 400, backgroundColor: c.card, borderRadius: 24, padding: 22, gap: 14 }}>
             <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
               <Txt s={18} w="800" color="#DC2626">Delete Account</Txt>
@@ -810,25 +809,12 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
             </Btn>
             {deleteError ? <Txt s={12} color="#DC2626">{deleteError}</Txt> : null}
           </View>
-        </View>
+        </ModalOverlay>
       )}
 
       {/* Export Pilot Evaluation Metrics Modal */}
       {showExportModal && (
-        <View
-          style={{
-            position: 'fixed' as any,
-            top: 0,
-            bottom: 0,
-            left: 0,
-            right: 0,
-            backgroundColor: 'rgba(0,0,0,0.65)',
-            justifyContent: 'center',
-            alignItems: 'center',
-            padding: 16,
-            zIndex: 999,
-          }}
-        >
+        <ModalOverlay visible>
           <View style={{ width: '100%', maxWidth: 420, backgroundColor: c.card, borderRadius: 24, padding: 22, gap: 14 }}>
             <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
               <Txt s={18} w="800">Export Pilot Evaluation Metrics</Txt>
@@ -879,7 +865,7 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
               </>
             )}
           </View>
-        </View>
+        </ModalOverlay>
       )}
       <ExportCardModal visible={showExportCardModal} onClose={() => setShowExportCardModal(false)} />
     </Screen>

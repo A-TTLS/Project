@@ -109,3 +109,30 @@ export function calculateTargetsFromProfile(p: TargetProfile): DailyTargets {
     fat: res.fatGrams,
   };
 }
+
+/** Calories per gram of each macro. */
+export const KCAL_PER_GRAM = { protein: 4, carbs: 4, fat: 9 } as const;
+
+export type MacroKey = keyof typeof KCAL_PER_GRAM;
+export type MacroShares = Record<MacroKey, number>;
+
+/** Share of calories that each macro provides (adds up to 1). Falls back to 20/50/30. */
+export function macroShares(t: Pick<DailyTargets, MacroKey>): MacroShares {
+  const total = macroKcal(t);
+  if (!(total > 0)) return { protein: 0.2, carbs: 0.5, fat: 0.3 };
+  return {
+    protein: (t.protein * KCAL_PER_GRAM.protein) / total,
+    carbs: (t.carbs * KCAL_PER_GRAM.carbs) / total,
+    fat: (t.fat * KCAL_PER_GRAM.fat) / total,
+  };
+}
+
+/** Grams of each macro for a calorie target, keeping the given split and the safe gram limits. */
+export function macrosForKcal(kcal: number, shares: MacroShares): Pick<DailyTargets, MacroKey> {
+  const grams = (key: MacroKey) => {
+    const g = Math.round((kcal * shares[key]) / KCAL_PER_GRAM[key]);
+    const { min, max } = MACRO_BOUNDS[key];
+    return Math.min(max, Math.max(min, g));
+  };
+  return { protein: grams('protein'), carbs: grams('carbs'), fat: grams('fat') };
+}

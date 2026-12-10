@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Pressable, TextInput, useWindowDimensions } from 'react-native-web';
 import { Card, Row, Txt, Btn, Icon, ModalOverlay, c } from '../ui';
+import { AnimatedRunnerIcon } from './AnimatedIcons';
 
 interface StepCounterCardProps {
   stepsCount: number;
@@ -10,72 +11,6 @@ interface StepCounterCardProps {
   onUpdateSteps: (newSteps: number) => Promise<void> | void;
 }
 
-/**
- * Animated Vector Runner SVG
- * Smoothly animates arms, legs, bounce, and speed lines.
- */
-function AnimatedRunnerIcon({ active }: { active: boolean }) {
-  return (
-    <View
-      style={{
-        width: 34,
-        height: 34,
-        borderRadius: 12,
-        backgroundColor: '#DCFCE7',
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 1,
-        borderColor: '#BBF7D0',
-        flexShrink: 0,
-      }}
-    >
-      <svg
-        width="24"
-        height="24"
-        viewBox="0 0 24 24"
-        fill="none"
-        className="cs-runner-bob"
-        style={{
-          animationDuration: active ? '0.6s' : '1.15s',
-          overflow: 'visible',
-        }}
-      >
-        <line
-          x1="1.5"
-          y1="9.5"
-          x2="6"
-          y2="9.5"
-          stroke="#22C55E"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          strokeDasharray="3 3"
-          className="cs-runner-trail"
-        />
-        <line
-          x1="2.5"
-          y1="13"
-          x2="7"
-          y2="13"
-          stroke="#4ADE80"
-          strokeWidth="1.4"
-          strokeLinecap="round"
-          strokeDasharray="3 3"
-          className="cs-runner-trail"
-        />
-        <circle cx="14.5" cy="5.5" r="2.2" fill="#15803D" />
-        <path d="M13.5 8 L12 13.5" stroke="#15803D" strokeWidth="2.3" strokeLinecap="round" />
-        <g className="cs-runner-stride-b" style={{ animationDuration: active ? '0.6s' : '1.15s' }}>
-          <path d="M12 13.5 L8.5 16.5 L6.5 20.5" stroke="#16A34A" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M13 9 L16.5 11.2 L18.2 9.5" stroke="#16A34A" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
-        </g>
-        <g className="cs-runner-stride-a" style={{ animationDuration: active ? '0.6s' : '1.15s' }}>
-          <path d="M12 13.5 L15.5 16 L16 20.5" stroke="#15803D" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M13 9 L9.8 11 L8 12.8" stroke="#16A34A" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
-        </g>
-      </svg>
-    </View>
-  );
-}
 
 export function StepCounterCard({
   stepsCount,
@@ -147,16 +82,20 @@ export function StepCounterCard({
           minWidth: 0,
           padding: isCompactPhone ? 12 : 14,
           justifyContent: 'space-between',
+          // Same treatment as Weight / Water / Workout: a soft tint of the tile's own colour.
+          backgroundColor: '#F0FDF4',
+          borderWidth: 1,
+          borderColor: '#BBF7D0',
         }}
       >
         <View>
           {/* Header with Animated Runner SVG */}
-          <Row style={{ justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            <Row style={{ alignItems: 'center', gap: 7, minWidth: 0 }}>
-              <AnimatedRunnerIcon active={stepsCount > 0 || workoutMins > 0} />
-              <Txt s={13} w="700" color="#14532D">Steps</Txt>
-            </Row>
-            <Txt s={10} w="600" color={c.mute}>Goal {goalSteps.toLocaleString()}</Txt>
+          <Row style={{ alignItems: 'center', gap: 8, minWidth: 0 }}>
+            <AnimatedRunnerIcon active={stepsCount > 0 || workoutMins > 0} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Txt s={14} w="800" color="#14532D">Steps</Txt>
+              <Txt s={11} w="600" color="#15803D" numberOfLines={1}>Goal {goalSteps.toLocaleString()}</Txt>
+            </View>
           </Row>
 
           {/* Main Stats and Progress Ring */}
@@ -170,8 +109,8 @@ export function StepCounterCard({
               </Txt>
             </View>
 
-            <View style={{ width: 42, height: 42, position: 'relative', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <svg width="42" height="42" viewBox="0 0 44 44">
+            <View style={{ width: 46, height: 46, position: 'relative', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <svg width="46" height="46" viewBox="0 0 44 44">
                 <circle
                   cx="22"
                   cy="22"
@@ -231,37 +170,37 @@ export function StepCounterCard({
               onPress={() => handleQuickAdd(500)}
               style={({ pressed }: { pressed: boolean }) => ({
                 flex: 1,
+                minHeight: 38,
                 paddingVertical: 7,
                 paddingHorizontal: 4,
                 borderRadius: 10,
-                backgroundColor: '#DCFCE7',
+                backgroundColor: '#FFFFFF',
                 borderWidth: 1,
                 borderColor: '#BBF7D0',
                 alignItems: 'center',
                 justifyContent: 'center',
-                opacity: pressed ? 0.75 : 1,
                 cursor: 'pointer' as any,
               })}
             >
-              <Txt s={11} w="700" color="#166534">+500 steps</Txt>
+              <Txt s={11} w="700" color="#166534">+500</Txt>
             </Pressable>
             <Pressable
               onPress={() => handleQuickAdd(1000)}
               style={({ pressed }: { pressed: boolean }) => ({
                 flex: 1,
+                minHeight: 38,
                 paddingVertical: 7,
                 paddingHorizontal: 4,
                 borderRadius: 10,
-                backgroundColor: '#BBF7D0',
+                backgroundColor: '#FFFFFF',
                 borderWidth: 1,
-                borderColor: '#86EFAC',
+                borderColor: '#BBF7D0',
                 alignItems: 'center',
                 justifyContent: 'center',
-                opacity: pressed ? 0.75 : 1,
                 cursor: 'pointer' as any,
               })}
             >
-              <Txt s={11} w="700" color="#166534">+1k steps</Txt>
+              <Txt s={11} w="700" color="#166534">+1,000</Txt>
             </Pressable>
           </Row>
 
@@ -269,18 +208,18 @@ export function StepCounterCard({
             onPress={handleOpenModal}
             style={({ pressed }: { pressed: boolean }) => ({
               width: '100%',
-              paddingVertical: 7,
+              minHeight: 38,
+                paddingVertical: 7,
               borderRadius: 10,
-              backgroundColor: c.bg,
+              backgroundColor: '#FFFFFF',
               borderWidth: 1,
-              borderColor: '#E5E7EB',
+              borderColor: '#BBF7D0',
               alignItems: 'center',
               justifyContent: 'center',
-              opacity: pressed ? 0.75 : 1,
               cursor: 'pointer' as any,
             })}
           >
-            <Txt s={11} w="700" color={c.ink}>Edit Steps ›</Txt>
+            <Txt s={11} w="700" color="#166534">Edit Steps ›</Txt>
           </Pressable>
         </View>
       </Card>
@@ -353,7 +292,8 @@ export function StepCounterCard({
                   style={{
                     flex: 1,
                     minWidth: 64,
-                    paddingVertical: 7,
+                    minHeight: 38,
+                paddingVertical: 7,
                     borderRadius: 8,
                     backgroundColor: parsedInputSteps === preset ? c.ink : c.bg,
                     alignItems: 'center',

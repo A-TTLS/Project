@@ -74,7 +74,7 @@ export default function Navbar({ currentPage, onNavigate }: NavbarProps) {
             onPress={() => onNavigate("login")}
             style={({ pressed }: { pressed: boolean }) => [
               styles.signInBtn,
-              isCompact && { paddingVertical: 7, paddingHorizontal: 11 },
+              isCompact && { paddingVertical: 10, paddingHorizontal: 12 },
               currentPage === "login" && styles.btnSelected,
               pressed && styles.pressed,
             ]}
@@ -87,7 +87,7 @@ export default function Navbar({ currentPage, onNavigate }: NavbarProps) {
             onPress={() => onNavigate("register")}
             style={({ pressed }: { pressed: boolean }) => [
               styles.getStartedBtn,
-              isCompact && { paddingVertical: 7, paddingHorizontal: 12 },
+              isCompact && { paddingVertical: 10, paddingHorizontal: 14 },
               currentPage === "register" && styles.btnSelected,
               pressed && styles.pressed,
             ]}

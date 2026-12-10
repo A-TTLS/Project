@@ -3,7 +3,7 @@ import { View, Pressable, ScrollView } from 'react-native-web';
 import { useApp } from '../context/AppContext';
 import { useQuickRelog, type QuickRelogState } from '../hooks/useQuickRelog';
 import { categoryForNow, type QuickFood } from '../services/favouritesService';
-import { Row, Txt, Pill, c } from '../ui';
+import { Row, Txt, Pill, c, Icon } from '../ui';
 
 // Member 5 · SCRUM-16 Re-log from recent foods and favourites.
 // Home → "Log again": tap a food to log it again now; tap ☆ to save it as a favourite.
@@ -41,7 +41,7 @@ export default function QuickRelog({ quick: shared }: { quick?: QuickRelogState 
 
   const star = async (food: QuickFood) => {
     const res = await quick.toggleFavourite(food);
-    showToast(res.success ? `⭐ ${res.message}` : `⚠️ ${res.message}`);
+    showToast(res.message);
   };
 
   return (
@@ -51,11 +51,11 @@ export default function QuickRelog({ quick: shared }: { quick?: QuickRelogState 
           Log again
         </Txt>
         <Row style={{ gap: 6 }}>
-          <Pill active={tab === 'recent'} onPress={() => setTab('recent')}>
-            🕘 Recent
+          <Pill icon="clock" active={tab === 'recent'} onPress={() => setTab('recent')}>
+            Recent
           </Pill>
-          <Pill active={tab === 'favourites'} onPress={() => setTab('favourites')}>
-            ⭐ Favourites{quick.favourites.length ? ` (${quick.favourites.length})` : ''}
+          <Pill icon="star" active={tab === 'favourites'} onPress={() => setTab('favourites')}>
+            Favourites{quick.favourites.length ? ` (${quick.favourites.length})` : ''}
           </Pill>
         </Row>
       </Row>
@@ -75,7 +75,7 @@ export default function QuickRelog({ quick: shared }: { quick?: QuickRelogState 
               ? 'Loading…'
               : tab === 'recent'
                 ? 'Foods you log will appear here so you can log them again in one tap.'
-                : 'Tap ☆ on a recent food or a logged meal to keep it here.'}
+                : 'Tap the star on a recent food or a logged meal to keep it here.'}
           </Txt>
         </View>
       ) : (
@@ -102,11 +102,9 @@ export default function QuickRelog({ quick: shared }: { quick?: QuickRelogState 
                   <Pressable
                     accessibilityLabel={fav ? `Remove ${food.name} from favourites` : `Add ${food.name} to favourites`}
                     onPress={() => void star(food)}
-                    hitSlop={8}
+                    style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center', marginRight: -8 }}
                   >
-                    <Txt s={16} color={fav ? '#E0A100' : c.mute}>
-                      {fav ? '★' : '☆'}
-                    </Txt>
+                    <Icon name={fav ? 'starFill' : 'star'} size={18} color={fav ? '#E0A100' : c.mute} />
                   </Pressable>
                 </Row>
                 <Txt s={11} color={c.mute} style={{ marginTop: 2 }}>

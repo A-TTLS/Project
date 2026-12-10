@@ -212,8 +212,8 @@ export const authService = {
         activity_level: activity,
         daily_calorie_target: targets?.kcal || 1850,
         target_protein_g: targets?.protein || 90,
-        target_carbs_g: targets?.carbs || 180,
-        target_fat_g: targets?.fat || 50,
+        target_carbs_g: targets?.carbs || 230,
+        target_fat_g: targets?.fat || 62,
       };
       localStorage.setItem('caloriesnap_onboarding_data', JSON.stringify(cached));
     } catch {}
@@ -234,8 +234,8 @@ export const authService = {
             activity_level: activity,
             daily_calorie_target: targets?.kcal || 1850,
             target_protein_g: targets?.protein || 90,
-            target_carbs_g: targets?.carbs || 180,
-            target_fat_g: targets?.fat || 50,
+            target_carbs_g: targets?.carbs || 230,
+            target_fat_g: targets?.fat || 62,
             updated_at: new Date().toISOString(),
           });
           if (error) {
