@@ -20,6 +20,7 @@ import {
   c,
 } from '../ui';
 import QuickRelog from '../components/QuickRelog';
+import { TargetsModal } from '../components/TargetsModal';
 import { useQuickRelog } from '../hooks/useQuickRelog';
 
 interface HomeScreenProps {
@@ -373,7 +374,12 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
     setEditingMeal,
     setCapturedMeal,
     showToast,
+    avatarUrl,
+    preferences,
   } = useApp();
+
+  // SCRUM-73: open the targets editor straight from the calorie card
+  const [showTargetsModal, setShowTargetsModal] = useState(false);
 
   // Member 5 · SCRUM-16: shared by the "Log again" row and the ☆ on each logged meal
   const quick = useQuickRelog(todayMeals as any);
@@ -605,8 +611,11 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
   const safeGoal = Math.max(1, Number(calorieGoal) || 2000);
   const safeConsumed = Math.max(0, Number(consumedKcal) || 0);
   const safeBurned = Math.max(0, displayBurnedKcal);
-  const remainingKcal = Math.max(0, Math.round(safeGoal - safeConsumed + safeBurned));
-  const progressPct = Math.min(100, Math.round((safeConsumed / safeGoal) * 100));
+  // Calories burned add to today's budget, so %, ring and "left" all use the same number
+  const dailyBudget = safeGoal + safeBurned;
+  const remainingKcal = Math.max(0, Math.round(dailyBudget - safeConsumed));
+  const overKcal = Math.max(0, Math.round(safeConsumed - dailyBudget));
+  const progressPct = Math.round((safeConsumed / dailyBudget) * 100);
 
   const safeCurrentWeight = Number(currentWeight) || 0;
   const safeTargetWeight = Number(targetWeight) || 0;
@@ -629,6 +638,15 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
     const parsedKcal = mealKcal.trim() === '' ? NaN : Number(mealKcal);
     if (!mealName.trim() || !Number.isFinite(parsedKcal) || parsedKcal < 0) {
       showToast('⚠️ Please select or enter a meal name and calories (0 or more)');
+      return;
+    }
+    if (parsedKcal > 5000) {
+      showToast('⚠️ Calories for one meal must be 5,000 kcal or less');
+      return;
+    }
+    const macroValues = [mealProtein, mealCarbs, mealFat].map((v) => (v.trim() === '' ? 0 : Number(v)));
+    if (macroValues.some((v) => !Number.isFinite(v) || v < 0 || v > 500)) {
+      showToast('⚠️ Protein, carbs and fat must each be between 0 and 500 g');
       return;
     }
 
@@ -662,13 +680,13 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
     <Screen
       tab="Home"
       onSelectTab={onNavigate}
-      hideTabBar={showAddMealModal || showWorkoutModal || showWeightModal || showStepsModal || !!mealToDelete}
+      hideTabBar={showAddMealModal || showWorkoutModal || showWeightModal || showStepsModal || showTargetsModal || !!mealToDelete}
     >
       {/* Top Header */}
       <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <Row style={{ alignItems: 'center' }}>
           <Pressable onPress={() => onNavigate('Profile')}>
-            <Avatar size={46} label={userName.charAt(0)} />
+            <Avatar size={46} label={userName.charAt(0)} uri={avatarUrl} />
           </Pressable>
           <View style={{ marginLeft: 12 }}>
             <Txt s={11} color={c.mute}>{todayFormatted}</Txt>
@@ -705,7 +723,10 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
         <Row style={{ alignSelf: 'stretch', justifyContent: 'space-between', alignItems: 'center' }}>
           <View>
             <Txt s={12} color="#40718A" w="700">DAILY CALORIE BUDGET</Txt>
-            <Txt s={18} w="800">{progressPct}% of Goal</Txt>
+            <Txt s={18} w="800">{progressPct}% of budget</Txt>
+            <Pressable onPress={() => setShowTargetsModal(true)} accessibilityRole="button" accessibilityLabel="Edit daily target">
+              <Txt s={12} w="700" color="#0369A1">Edit target ›</Txt>
+            </Pressable>
           </View>
           <Pressable
             onPress={() => onNavigate('Scan')}
@@ -730,16 +751,23 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
             size={190}
             strokeWidth={14}
             consumed={safeConsumed}
-            goal={safeGoal}
+            goal={dailyBudget}
             trackColor="#E0F2FE"
             progressColor="#0284C7"
           >
             <View style={{ alignItems: 'center' }}>
               <Txt s={38} w="800">{safeConsumed.toLocaleString()}</Txt>
-              <Txt s={12} color={c.mute}>/ {safeGoal.toLocaleString()} kcal</Txt>
-              <View style={{ marginTop: 6, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 8, backgroundColor: '#E0F2FE' }}>
-                <Txt s={10} w="700" color="#0369A1">
-                  {remainingKcal > 0 ? `${remainingKcal.toLocaleString()} kcal left` : 'Goal achieved! 🎉'}
+              <Txt s={12} color={c.mute}>/ {dailyBudget.toLocaleString()} kcal</Txt>
+              {safeBurned > 0 && (
+                <Txt s={10} color={c.mute}>{safeGoal.toLocaleString()} target + {safeBurned} burned</Txt>
+              )}
+              <View style={{ marginTop: 6, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 8, backgroundColor: overKcal > 0 ? '#FEE2E2' : '#E0F2FE' }}>
+                <Txt s={10} w="700" color={overKcal > 0 ? '#B91C1C' : '#0369A1'}>
+                  {overKcal > 0
+                    ? `${overKcal.toLocaleString()} kcal over`
+                    : remainingKcal > 0
+                      ? `${remainingKcal.toLocaleString()} kcal left`
+                      : 'Right on target 🎯'}
                 </Txt>
               </View>
             </View>
@@ -758,8 +786,8 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
           </View>
           <View style={{ height: 28, width: 1, backgroundColor: '#C4E4F3' }} />
           <View style={{ alignItems: 'center' }}>
-            <Txt s={11} color="#527D93">Remaining</Txt>
-            <Txt s={15} w="800">{remainingKcal} kcal</Txt>
+            <Txt s={11} color="#527D93">{overKcal > 0 ? 'Over' : 'Remaining'}</Txt>
+            <Txt s={15} w="800" color={overKcal > 0 ? '#B91C1C' : c.ink}>{overKcal > 0 ? overKcal : remainingKcal} kcal</Txt>
           </View>
         </Row>
       </Card>
@@ -1002,7 +1030,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
           <View style={{ flex: 1, minWidth: 0 }}>
             <WaterIntakeCard
               waterMl={waterMl}
-              targetMl={2000}
+              targetMl={preferences.waterGoalMl}
               onAddWater={addWater}
             />
           </View>
@@ -1014,7 +1042,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
           <View style={{ flex: 1, minWidth: 0 }}>
             <StepCounterCard
               stepsCount={stepsCount}
-              goalSteps={8000}
+              goalSteps={preferences.stepGoal}
               workoutMins={workoutMins}
               burnedKcal={burnedKcal}
               onUpdateSteps={async (newSteps: number) => {
@@ -1335,16 +1363,16 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
       {/* Delete Meal Confirmation Modal */}
       {mealToDelete && (
         <DeleteConfirmModal
-          visible={!!mealToDelete}
-          mealName={mealToDelete.name}
-          kcal={mealToDelete.kcal}
-          isDeleting={isDeletingMeal}
-          onCancel={() => {
+          meal={mealToDelete}
+          isOpen={!!mealToDelete}
+          onClose={() => {
             if (!isDeletingMeal) setMealToDelete(null);
           }}
           onConfirm={handleConfirmDeleteMeal}
         />
       )}
+
+      {showTargetsModal && <TargetsModal onClose={() => setShowTargetsModal(false)} />}
 
       {/* Quick Log Weight Modal */}
       {showWeightModal && (

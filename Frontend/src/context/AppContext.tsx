@@ -129,6 +129,14 @@ interface AppContextType {
     isCustomTarget: boolean;
   }>, options?: { silent?: boolean }) => Promise<boolean>;
   signOut: () => Promise<void>;
+  /** Checks the current password, then changes it in Supabase Auth */
+  changePassword: (currentPassword: string, newPassword: string) => Promise<{ success: boolean; error?: string }>;
+  /** Permanently deletes the account and its data (database/member3_account_settings.sql) */
+  deleteAccount: () => Promise<{ success: boolean; error?: string }>;
+  preferences: AppPreferences;
+  updatePreferences: (patch: Partial<AppPreferences>) => Promise<void>;
+  avatarUrl: string | null;
+  uploadAvatar: (file: File) => Promise<{ success: boolean; error?: string }>;
 
   // Daily Nutrition & Metrics
   consumedKcal: number;
@@ -240,6 +248,35 @@ function getInitialDayState(): {
   }
 }
 
+/** Settings saved per device (and to profiles.app_preferences when that column exists). */
+export interface AppPreferences {
+  units: 'metric' | 'imperial';
+  /** Auto-shared meals go to the user's circle only instead of public Discover */
+  privateProfile: boolean;
+  /** Post a feed card automatically after logging a meal */
+  autoShareMeals: boolean;
+  waterGoalMl: number;
+  stepGoal: number;
+}
+
+export const DEFAULT_PREFERENCES: AppPreferences = {
+  units: 'metric',
+  privateProfile: false,
+  autoShareMeals: true,
+  waterGoalMl: 2000,
+  stepGoal: 8000,
+};
+
+function getInitialPreferences(): AppPreferences {
+  if (typeof window === 'undefined') return DEFAULT_PREFERENCES;
+  try {
+    const raw = localStorage.getItem('caloriesnap_preferences');
+    return raw ? { ...DEFAULT_PREFERENCES, ...JSON.parse(raw) } : DEFAULT_PREFERENCES;
+  } catch {
+    return DEFAULT_PREFERENCES;
+  }
+}
+
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export function AppProvider({ children }: { children: ReactNode }) {
@@ -307,6 +344,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [userGender, setUserGender] = useState<string>(initialCache.gender || 'Other');
   const [userAge, setUserAge] = useState<number>(Number(initialCache.age) || 21);
   const [activityLevel, setActivityLevel] = useState<string>(initialCache.activity_level || 'light');
+  const [preferences, setPreferences] = useState<AppPreferences>(getInitialPreferences);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(initialCache.avatar_url || null);
 
   // User onboarding completion status
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState<boolean | null>(() => {
@@ -524,6 +563,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (profile.gender) setUserGender(profile.gender);
         if (profile.age) setUserAge(Number(profile.age));
         if (profile.activity_level) setActivityLevel(profile.activity_level);
+        setAvatarUrl(profile.avatar_url || null);
+        if (profile.app_preferences && typeof profile.app_preferences === 'object') {
+          const merged = { ...DEFAULT_PREFERENCES, ...profile.app_preferences };
+          setPreferences(merged);
+          try { localStorage.setItem('caloriesnap_preferences', JSON.stringify(merged)); } catch { }
+        }
         if (profile.is_custom_target !== undefined && profile.is_custom_target !== null) {
           setIsCustomTarget(Boolean(profile.is_custom_target));
         }
@@ -552,6 +597,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             gender: profile.gender,
             age: profile.age,
             activity_level: profile.activity_level,
+            avatar_url: profile.avatar_url,
             streak_days: profile.streak_days,
             snap_points: profile.snap_points,
           }));
@@ -1058,8 +1104,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       liked: false,
       comments: [],
     };
-    setFollowingPosts((prev) => [optimisticPost, ...prev]);
-    setDiscoverPosts((prev) => [optimisticPost, ...prev]);
+    // Profile settings: auto-share can be off, and a private profile shares to the circle only
+    const shareVisibility = preferences.privateProfile ? 'circle' : 'public';
+    if (preferences.autoShareMeals) {
+      setFollowingPosts((prev) => [optimisticPost, ...prev]);
+      if (shareVisibility === 'public') setDiscoverPosts((prev) => [optimisticPost, ...prev]);
+    }
 
     showToast(`🥗 Logged "${newMeal.name}" (+${newMeal.kcal} kcal)`);
 
@@ -1091,20 +1141,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
           console.warn('Supabase meals insert error:', error.message);
         }
 
-        // Auto-post to Discover feed after a successful meal log
-        await supabase.from('social_posts').insert({
-          user_id: userId,
-          meal_id: data?.id || null,
-          location_name: 'UTM Campus',
-          caption,
-          image_url: postImage,
-          calories: newMeal.kcal,
-          pct_daily_goal: pct,
-          visibility: 'public',
-          created_at: new Date().toISOString(),
-        });
+        // Auto-post to the feed after a successful meal log (if enabled in Profile settings)
+        if (preferences.autoShareMeals) {
+          await supabase.from('social_posts').insert({
+            user_id: userId,
+            meal_id: data?.id || null,
+            location_name: 'UTM Campus',
+            caption,
+            image_url: postImage,
+            calories: newMeal.kcal,
+            pct_daily_goal: pct,
+            visibility: shareVisibility,
+            created_at: new Date().toISOString(),
+          });
 
-        void fetchPublicPosts(userId);
+          void fetchPublicPosts(userId);
+        }
       } catch (err) {
         console.warn('Failed to save meal to Supabase:', err);
       }
@@ -1342,6 +1394,61 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   // Sign Out
+  const updatePreferences = async (patch: Partial<AppPreferences>) => {
+    const next = { ...preferences, ...patch };
+    setPreferences(next);
+    try { localStorage.setItem('caloriesnap_preferences', JSON.stringify(next)); } catch { }
+    if (isSupabaseConfigured && userId) {
+      const { error } = await supabase.from('profiles').update({ app_preferences: next }).eq('id', userId);
+      if (error) console.warn('Preferences saved on this device only:', error.message);
+    }
+  };
+
+  const changePassword = async (
+    currentPassword: string,
+    newPassword: string
+  ): Promise<{ success: boolean; error?: string }> => {
+    if (!isSupabaseConfigured || !userId || !userEmail) {
+      return { success: false, error: 'Please sign in to change your password.' };
+    }
+    // Confirm the current password first so an unattended session cannot change it
+    const { error: checkError } = await supabase.auth.signInWithPassword({
+      email: userEmail,
+      password: currentPassword,
+    });
+    if (checkError) {
+      return { success: false, error: 'Current password is incorrect. If you signed up with Google, use "Forgot password" on the login page to set one.' };
+    }
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) return { success: false, error: error.message };
+    return { success: true };
+  };
+
+  const uploadAvatar = async (file: File): Promise<{ success: boolean; error?: string }> => {
+    if (!file.type.startsWith('image/')) return { success: false, error: 'Please choose an image file.' };
+    if (file.size > 2 * 1024 * 1024) return { success: false, error: 'Image must be 2 MB or smaller.' };
+    if (!isSupabaseConfigured || !userId) return { success: false, error: 'Please sign in to upload a photo.' };
+
+    const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+    const path = `${userId}/avatar-${Date.now()}.${ext}`;
+    const { error: uploadError } = await supabase.storage
+      .from('avatars')
+      .upload(path, file, { upsert: true, contentType: file.type });
+    if (uploadError) return { success: false, error: `Upload failed: ${uploadError.message}` };
+
+    const { data } = supabase.storage.from('avatars').getPublicUrl(path);
+    const url = data.publicUrl;
+    const { error } = await supabase.from('profiles').update({ avatar_url: url }).eq('id', userId);
+    if (error) return { success: false, error: error.message };
+
+    setAvatarUrl(url);
+    try {
+      const prev = JSON.parse(localStorage.getItem('caloriesnap_profile_cache') || '{}');
+      localStorage.setItem('caloriesnap_profile_cache', JSON.stringify({ ...prev, avatar_url: url }));
+    } catch { }
+    return { success: true };
+  };
+
   const signOut = async () => {
     await authService.signOut();
     setUserId(null);
@@ -1358,7 +1465,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setWorkoutMins(0);
     setBurnedKcal(0);
     setHasCompletedOnboarding(null);
+    setAvatarUrl(null);
+    setPreferences(DEFAULT_PREFERENCES);
+    setIsCustomTarget(false);
     try {
+      localStorage.removeItem('caloriesnap_preferences');
       localStorage.removeItem('caloriesnap_profile_cache');
       localStorage.removeItem('caloriesnap_onboarding_data');
       localStorage.removeItem('caloriesnap_today_meals');
@@ -1366,6 +1477,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
       localStorage.removeItem('caloriesnap_weight_history');
     } catch { }
     showToast('Signed out successfully.');
+  };
+
+  const deleteAccount = async (): Promise<{ success: boolean; error?: string }> => {
+    if (!isSupabaseConfigured || !userId) {
+      return { success: false, error: 'Please sign in to delete your account.' };
+    }
+    // Remove uploaded profile photos first (Storage files are not deleted by SQL)
+    try {
+      const { data: files } = await supabase.storage.from('avatars').list(userId);
+      if (files && files.length > 0) {
+        await supabase.storage.from('avatars').remove(files.map((f) => `${userId}/${f.name}`));
+      }
+    } catch { }
+
+    const { error } = await supabase.rpc('delete_own_account');
+    if (error) {
+      console.warn('delete_own_account failed:', error.message);
+      return { success: false, error: 'Your account could not be deleted. Please try again later.' };
+    }
+    await signOut();
+    return { success: true };
   };
 
   // Claim Voucher
@@ -1489,6 +1621,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setCurrentUser,
         updateProfile,
         signOut,
+        changePassword,
+        deleteAccount,
+        preferences,
+        updatePreferences,
+        avatarUrl,
+        uploadAvatar,
 
         consumedKcal,
         burnedKcal,

@@ -63,8 +63,10 @@ export default function LoginPage({
       if (errText.toLowerCase().includes("email not confirmed")) {
         setMessage({
           type: "error",
-          text: "Email not confirmed. In Supabase Dashboard, go to Authentication > Providers > Email and turn OFF 'Confirm email', or run the confirmation SQL in Supabase.",
+          text: "Please confirm your email first. Check your inbox (and spam folder) for the confirmation link, then sign in again.",
         });
+      } else if (errText.toLowerCase().includes("invalid login credentials")) {
+        setMessage({ type: "error", text: "Incorrect email or password. Please try again." });
       } else {
         setMessage({ type: "error", text: errText });
       }
