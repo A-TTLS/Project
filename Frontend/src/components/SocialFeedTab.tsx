@@ -4,6 +4,7 @@ import { useApp, type SocialPost } from '../context/AppContext';
 import { useSocial } from '../hooks/useSocial';
 import type { FeedFilter, FeedTab, Visibility } from '../services/socialService';
 import FeedPostCard, { getFoodTags } from './FeedPostCard';
+import { stripTranslatedChinese } from '../utils/textSanitizer';
 import { ExportCardModal } from './ExportCardModal';
 import { Title, Row, Txt, Ring, Post, IconBox, Pill, Card, Btn, c } from '../ui';
 
@@ -372,10 +373,11 @@ function DemoFeed({ tab }: { tab: FeedTab }) {
         <Pill bg={c.yellow} onPress={() => setShowExportCard(true)}>📤 Export card</Pill>
       </Row>
       {filteredPosts.map((post) => {
+        const cleanCaption = stripTranslatedChinese(post.caption);
         const kcalNum = parseInt(String(post.kcal || '').replace(/[^0-9]/g, ''), 10) || 0;
         const tags = getFoodTags({
           calories: kcalNum,
-          caption: post.caption,
+          caption: cleanCaption,
           location: `${post.user} ${post.place}`,
         });
         return (
@@ -404,7 +406,7 @@ function DemoFeed({ tab }: { tab: FeedTab }) {
               place={post.place}
               kcal={post.kcal}
               pct={post.pct}
-              caption={post.caption}
+              caption={cleanCaption}
               streak={post.streak}
               avatarUrl={post.avatarUrl}
               image={post.image_url || post.image}

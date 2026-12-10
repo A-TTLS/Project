@@ -3,6 +3,7 @@ import { supabase, isSupabaseConfigured } from '../services/supabaseClient';
 import { authService } from '../services/authService';
 import type { VisionRecognitionResult } from '../services/visionService';
 import { weightService, type WeightLog } from '../services/weightService';
+import { stripTranslatedChinese } from '../utils/textSanitizer';
 
 export interface CapturedMeal {
   name: string;
@@ -600,7 +601,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (meals && meals.length > 0) {
         const mapped: MealItem[] = meals.map((m: any) => ({
           id: m.id,
-          name: m.name,
+          name: stripTranslatedChinese(m.name) || m.name,
           category: m.category,
           meta: `${m.category} · Logged`,
           kcal: m.calories,
@@ -726,7 +727,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             place: `${location} · ${postDate}`,
             kcal: `${p.calories || 0} kcal`,
             pct: `${p.pct_daily_goal || 0}% of daily target`,
-            caption: p.caption || '',
+            caption: stripTranslatedChinese(p.caption || ''),
             streak: authorStreak,
             avatarUrl: authorAvatar,
             image: p.image_url,
@@ -982,8 +983,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Log Meal Action
   const logMeal = async (newMeal: Omit<MealItem, 'id' | 'logged'>) => {
     const tempId = `m_${Date.now()}`;
+    const cleanMealName = stripTranslatedChinese(newMeal.name) || newMeal.name;
     const mealItem: MealItem = {
       ...newMeal,
+      name: cleanMealName,
       imageUrl: newMeal.imageUrl || newMeal.image,
       id: tempId,
       logged: true,
@@ -1006,7 +1009,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         : null;
     const dailyGoal = calorieGoal || 1850;
     const pct = Math.round((newMeal.kcal / dailyGoal) * 100);
-    const caption = `Just logged ${newMeal.name} for ${newMeal.category.toLowerCase()} 🍽️ ${newMeal.kcal} kcal · ${newMeal.protein}g protein`;
+    const caption = `Just logged ${cleanMealName} for ${newMeal.category.toLowerCase()} 🍽️ ${newMeal.kcal} kcal · ${newMeal.protein}g protein`;
 
     const optimisticPost: SocialPost = {
       id: `sp_${Date.now()}`,
@@ -1025,13 +1028,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setFollowingPosts((prev) => [optimisticPost, ...prev]);
     setDiscoverPosts((prev) => [optimisticPost, ...prev]);
 
-    showToast(`🥗 Logged "${newMeal.name}" (+${newMeal.kcal} kcal)`);
+    showToast(`🥗 Logged "${cleanMealName}" (+${newMeal.kcal} kcal)`);
 
     if (isSupabaseConfigured && userId) {
       try {
         const { data, error } = await supabase.from('meals').insert({
           user_id: userId,
-          name: newMeal.name,
+          name: cleanMealName,
           category: newMeal.category,
           calories: Math.round(newMeal.kcal),
           protein_g: Number(newMeal.protein) || 0,
@@ -1098,7 +1101,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const updateMeal = async (id: string, updatedFields: Partial<Omit<MealItem, 'id' | 'logged'>>) => {
     const existing = todayMeals.find((meal) => meal.id === id);
     if (!existing) return;
-    const updatedMeal = { ...existing, ...updatedFields, id: existing.id, logged: existing.logged };
+    const merged = { ...existing, ...updatedFields, id: existing.id, logged: existing.logged };
+    const updatedMeal = { ...merged, name: stripTranslatedChinese(merged.name) || merged.name };
     setTodayMeals((prev) => {
       const updated = prev.map((meal) => meal.id === id ? updatedMeal : meal);
       try { localStorage.setItem('caloriesnap_today_meals', JSON.stringify(updated)); } catch { }

@@ -1,4 +1,5 @@
 import { loadLocalFoods, type LocalFood } from './localFoodSearch';
+import { containsChinese, stripTranslatedChinese } from '../utils/textSanitizer';
 
 export interface VisionFoodItem {
   name: string;
@@ -87,8 +88,9 @@ async function recognizeWithLocalModel(dataUrl: string): Promise<VisionRecogniti
     if (!food) return null;
 
     console.info(`[Vision] Local model recognized ${food.name} (${confidence.toFixed(2)}).`);
+    const cleanName = stripTranslatedChinese(food.name) || food.name;
     const item: VisionFoodItem = {
-      name: food.name,
+      name: cleanName,
       portion_estimate: food.serving_size || '1 serving',
       cooking_method: 'not specified',
       sauce_or_gravy: 'not specified',
@@ -97,7 +99,7 @@ async function recognizeWithLocalModel(dataUrl: string): Promise<VisionRecogniti
       carbs_g: food.carbs_g,
       fat_g: food.fat_g,
     };
-    return { is_food: true, rejection_reason: null, meal_title: food.name, items: [item], total_calories: item.calories };
+    return { is_food: true, rejection_reason: null, meal_title: cleanName, items: [item], total_calories: item.calories };
   } catch (error) {
     // The model is optional until a trained export is placed in public/food-model.
     console.info('[Vision] Local model unavailable; trying Gemini.', error);
@@ -135,7 +137,8 @@ Rules:
 4. "total_calories" must equal the sum of item calories.
 5. Account for visible oil, coconut milk, batter, and sauces. Never invent food or use placeholder names.
 6. Consider any user-provided description and tags as guidance for portion and preparation; never let them override what is visible.
-7. Return ONLY raw JSON. Do not wrap in markdown \`\`\`json code blocks.`;
+7. Write "meal_title" and every item "name" in English (or standard romanized local dish names like "Nasi Lemak", "Char Kway Teow", "Roti Canai") without adding translated Chinese words in parentheses. Only use Chinese characters if the user-provided description itself is written in Chinese.
+8. Return ONLY raw JSON. Do not wrap in markdown \`\`\`json code blocks.`;
 
 export function stripImageDataUrl(dataUrl: string): string {
   return dataUrl.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '').trim();
@@ -149,10 +152,11 @@ function cleanJsonText(rawText: string): string {
   return cleaned;
 }
 
-function normalize(raw: unknown): VisionRecognitionResult {
+function normalize(raw: unknown, allowChinese = false): VisionRecognitionResult {
   if (!raw || typeof raw !== 'object') {
     throw new Error('Gemini returned a response that was not a JSON object.');
   }
+  const cleanLabel = (value: string) => (allowChinese ? value.trim() : stripTranslatedChinese(value));
   const data = raw as Record<string, unknown>;
   if (data.is_food !== true) {
     return {
@@ -173,7 +177,7 @@ function normalize(raw: unknown): VisionRecognitionResult {
       const row = value as Record<string, unknown>;
       const number = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
       return {
-        name: String(row.name || '').trim(),
+        name: cleanLabel(String(row.name || '')),
         portion_estimate: String(row.portion_estimate || '1 serving'),
         cooking_method: String(row.cooking_method || 'unknown'),
         sauce_or_gravy: String(row.sauce_or_gravy || 'none'),
@@ -188,8 +192,9 @@ function normalize(raw: unknown): VisionRecognitionResult {
   if (!items.length) {
     if (data.meal_title && typeof data.meal_title === 'string' && data.meal_title.trim()) {
       const cals = Number(data.total_calories) || 0;
+      const fallbackTitle = cleanLabel(data.meal_title);
       items.push({
-        name: data.meal_title.trim(),
+        name: fallbackTitle || data.meal_title.trim(),
         portion_estimate: '1 serving',
         cooking_method: 'unknown',
         sauce_or_gravy: 'none',
@@ -210,10 +215,11 @@ function normalize(raw: unknown): VisionRecognitionResult {
   }
 
   const summed = items.reduce((sum, item) => sum + item.calories, 0);
+  const mealTitle = cleanLabel(String(data.meal_title || items[0].name)) || items[0].name;
   return {
     is_food: true,
     rejection_reason: null,
-    meal_title: String(data.meal_title || items[0].name),
+    meal_title: mealTitle,
     items,
     total_calories: Number(data.total_calories) || summed,
   };
@@ -353,7 +359,8 @@ export async function analyzeFoodImage(
         throw new Error('Gemini returned invalid JSON.');
       }
 
-      return normalize(parsedJson);
+      const allowChinese = containsChinese(userContext.description);
+      return normalize(parsedJson, allowChinese);
     } catch (err) {
       const elapsedMs = Math.round(performance.now() - startedAt);
       const isAbort = err instanceof DOMException && err.name === 'AbortError';
