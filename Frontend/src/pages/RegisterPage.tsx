@@ -8,7 +8,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native-web";
-import { authService, type UserProfile } from "../services/authService";
+import { authService, validateUsername, type UserProfile } from "../services/authService";
 import { useApp } from "../context/AppContext";
 import { ActionButton, colors, fonts, Icon, type IconName } from "../ui";
 
@@ -45,11 +45,12 @@ export default function RegisterPage({
       setMessage({ type: "error", text: "Please enter your full name." });
       return;
     }
-    if (!username.trim()) {
-      setMessage({ type: "error", text: "Please choose a username." });
+    const usernameError = validateUsername(username);
+    if (usernameError) {
+      setMessage({ type: "error", text: usernameError });
       return;
     }
-    if (!email.trim() || !email.includes("@")) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setMessage({ type: "error", text: "Please enter a valid university or personal email." });
       return;
     }
@@ -78,7 +79,13 @@ export default function RegisterPage({
     const res = await authService.register(profile, password);
     setIsSubmitting(false);
 
-    if (res.success) {
+    if (res.success && res.needsConfirmation) {
+      setMessage({
+        type: "success",
+        text: "Account created! Check your email for a confirmation link, then sign in to set up your profile.",
+      });
+      setTimeout(() => onGoToLogin(), 2500);
+    } else if (res.success) {
       if (res.user) await setCurrentUser(res.user);
       await reloadUserData();
       setMessage({ type: "success", text: "Account created successfully!" });

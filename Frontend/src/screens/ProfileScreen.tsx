@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { View, Pressable, TextInput, ScrollView, Switch } from 'react-native-web';
 import { useApp } from '../context/AppContext';
 import { useProfileStats } from '../hooks/useProfileStats';
 import { ExportCardModal } from '../components/ExportCardModal';
+import { TargetsModal } from '../components/TargetsModal';
 import {
   collectPilotEvaluationMetrics,
   formatPilotMetricsCsv,
@@ -22,6 +23,7 @@ import {
   Icon,
   c,
 } from '../ui';
+import StreakCard from '@/components/StreakCard';
 
 interface ProfileScreenProps {
   onNavigate: (screen: string) => void;
@@ -58,7 +60,14 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
     workoutMins,
     todayMeals,
     updateProfile,
+    isCustomTarget,
     signOut,
+    changePassword,
+    deleteAccount,
+    preferences,
+    updatePreferences,
+    avatarUrl,
+    uploadAvatar,
     showToast,
   } = useApp();
 
@@ -67,6 +76,7 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
   const shownPoints = live?.snapPoints ?? snapPoints;
   // Modals state
   const [isEditing, setIsEditing] = useState(false);
+  const [showTargetsModal, setShowTargetsModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -130,22 +140,53 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
   const [editBio, setEditBio] = useState('');
   const [editCurrentWeight, setEditCurrentWeight] = useState('');
   const [editTarget, setEditTarget] = useState('');
-  const [editGoal, setEditGoal] = useState('');
-  const [editProtein, setEditProtein] = useState('');
-  const [editCarbs, setEditCarbs] = useState('');
-  const [editFat, setEditFat] = useState('');
 
   // Settings Toggles
-  const [isPrivateProfile, setIsPrivateProfile] = useState(false);
-  const [autoShareMeals, setAutoShareMeals] = useState(true);
-  const [isMetric, setIsMetric] = useState(true);
-  const [waterTarget, setWaterTarget] = useState('');
-  const [stepTarget, setStepTarget] = useState('');
+  // Settings are saved through AppContext (device + profiles.app_preferences)
+  const isPrivateProfile = preferences.privateProfile;
+  const autoShareMeals = preferences.autoShareMeals;
+  const isMetric = preferences.units === 'metric';
+  const [waterTarget, setWaterTarget] = useState(String(preferences.waterGoalMl));
+  const [stepTarget, setStepTarget] = useState(String(preferences.stepGoal));
+  const [goalError, setGoalError] = useState('');
+
+  const saveDailyGoals = () => {
+    const water = parseInt(waterTarget, 10);
+    const steps = parseInt(stepTarget, 10);
+    if (!Number.isFinite(water) || water < 500 || water > 6000) {
+      setGoalError('Water goal must be between 500 and 6000 ml.');
+      return;
+    }
+    if (!Number.isFinite(steps) || steps < 1000 || steps > 50000) {
+      setGoalError('Step goal must be between 1,000 and 50,000 steps.');
+      return;
+    }
+    setGoalError('');
+    void updatePreferences({ waterGoalMl: water, stepGoal: steps });
+    showToast('Daily goals saved');
+  };
+
+  // Profile photo upload
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const handleAvatarFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setIsUploadingAvatar(true);
+    const res = await uploadAvatar(file);
+    setIsUploadingAvatar(false);
+    showToast(res.success ? '📸 Profile photo updated' : `⚠️ ${res.error}`);
+  };
 
   // Change Password Form
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   const openEditModal = () => {
     setEditName('');
@@ -153,10 +194,6 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
     setEditBio('');
     setEditCurrentWeight('');
     setEditTarget('');
-    setEditGoal('');
-    setEditProtein('');
-    setEditCarbs('');
-    setEditFat('');
     setIsEditing(true);
   };
 
@@ -167,10 +204,6 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
       bio: editBio.trim() ? editBio.trim() : userBio,
       currentWeight: parseFloat(editCurrentWeight) || currentWeight,
       targetWeight: parseFloat(editTarget) || targetWeight,
-      calorieGoal: parseInt(editGoal) || calorieGoal,
-      proteinGoal: parseInt(editProtein) || proteinGoal,
-      carbsGoal: parseInt(editCarbs) || carbsGoal,
-      fatGoal: parseInt(editFat) || fatGoal,
     });
     setIsEditing(false);
   };
@@ -190,16 +223,32 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
     else onNavigate('landing');
   };
 
-  const handleChangePassword = () => {
-    if (!newPassword || newPassword.length < 8) {
-      showToast('⚠️ New password must be at least 8 characters');
+  const handleChangePassword = async () => {
+    if (!oldPassword) {
+      setPasswordError('Please enter your current password.');
+      return;
+    }
+    if (newPassword.length < 8 || !/\d/.test(newPassword)) {
+      setPasswordError('New password must be at least 8 characters and include a number.');
       return;
     }
     if (newPassword !== confirmPassword) {
-      showToast('⚠️ Passwords do not match');
+      setPasswordError('New passwords do not match.');
       return;
     }
-    showToast('🔒 Password updated successfully!');
+    if (newPassword === oldPassword) {
+      setPasswordError('New password must be different from your current one.');
+      return;
+    }
+    setPasswordError('');
+    setIsChangingPassword(true);
+    const res = await changePassword(oldPassword, newPassword);
+    setIsChangingPassword(false);
+    if (!res.success) {
+      setPasswordError(res.error || 'Could not update your password.');
+      return;
+    }
+    showToast('🔒 Password updated');
     setShowPasswordModal(false);
     setOldPassword('');
     setNewPassword('');
@@ -229,10 +278,20 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
       {/* Profile Overview Header Card */}
       <Card style={{ alignItems: 'center', paddingVertical: 22, marginBottom: 14 }}>
         <View style={{ position: 'relative' }}>
-          <Avatar size={88} label={userName.charAt(0)} />
+          <Avatar size={88} label={userName.charAt(0)} uri={avatarUrl} />
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            onChange={handleAvatarFile}
+            style={{ display: 'none' }}
+          />
           <Pressable
-            onPress={openEditModal}
+            onPress={() => fileInputRef.current?.click()}
+            disabled={isUploadingAvatar}
+            accessibilityLabel="Change profile photo"
             style={{
+              opacity: isUploadingAvatar ? 0.5 : 1,
               position: 'absolute',
               bottom: 0,
               right: 0,
@@ -293,7 +352,7 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
           </Btn>
         </Row>
       </Card>
-
+      <StreakCard/>
       {/* Health & Body Metrics Card */}
       <Card style={{ marginBottom: 14 }}>
         <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
@@ -366,7 +425,7 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
       <Card style={{ padding: 0, overflow: 'hidden', marginBottom: 24 }}>
         {[
           { label: 'Account & Security', icon: 'lock', desc: userEmail, action: () => setShowSettingsModal(true) },
-          { label: 'Nutrition & Macro Targets', icon: 'target', desc: `${calorieGoal} kcal · ${proteinGoal}g P`, action: openEditModal },
+          { label: 'Nutrition & Macro Targets', icon: 'target', desc: `${calorieGoal} kcal · ${proteinGoal}g P · ${isCustomTarget ? 'Custom' : 'Calculated'}`, action: () => setShowTargetsModal(true) },
           { label: 'Connected Health Apps', icon: 'smartphone', desc: 'Apple Health / Health Connect', action: () => showToast('📱 Connected Devices: CalorieSnap Health Sync') },
           { label: 'Privacy & Group Circles', icon: 'shield', desc: isPrivateProfile ? 'Private' : 'Public', action: () => setShowSettingsModal(true) },
           { label: 'Vouchers & My Wallet', icon: 'gift', desc: 'Active student discounts', action: () => onNavigate('Rewards') },
@@ -417,12 +476,15 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
         ))}
       </Card>
 
+      {/* SCRUM-73: Nutrition & Macro Targets editor */}
+      {showTargetsModal && <TargetsModal onClose={() => setShowTargetsModal(false)} />}
+
       {/* Edit Profile & Bio Modal */}
       {isEditing && (
         <View style={{ position: 'fixed' as any, top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'center', alignItems: 'center', padding: 16, zIndex: 999 }}>
           <View style={{ width: '100%', maxWidth: 440, maxHeight: '90vh', backgroundColor: c.card, borderRadius: 24, padding: 22, overflow: 'hidden' }}>
             <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-              <Txt s={18} w="800">Edit Profile & Goals</Txt>
+              <Txt s={18} w="800">Edit Profile</Txt>
               <Pressable onPress={() => setIsEditing(false)} style={{ padding: 4 }}>
                 <Icon name="close" size={20} color={c.mute} />
               </Pressable>
@@ -493,53 +555,16 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
                 </View>
               </Row>
 
-              <View style={{ gap: 4 }}>
-                <Txt s={12} color={c.mute}>Daily Calorie Target (kcal)</Txt>
-                <TextInput
-                  value={editGoal}
-                  onChangeText={setEditGoal}
-                  inputMode="numeric"
-                  placeholder={`Target: ${calorieGoal} kcal`}
-                  placeholderTextColor="#94A3B8"
-                  style={{ borderWidth: 1, borderColor: c.line, borderRadius: 12, padding: 10, fontSize: 14, color: '#1E293B', minWidth: 0 }}
-                />
-              </View>
-
-              <Row style={{ gap: 8 }}>
-                <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-                  <Txt s={11} color={c.mute}>Protein (g)</Txt>
-                  <TextInput
-                    value={editProtein}
-                    onChangeText={setEditProtein}
-                    inputMode="numeric"
-                    placeholder={`${proteinGoal}g`}
-                    placeholderTextColor="#94A3B8"
-                    style={{ borderWidth: 1, borderColor: c.line, borderRadius: 10, padding: 8, fontSize: 13, color: '#1E293B', minWidth: 0, width: '100%' }}
-                  />
+              <Pressable
+                onPress={() => { setIsEditing(false); setShowTargetsModal(true); }}
+                style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, borderRadius: 12, backgroundColor: c.bg, cursor: 'pointer' as any }}
+              >
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Txt s={13} w="700">Calorie & macro targets</Txt>
+                  <Txt s={11} color={c.mute}>{calorieGoal} kcal · {proteinGoal}g P · {carbsGoal}g C · {fatGoal}g F</Txt>
                 </View>
-                <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-                  <Txt s={11} color={c.mute}>Carbs (g)</Txt>
-                  <TextInput
-                    value={editCarbs}
-                    onChangeText={setEditCarbs}
-                    inputMode="numeric"
-                    placeholder={`${carbsGoal}g`}
-                    placeholderTextColor="#94A3B8"
-                    style={{ borderWidth: 1, borderColor: c.line, borderRadius: 10, padding: 8, fontSize: 13, color: '#1E293B', minWidth: 0, width: '100%' }}
-                  />
-                </View>
-                <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-                  <Txt s={11} color={c.mute}>Fat (g)</Txt>
-                  <TextInput
-                    value={editFat}
-                    onChangeText={setEditFat}
-                    inputMode="numeric"
-                    placeholder={`${fatGoal}g`}
-                    placeholderTextColor="#94A3B8"
-                    style={{ borderWidth: 1, borderColor: c.line, borderRadius: 10, padding: 8, fontSize: 13, color: '#1E293B', minWidth: 0, width: '100%' }}
-                  />
-                </View>
-              </Row>
+                <Icon name="chevronRight" size={16} color={c.mute} />
+              </Pressable>
 
               <Btn bg={c.yellow} onPress={handleSaveProfile} style={{ marginTop: 12, height: 46 }}>
                 Save Changes to Supabase
@@ -577,7 +602,7 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
               <View style={{ gap: 8 }}>
                 <Txt s={13} w="700">Security</Txt>
                 <Pressable
-                  onPress={() => setShowPasswordModal(true)}
+                  onPress={() => { setPasswordError(''); setShowPasswordModal(true); }}
                   style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 12, backgroundColor: c.bg, borderRadius: 12 }}
                 >
                   <Row style={{ gap: 8 }}>
@@ -598,7 +623,7 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
                     <Txt s={11} color={c.mute}>{isMetric ? 'Metric (kg, cm)' : 'Imperial (lb, in)'}</Txt>
                   </View>
                   <Pressable
-                    onPress={() => setIsMetric(!isMetric)}
+                    onPress={() => void updatePreferences({ units: isMetric ? 'imperial' : 'metric' })}
                     style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, backgroundColor: c.yellow, flexShrink: 0 }}
                   >
                     <Txt s={12} w="700">{isMetric ? 'Metric' : 'Imperial'}</Txt>
@@ -608,11 +633,11 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
                 <Row style={{ justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4, gap: 10 }}>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Txt s={13} w="600">Private Profile</Txt>
-                    <Txt s={11} color={c.mute}>Hide from Discover and peer search</Txt>
+                    <Txt s={11} color={c.mute}>Auto-shared meals go to your Circle only, not Discover</Txt>
                   </View>
                   <Switch
                     value={isPrivateProfile}
-                    onValueChange={setIsPrivateProfile}
+                    onValueChange={(v: boolean) => void updatePreferences({ privateProfile: v })}
                   />
                 </Row>
 
@@ -623,9 +648,38 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
                   </View>
                   <Switch
                     value={autoShareMeals}
-                    onValueChange={setAutoShareMeals}
+                    onValueChange={(v: boolean) => void updatePreferences({ autoShareMeals: v })}
                   />
                 </Row>
+
+                <Row style={{ gap: 10 }}>
+                  <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                    <Txt s={12} color={c.mute}>Water goal (ml)</Txt>
+                    <TextInput
+                      value={waterTarget}
+                      onChangeText={(t: string) => setWaterTarget(t.replace(/[^0-9]/g, ''))}
+                      inputMode="numeric"
+                      placeholder="2000"
+                      placeholderTextColor="#94A3B8"
+                      style={{ borderWidth: 1, borderColor: c.line, borderRadius: 10, padding: 8, fontSize: 13, color: '#1E293B', minWidth: 0, width: '100%' }}
+                    />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                    <Txt s={12} color={c.mute}>Step goal</Txt>
+                    <TextInput
+                      value={stepTarget}
+                      onChangeText={(t: string) => setStepTarget(t.replace(/[^0-9]/g, ''))}
+                      inputMode="numeric"
+                      placeholder="8000"
+                      placeholderTextColor="#94A3B8"
+                      style={{ borderWidth: 1, borderColor: c.line, borderRadius: 10, padding: 8, fontSize: 13, color: '#1E293B', minWidth: 0, width: '100%' }}
+                    />
+                  </View>
+                </Row>
+                {goalError ? <Txt s={11} color="#DC2626">{goalError}</Txt> : null}
+                <Btn bg={c.bg} onPress={saveDailyGoals} style={{ height: 38 }}>
+                  Save Daily Goals
+                </Btn>
               </View>
 
               {/* Danger Zone */}
@@ -699,8 +753,10 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
               />
             </View>
 
-            <Btn bg={c.yellow} onPress={handleChangePassword} style={{ marginTop: 8 }}>
-              Update Password
+            {passwordError ? <Txt s={12} color="#DC2626">{passwordError}</Txt> : null}
+
+            <Btn bg={c.yellow} onPress={handleChangePassword} disabled={isChangingPassword} style={{ marginTop: 8 }}>
+              {isChangingPassword ? 'Updating...' : 'Update Password'}
             </Btn>
           </View>
         </View>
@@ -734,18 +790,25 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
 
             <Btn
               bg="#DC2626"
-              onPress={() => {
-                if (deleteConfirmText.trim().toLowerCase() === 'delete') {
-                  showToast('Account deleted.');
-                  handleSignOut();
-                } else {
-                  showToast('Please type "delete" to confirm');
+              disabled={isDeleting || deleteConfirmText.trim().toLowerCase() !== 'delete'}
+              onPress={async () => {
+                setDeleteError('');
+                setIsDeleting(true);
+                const res = await deleteAccount();
+                setIsDeleting(false);
+                if (!res.success) {
+                  setDeleteError(res.error || 'Your account could not be deleted.');
+                  return;
                 }
+                setShowDeleteModal(false);
+                setShowSettingsModal(false);
+                showToast('Your account and data have been deleted.');
+                if (onLogOut) onLogOut();
               }}
-              style={{ opacity: deleteConfirmText.trim().toLowerCase() === 'delete' ? 1 : 0.5 }}
             >
-              <Txt w="700" color="#fff">Permanently Delete Account</Txt>
+              <Txt w="700" color="#fff">{isDeleting ? 'Deleting...' : 'Permanently Delete Account'}</Txt>
             </Btn>
+            {deleteError ? <Txt s={12} color="#DC2626">{deleteError}</Txt> : null}
           </View>
         </View>
       )}
