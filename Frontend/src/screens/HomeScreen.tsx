@@ -7,6 +7,7 @@ import { WaterIntakeCard } from '../components/WaterIntakeCard';
 import { StepCounterCard } from '../components/StepCounterCard';
 import { PortionWheelPicker } from '../components/PortionWheelPicker';
 import { DeleteConfirmModal } from '../components/DeleteConfirmModal';
+import { HealthinessScale } from '../components/HealthinessScale';
 import {
   Screen,
   Row,
@@ -1486,6 +1487,16 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                       <Txt s={11} color={c.mute}>
                         {meal.meta || meal.category} · P: {meal.protein ?? 0}g · C: {meal.carbs ?? 0}g · F: {meal.fat ?? 0}g
                       </Txt>
+                      <HealthinessScale
+                        compact
+                        meal={{
+                          name: meal.name,
+                          kcal: Number(meal.kcal) || 0,
+                          protein: Number(meal.protein) || 0,
+                          carbs: Number(meal.carbs) || 0,
+                          fat: Number(meal.fat) || 0,
+                        }}
+                      />
                     </View>
                   </Row>
 
