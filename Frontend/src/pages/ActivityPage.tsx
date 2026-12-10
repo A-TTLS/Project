@@ -77,6 +77,7 @@ export default function ActivityPage({
   onComplete,
 }: ActivityPageProps) {
   const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const { updateProfile, reloadUserData, setHasCompletedOnboarding } = useApp();
   const target = estimateTarget(measurements, level);
 
@@ -94,7 +95,13 @@ export default function ActivityPage({
     const kg = Math.round((weightVal / (imperial ? 2.20462 : 1)) * 10) / 10;
     const targetKg = Math.round((targetVal / (imperial ? 2.20462 : 1)) * 10) / 10;
 
-    await authService.saveOnboarding(measurements, level, target);
+    setSaveError("");
+    const saved = await authService.saveOnboarding(measurements, level, target);
+    if (!saved) {
+      setIsSaving(false);
+      setSaveError("We couldn't save your profile. Please check your details and connection, then try again.");
+      return;
+    }
     await updateProfile({
       currentWeight: kg,
       targetWeight: targetKg,
@@ -176,6 +183,8 @@ export default function ActivityPage({
       <Text style={styles.disclaimerText}>
         Calculated using the validated Mifflin-St Jeor algorithm. You can adjust your targets anytime in Profile.
       </Text>
+
+      {saveError ? <Text style={styles.errorText}>{saveError}</Text> : null}
 
       <ActionButton
         disabled={isSaving}
@@ -312,6 +321,12 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: colors.ink,
     fontFamily: fonts.interBold,
+  },
+  errorText: {
+    fontSize: 13,
+    color: "#B91C1C",
+    textAlign: "center" as unknown as undefined,
+    fontFamily: fonts.interMedium,
   },
   disclaimerText: {
     fontSize: 12,
