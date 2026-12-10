@@ -3,6 +3,7 @@ import { View, Pressable, TextInput, ScrollView, Switch } from 'react-native-web
 import { useApp } from '../context/AppContext';
 import { useProfileStats } from '../hooks/useProfileStats';
 import { ExportCardModal } from '../components/ExportCardModal';
+import { TargetsModal } from '../components/TargetsModal';
 import {
   collectPilotEvaluationMetrics,
   formatPilotMetricsCsv,
@@ -59,6 +60,7 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
     workoutMins,
     todayMeals,
     updateProfile,
+    isCustomTarget,
     signOut,
     showToast,
   } = useApp();
@@ -68,6 +70,7 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
   const shownPoints = live?.snapPoints ?? snapPoints;
   // Modals state
   const [isEditing, setIsEditing] = useState(false);
+  const [showTargetsModal, setShowTargetsModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -131,10 +134,6 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
   const [editBio, setEditBio] = useState('');
   const [editCurrentWeight, setEditCurrentWeight] = useState('');
   const [editTarget, setEditTarget] = useState('');
-  const [editGoal, setEditGoal] = useState('');
-  const [editProtein, setEditProtein] = useState('');
-  const [editCarbs, setEditCarbs] = useState('');
-  const [editFat, setEditFat] = useState('');
 
   // Settings Toggles
   const [isPrivateProfile, setIsPrivateProfile] = useState(false);
@@ -154,10 +153,6 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
     setEditBio('');
     setEditCurrentWeight('');
     setEditTarget('');
-    setEditGoal('');
-    setEditProtein('');
-    setEditCarbs('');
-    setEditFat('');
     setIsEditing(true);
   };
 
@@ -168,10 +163,6 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
       bio: editBio.trim() ? editBio.trim() : userBio,
       currentWeight: parseFloat(editCurrentWeight) || currentWeight,
       targetWeight: parseFloat(editTarget) || targetWeight,
-      calorieGoal: parseInt(editGoal) || calorieGoal,
-      proteinGoal: parseInt(editProtein) || proteinGoal,
-      carbsGoal: parseInt(editCarbs) || carbsGoal,
-      fatGoal: parseInt(editFat) || fatGoal,
     });
     setIsEditing(false);
   };
@@ -367,7 +358,7 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
       <Card style={{ padding: 0, overflow: 'hidden', marginBottom: 24 }}>
         {[
           { label: 'Account & Security', icon: 'lock', desc: userEmail, action: () => setShowSettingsModal(true) },
-          { label: 'Nutrition & Macro Targets', icon: 'target', desc: `${calorieGoal} kcal · ${proteinGoal}g P`, action: openEditModal },
+          { label: 'Nutrition & Macro Targets', icon: 'target', desc: `${calorieGoal} kcal · ${proteinGoal}g P · ${isCustomTarget ? 'Custom' : 'Calculated'}`, action: () => setShowTargetsModal(true) },
           { label: 'Connected Health Apps', icon: 'smartphone', desc: 'Apple Health / Health Connect', action: () => showToast('📱 Connected Devices: CalorieSnap Health Sync') },
           { label: 'Privacy & Group Circles', icon: 'shield', desc: isPrivateProfile ? 'Private' : 'Public', action: () => setShowSettingsModal(true) },
           { label: 'Vouchers & My Wallet', icon: 'gift', desc: 'Active student discounts', action: () => onNavigate('Rewards') },
@@ -418,12 +409,15 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
         ))}
       </Card>
 
+      {/* SCRUM-73: Nutrition & Macro Targets editor */}
+      {showTargetsModal && <TargetsModal onClose={() => setShowTargetsModal(false)} />}
+
       {/* Edit Profile & Bio Modal */}
       {isEditing && (
         <View style={{ position: 'fixed' as any, top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'center', alignItems: 'center', padding: 16, zIndex: 999 }}>
           <View style={{ width: '100%', maxWidth: 440, maxHeight: '90vh', backgroundColor: c.card, borderRadius: 24, padding: 22, overflow: 'hidden' }}>
             <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-              <Txt s={18} w="800">Edit Profile & Goals</Txt>
+              <Txt s={18} w="800">Edit Profile</Txt>
               <Pressable onPress={() => setIsEditing(false)} style={{ padding: 4 }}>
                 <Icon name="close" size={20} color={c.mute} />
               </Pressable>
@@ -494,53 +488,16 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
                 </View>
               </Row>
 
-              <View style={{ gap: 4 }}>
-                <Txt s={12} color={c.mute}>Daily Calorie Target (kcal)</Txt>
-                <TextInput
-                  value={editGoal}
-                  onChangeText={setEditGoal}
-                  inputMode="numeric"
-                  placeholder={`Target: ${calorieGoal} kcal`}
-                  placeholderTextColor="#94A3B8"
-                  style={{ borderWidth: 1, borderColor: c.line, borderRadius: 12, padding: 10, fontSize: 14, color: '#1E293B', minWidth: 0 }}
-                />
-              </View>
-
-              <Row style={{ gap: 8 }}>
-                <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-                  <Txt s={11} color={c.mute}>Protein (g)</Txt>
-                  <TextInput
-                    value={editProtein}
-                    onChangeText={setEditProtein}
-                    inputMode="numeric"
-                    placeholder={`${proteinGoal}g`}
-                    placeholderTextColor="#94A3B8"
-                    style={{ borderWidth: 1, borderColor: c.line, borderRadius: 10, padding: 8, fontSize: 13, color: '#1E293B', minWidth: 0, width: '100%' }}
-                  />
+              <Pressable
+                onPress={() => { setIsEditing(false); setShowTargetsModal(true); }}
+                style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, borderRadius: 12, backgroundColor: c.bg, cursor: 'pointer' as any }}
+              >
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Txt s={13} w="700">Calorie & macro targets</Txt>
+                  <Txt s={11} color={c.mute}>{calorieGoal} kcal · {proteinGoal}g P · {carbsGoal}g C · {fatGoal}g F</Txt>
                 </View>
-                <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-                  <Txt s={11} color={c.mute}>Carbs (g)</Txt>
-                  <TextInput
-                    value={editCarbs}
-                    onChangeText={setEditCarbs}
-                    inputMode="numeric"
-                    placeholder={`${carbsGoal}g`}
-                    placeholderTextColor="#94A3B8"
-                    style={{ borderWidth: 1, borderColor: c.line, borderRadius: 10, padding: 8, fontSize: 13, color: '#1E293B', minWidth: 0, width: '100%' }}
-                  />
-                </View>
-                <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-                  <Txt s={11} color={c.mute}>Fat (g)</Txt>
-                  <TextInput
-                    value={editFat}
-                    onChangeText={setEditFat}
-                    inputMode="numeric"
-                    placeholder={`${fatGoal}g`}
-                    placeholderTextColor="#94A3B8"
-                    style={{ borderWidth: 1, borderColor: c.line, borderRadius: 10, padding: 8, fontSize: 13, color: '#1E293B', minWidth: 0, width: '100%' }}
-                  />
-                </View>
-              </Row>
+                <Icon name="chevronRight" size={16} color={c.mute} />
+              </Pressable>
 
               <Btn bg={c.yellow} onPress={handleSaveProfile} style={{ marginTop: 12, height: 46 }}>
                 Save Changes to Supabase

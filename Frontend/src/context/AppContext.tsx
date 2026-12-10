@@ -3,6 +3,11 @@ import { supabase, isSupabaseConfigured } from '../services/supabaseClient';
 import { authService } from '../services/authService';
 import type { VisionRecognitionResult } from '../services/visionService';
 import { weightService, type WeightLog } from '../services/weightService';
+import {
+  calculateTargetsFromProfile,
+  validateTargets,
+  type DailyTargets,
+} from '../services/targetService';
 
 export interface CapturedMeal {
   name: string;
@@ -99,6 +104,15 @@ interface AppContextType {
   proteinGoal: number;
   carbsGoal: number;
   fatGoal: number;
+  /** SCRUM-29: true when the user set their own target; profile changes then leave it alone. */
+  isCustomTarget: boolean;
+  /** SCRUM-30: the target calculated from the user's profile. */
+  calculatedTargets: DailyTargets;
+  userGender: string;
+  /** SCRUM-28: saves a custom target if it is within safe bounds. Returns error messages otherwise. */
+  setCustomTargets: (t: DailyTargets) => Promise<{ success: boolean; errors?: Record<string, string> }>;
+  /** SCRUM-30: replaces the custom target with the calculated one. */
+  resetToCalculatedTargets: () => Promise<void>;
   hasCompletedOnboarding: boolean | null;
   setHasCompletedOnboarding: (val: boolean | null) => void;
   setCurrentUser: (u: { id?: string; email?: string; name?: string; username?: string }) => Promise<void>;
@@ -112,7 +126,8 @@ interface AppContextType {
     proteinGoal: number;
     carbsGoal: number;
     fatGoal: number;
-  }>) => Promise<boolean>;
+    isCustomTarget: boolean;
+  }>, options?: { silent?: boolean }) => Promise<boolean>;
   signOut: () => Promise<void>;
 
   // Daily Nutrition & Metrics
@@ -286,6 +301,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [fatGoal, setFatGoal] = useState<number>(
     Number(initialCache.fatGoal ?? initialCache.target_fat_g) || 50
   );
+  const [isCustomTarget, setIsCustomTarget] = useState<boolean>(
+    Boolean(initialCache.isCustomTarget ?? initialCache.is_custom_target)
+  );
+  const [userGender, setUserGender] = useState<string>(initialCache.gender || 'Other');
+  const [userAge, setUserAge] = useState<number>(Number(initialCache.age) || 21);
+  const [activityLevel, setActivityLevel] = useState<string>(initialCache.activity_level || 'light');
 
   // User onboarding completion status
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState<boolean | null>(() => {
@@ -500,6 +521,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (profile.target_protein_g) setProteinGoal(Number(profile.target_protein_g));
         if (profile.target_carbs_g) setCarbsGoal(Number(profile.target_carbs_g));
         if (profile.target_fat_g) setFatGoal(Number(profile.target_fat_g));
+        if (profile.gender) setUserGender(profile.gender);
+        if (profile.age) setUserAge(Number(profile.age));
+        if (profile.activity_level) setActivityLevel(profile.activity_level);
+        if (profile.is_custom_target !== undefined && profile.is_custom_target !== null) {
+          setIsCustomTarget(Boolean(profile.is_custom_target));
+        }
 
         const curW = Number(profile.current_weight_kg) || currentWeight;
         const curH = Number(profile.height_cm) || userHeightCm;
@@ -521,6 +548,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
             proteinGoal: profile.target_protein_g,
             carbsGoal: profile.target_carbs_g,
             fatGoal: profile.target_fat_g,
+            isCustomTarget: profile.is_custom_target ?? undefined,
+            gender: profile.gender,
+            age: profile.age,
+            activity_level: profile.activity_level,
             streak_days: profile.streak_days,
             snap_points: profile.snap_points,
           }));
@@ -896,6 +927,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const calculatedBmi = Math.round((cleanWeight / (hM * hM)) * 10) / 10;
     if (calculatedBmi > 10 && calculatedBmi < 60) setBmi(calculatedBmi);
 
+    // SCRUM-29: a new weight refreshes the calculated target, but never a custom one
+    if (!isCustomTarget && cleanWeight !== currentWeight) {
+      void updateProfile({ currentWeight: cleanWeight }, { silent: true });
+    }
+
     setWeightHistory((prev) => {
       const updated = [...prev, newEntry];
       try {
@@ -1137,7 +1173,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   // Profile Update Action
-  const updateProfile = async (patch: Partial<{
+  type ProfilePatch = Partial<{
     name: string;
     username: string;
     bio: string;
@@ -1147,7 +1183,50 @@ export function AppProvider({ children }: { children: ReactNode }) {
     proteinGoal: number;
     carbsGoal: number;
     fatGoal: number;
-  }>): Promise<boolean> => {
+    isCustomTarget: boolean;
+  }>;
+
+  // SCRUM-30: target recommended from the user's current profile
+  const calculatedTargets: DailyTargets = calculateTargetsFromProfile({
+    gender: userGender,
+    age: userAge,
+    heightCm: userHeightCm,
+    weightKg: currentWeight,
+    targetWeightKg: targetWeight,
+    activityLevel,
+  });
+
+  const updateProfile = async (
+    rawPatch: ProfilePatch,
+    options: { silent?: boolean } = {}
+  ): Promise<boolean> => {
+    const patch: ProfilePatch = { ...rawPatch };
+    const nextIsCustom = patch.isCustomTarget ?? isCustomTarget;
+    const weightChanged =
+      (patch.currentWeight !== undefined && patch.currentWeight !== currentWeight) ||
+      (patch.targetWeight !== undefined && patch.targetWeight !== targetWeight);
+    const goalsInPatch =
+      patch.calorieGoal !== undefined ||
+      patch.proteinGoal !== undefined ||
+      patch.carbsGoal !== undefined ||
+      patch.fatGoal !== undefined;
+
+    // SCRUM-29: a weight change refreshes the calculated target, but never a custom one
+    if (weightChanged && !goalsInPatch && !nextIsCustom) {
+      const recalculated = calculateTargetsFromProfile({
+        gender: userGender,
+        age: userAge,
+        heightCm: userHeightCm,
+        weightKg: patch.currentWeight ?? currentWeight,
+        targetWeightKg: patch.targetWeight ?? targetWeight,
+        activityLevel,
+      });
+      patch.calorieGoal = recalculated.kcal;
+      patch.proteinGoal = recalculated.protein;
+      patch.carbsGoal = recalculated.carbs;
+      patch.fatGoal = recalculated.fat;
+    }
+
     if (patch.name !== undefined) setUserName(patch.name);
     if (patch.username !== undefined) setUserHandle(patch.username);
     if (patch.bio !== undefined) setUserBio(patch.bio);
@@ -1162,6 +1241,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (patch.proteinGoal !== undefined) setProteinGoal(patch.proteinGoal);
     if (patch.carbsGoal !== undefined) setCarbsGoal(patch.carbsGoal);
     if (patch.fatGoal !== undefined) setFatGoal(patch.fatGoal);
+    if (patch.isCustomTarget !== undefined) setIsCustomTarget(patch.isCustomTarget);
     if (patch.currentWeight || patch.calorieGoal) {
       setHasCompletedOnboarding(true);
       try { localStorage.setItem('caloriesnap_onboarding_completed', 'true'); } catch { }
@@ -1175,7 +1255,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }));
     } catch { }
 
-    showToast('Profile & Goals updated!');
+    if (!options.silent) showToast('Profile & Goals updated!');
 
     if (isSupabaseConfigured && userId) {
       try {
@@ -1191,11 +1271,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (patch.proteinGoal !== undefined) updatePayload.target_protein_g = patch.proteinGoal;
         if (patch.carbsGoal !== undefined) updatePayload.target_carbs_g = patch.carbsGoal;
         if (patch.fatGoal !== undefined) updatePayload.target_fat_g = patch.fatGoal;
+        if (patch.isCustomTarget !== undefined) updatePayload.is_custom_target = patch.isCustomTarget;
 
-        const { error } = await supabase
+        let { error } = await supabase
           .from('profiles')
           .update(updatePayload)
           .eq('id', userId);
+
+        // Database without the SCRUM-29 column yet: save everything else, keep the flag locally
+        if (error && 'is_custom_target' in updatePayload && /is_custom_target/i.test(error.message)) {
+          console.warn('profiles.is_custom_target missing; run database/member3_custom_target.sql');
+          delete updatePayload.is_custom_target;
+          ({ error } = await supabase
+            .from('profiles')
+            .update(updatePayload)
+            .eq('id', userId));
+        }
 
         if (error) {
           console.warn('Supabase profile update warning:', error.message);
@@ -1205,6 +1296,49 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     }
     return true;
+  };
+
+  // SCRUM-28: save a user-chosen target only when it is within safe bounds
+  const setCustomTargets = async (
+    t: DailyTargets
+  ): Promise<{ success: boolean; errors?: Record<string, string> }> => {
+    const clean: DailyTargets = {
+      kcal: Math.round(Number(t.kcal)),
+      protein: Math.round(Number(t.protein)),
+      carbs: Math.round(Number(t.carbs)),
+      fat: Math.round(Number(t.fat)),
+    };
+    const errors = validateTargets(clean, userGender);
+    if (Object.keys(errors).length > 0) {
+      return { success: false, errors: errors as Record<string, string> };
+    }
+    await updateProfile(
+      {
+        calorieGoal: clean.kcal,
+        proteinGoal: clean.protein,
+        carbsGoal: clean.carbs,
+        fatGoal: clean.fat,
+        isCustomTarget: true,
+      },
+      { silent: true }
+    );
+    showToast('🎯 Custom daily target saved');
+    return { success: true };
+  };
+
+  // SCRUM-30: go back to the calculated target and clear the custom flag
+  const resetToCalculatedTargets = async () => {
+    await updateProfile(
+      {
+        calorieGoal: calculatedTargets.kcal,
+        proteinGoal: calculatedTargets.protein,
+        carbsGoal: calculatedTargets.carbs,
+        fatGoal: calculatedTargets.fat,
+        isCustomTarget: false,
+      },
+      { silent: true }
+    );
+    showToast('↺ Target reset to your calculated target');
   };
 
   // Sign Out
@@ -1345,6 +1479,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         proteinGoal,
         carbsGoal,
         fatGoal,
+        isCustomTarget,
+        calculatedTargets,
+        userGender,
+        setCustomTargets,
+        resetToCalculatedTargets,
         hasCompletedOnboarding,
         setHasCompletedOnboarding,
         setCurrentUser,
