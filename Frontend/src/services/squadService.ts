@@ -71,15 +71,65 @@ export async function sendNudge(squadId: string, targetUserId: string, slot: Mea
   if (error) throw error;
 }
 
-/** Leaving is a plain delete; the database only allows removing your own membership. */
+/** SCRUM-39: leave a squad. The server hands admin to the longest member, and deletes an empty squad. */
 export async function leaveSquad(squadId: string): Promise<void> {
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) throw new Error('Not signed in');
+  const { error } = await supabase.rpc('leave_squad', { p_group_id: squadId });
+  if (error) throw error;
+}
 
-  const { error } = await supabase
-    .from('group_members')
-    .delete()
-    .eq('group_id', squadId)
-    .eq('user_id', auth.user.id);
+/** SCRUM-39: an admin removes someone from the squad. */
+export async function removeSquadMember(squadId: string, userId: string): Promise<void> {
+  const { error } = await supabase.rpc('remove_squad_member', { p_group_id: squadId, p_user_id: userId });
+  if (error) throw error;
+}
+
+export type SquadRole = 'admin' | 'member';
+
+/** Who is admin in this squad (squadmates may read the member list). */
+export async function getSquadRoles(squadId: string): Promise<Record<string, SquadRole>> {
+  const { data, error } = await supabase.from('group_members').select('user_id, role').eq('group_id', squadId);
+  if (error) throw error;
+  return Object.fromEntries((data ?? []).map((r: { user_id: string; role: SquadRole }) => [r.user_id, r.role]));
+}
+
+// ---------------------------------------------------------------------------
+// SCRUM-38 · Encouragement reactions (database/member5_cheers.sql)
+// ---------------------------------------------------------------------------
+
+export const CHEER_EMOJIS = ['👏', '🔥', '💪', '🥗'] as const;
+export type CheerEmoji = (typeof CHEER_EMOJIS)[number];
+
+export interface CheerCount {
+  target_user_id: string;
+  meal_slot: MealSlot;
+  emoji: CheerEmoji;
+  cheer_count: number;
+  /** True if the signed-in user sent this emoji. */
+  mine: boolean;
+}
+
+export async function getCheersToday(squadId: string): Promise<CheerCount[]> {
+  const { data, error } = await supabase.rpc('squad_cheers_today', { p_group_id: squadId });
+  if (error) throw error;
+  return (data ?? []) as CheerCount[];
+}
+
+/** Cheer a squadmate's logged meal. Sending again with another emoji replaces it. */
+export async function sendCheer(squadId: string, targetUserId: string, slot: MealSlot, emoji: CheerEmoji): Promise<void> {
+  const { error } = await supabase.rpc('send_cheer', {
+    p_group_id: squadId,
+    p_target_user_id: targetUserId,
+    p_meal_slot: slot,
+    p_emoji: emoji,
+  });
+  if (error) throw error;
+}
+
+export async function removeCheer(squadId: string, targetUserId: string, slot: MealSlot): Promise<void> {
+  const { error } = await supabase.rpc('remove_cheer', {
+    p_group_id: squadId,
+    p_target_user_id: targetUserId,
+    p_meal_slot: slot,
+  });
   if (error) throw error;
 }
