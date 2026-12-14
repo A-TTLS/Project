@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { View, ScrollView, Pressable, SafeAreaView } from 'react-native-web';
+import { View, SafeAreaView } from 'react-native-web';
 import { AppProvider, useApp } from './context/AppContext';
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
@@ -14,7 +14,7 @@ import TrendScreen from './screens/TrendScreen';
 import ProfileScreen from './screens/ProfileScreen';
 import RewardsScreen from './screens/RewardsScreen';
 import PasswordResetPage from './pages/PasswordResetPage';
-import { Txt, Row, c } from './ui';
+import { Txt, c } from './ui';
 import type { ActivityLevel, UserMeasurements, UserProfile } from './services/authService';
 import { checkSupabaseHealth, supabase } from './services/supabaseClient';
 
@@ -22,10 +22,6 @@ import { checkSupabaseHealth, supabase } from './services/supabaseClient';
 // link's #...type=recovery part from the address bar.
 const OPENED_FROM_RESET_LINK =
   typeof window !== 'undefined' && /type=recovery/.test(window.location.hash + window.location.search);
-
-// The wireframe switcher is a team tool: shown in `npm run dev` or with ?prototype=1, hidden for real users.
-const PROTOTYPE_MODE =
-  import.meta.env.DEV || (typeof window !== 'undefined' && /[?&]prototype=1(&|$)/.test(window.location.search));
 
 // Screens that need a signed-in user
 const APP_SCREENS = new Set([
@@ -89,8 +85,6 @@ function AppContent() {
     });
     return () => data.subscription.unsubscribe();
   }, []);
-  const [dbStatus, setDbStatus] = useState<'checking' | 'connected' | 'offline'>('checking');
-  const [showNavSwitcher, setShowNavSwitcher] = useState(PROTOTYPE_MODE);
 
   // A password-reset link signs the user in with a recovery session; show the new-password form.
   useEffect(() => {
@@ -103,7 +97,6 @@ function AppContent() {
   // Check Supabase Backend Health on load
   useEffect(() => {
     checkSupabaseHealth().then((res) => {
-      setDbStatus(res.connected ? 'connected' : 'offline');
       console.log(`[CalorieSnap] Supabase Backend: ${res.connected ? '🟢 CONNECTED' : '🔴 OFFLINE'} (${res.message})`);
     });
   }, []);
@@ -137,23 +130,9 @@ function AppContent() {
     }
   }, [userId, hasCompletedOnboarding]);
 
-  const allScreens = [
-    'Home',
-    'Social',
-    'Scan',
-    'Scan Result',
-    'Trend',
-    'Trend · Calendar',
-    'Profile',
-    'Rewards',
-    'Landing Page',
-    'Login',
-    'Register',
-    'Profile Setup',
-  ];
 
   const renderActiveScreen = () => {
-    if (hasSession === false && !PROTOTYPE_MODE && APP_SCREENS.has(currentScreen)) {
+    if (hasSession === false && APP_SCREENS.has(currentScreen)) {
       return (
         <LandingPage
           onNavigate={(page) => {
@@ -285,86 +264,12 @@ function AppContent() {
 
   return (
     <View style={{ minHeight: '100vh', width: '100%', backgroundColor: c.bg, display: 'flex', flexDirection: 'column' }}>
-      {/* Top Prototype Wireframe Navigation Bar (team/demo builds only) */}
-      {PROTOTYPE_MODE && (
-      <View
-        style={{
-          backgroundColor: '#fff',
-          borderBottomWidth: 1,
-          borderColor: c.line,
-          paddingVertical: 6,
-          zIndex: 100,
-        }}
-      >
-        <Row style={{ justifyContent: 'space-between', paddingHorizontal: 12, alignItems: 'center' }}>
-          <Row style={{ alignItems: 'center', gap: 6 }}>
-            <View style={{
-              width: 8,
-              height: 8,
-              borderRadius: 4,
-              backgroundColor: dbStatus === 'connected' ? '#22c55e' : dbStatus === 'checking' ? '#eab308' : '#ef4444'
-            }} />
-            <Txt s={11} w="700">CalorieSnap Prototype</Txt>
-            <View style={{
-              paddingHorizontal: 6,
-              paddingVertical: 2,
-              borderRadius: 4,
-              backgroundColor: dbStatus === 'connected' ? '#dcfce7' : dbStatus === 'checking' ? '#fef9c3' : '#fee2e2',
-              marginLeft: 4,
-            }}>
-              <Txt s={9} w="700" color={dbStatus === 'connected' ? '#15803d' : dbStatus === 'checking' ? '#a16207' : '#b91c1c'}>
-                {dbStatus === 'connected' ? 'SUPABASE LIVE' : dbStatus === 'checking' ? 'CONNECTING...' : 'OFFLINE DEMO'}
-              </Txt>
-            </View>
-          </Row>
-
-          <Pressable
-            onPress={() => setShowNavSwitcher(!showNavSwitcher)}
-            style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, backgroundColor: c.bg }}
-          >
-            <Txt s={10} color={c.mute}>{showNavSwitcher ? '▲ Hide Switcher' : '▼ Wireframes'}</Txt>
-          </Pressable>
-        </Row>
-
-        {showNavSwitcher && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ alignItems: 'center', paddingHorizontal: 12, paddingTop: 6, gap: 6 }}
-          >
-            {allScreens.map((name) => {
-              const active = currentScreen === name || (name === 'Social' && currentScreen.startsWith('Social')) || (name === 'Trend' && currentScreen.startsWith('Trend'));
-              return (
-                <Pressable
-                  key={name}
-                  onPress={() => setCurrentScreen(name)}
-                  style={{
-                    paddingHorizontal: 12,
-                    paddingVertical: 5,
-                    borderRadius: 999,
-                    backgroundColor: active ? c.yellow : '#f1f5f9',
-                    borderWidth: 1,
-                    borderColor: active ? c.ink : '#e2e8f0',
-                    cursor: 'pointer' as any,
-                  }}
-                >
-                  <Txt s={11} w={active ? '800' : '600'} color={active ? c.ink : '#475569'}>
-                    {name}
-                  </Txt>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        )}
-      </View>
-      )}
-
       {/* Live Toast Alert Notification */}
       {toastMessage && (
         <View
           style={{
             position: 'fixed' as any,
-            top: !PROTOTYPE_MODE ? 'calc(16px + env(safe-area-inset-top))' as any : showNavSwitcher ? 80 : 45,
+            top: 'calc(16px + env(safe-area-inset-top))' as any,
             left: 20,
             right: 20,
             zIndex: 10000,
