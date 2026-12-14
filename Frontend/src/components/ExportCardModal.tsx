@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native-web';
 import { useApp } from '../context/AppContext';
-import { Btn, Row, Txt, c } from '../ui';
+import { Btn, Row, Txt, c, ModalOverlay, Icon } from '../ui';
 import {
   buildCardShareText,
   downloadCardPng,
@@ -100,7 +100,7 @@ export function ExportCardModal({ visible, onClose, initialCaption = '' }: Expor
   const handleNativeShare = async () => {
     const result = await shareCardToOtherApps(cardData, cardBlob);
     if (result === 'shared') {
-      showToast('📤 Card shared!');
+      showToast('Card shared!');
       return;
     }
     // Fallback on desktop browsers without Web Share API: copy text + download PNG
@@ -110,19 +110,19 @@ export function ExportCardModal({ visible, onClose, initialCaption = '' }: Expor
     if (previewUrl) {
       downloadCardPng(previewUrl);
     }
-    showToast('📥 PNG card saved & summary copied for pasting into any app!');
+    showToast('PNG card saved & summary copied for pasting into any app!');
   };
 
   const handleDownloadPng = () => {
     if (!previewUrl) return;
     downloadCardPng(previewUrl);
-    showToast('🖼️ Progress card saved as PNG');
+    showToast('Progress card saved as PNG');
   };
 
   const handleCopyText = async () => {
     try {
       await navigator.clipboard.writeText(shareText);
-      showToast('📋 Card summary copied to clipboard');
+      showToast('Card summary copied to clipboard');
     } catch {
       showToast('Unable to copy automatically — please save the PNG card');
     }
@@ -139,20 +139,7 @@ export function ExportCardModal({ visible, onClose, initialCaption = '' }: Expor
   if (!visible) return null;
 
   return (
-    <View
-      style={{
-        position: 'fixed' as any,
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        zIndex: 9999,
-        backgroundColor: 'rgba(0,0,0,0.55)',
-        justifyContent: 'center',
-        alignItems: 'center',
-        padding: 16,
-      }}
-    >
+    <ModalOverlay visible>
         <View
           style={{
             width: '100%',
@@ -168,8 +155,8 @@ export function ExportCardModal({ visible, onClose, initialCaption = '' }: Expor
               <Txt s={18} w="800">Export Card to Other Apps</Txt>
               <Txt s={11} color={c.mute}>Share your daily progress card anywhere</Txt>
             </View>
-            <Pressable onPress={onClose} style={{ padding: 6 }}>
-              <Txt s={18} w="700" color={c.mute}>✕</Txt>
+            <Pressable onPress={onClose} accessibilityLabel="Close" style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="close" size={20} color={c.mute} />
             </Pressable>
           </Row>
 
@@ -220,15 +207,24 @@ export function ExportCardModal({ visible, onClose, initialCaption = '' }: Expor
             />
 
             <Btn bg={c.dark} onPress={handleNativeShare} style={{ marginBottom: 8 }}>
-              <Txt s={13} w="800" color="#FFFFFF">📤 Share to Other Apps</Txt>
+              <Row style={{ gap: 6, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="share" size={15} color={"#FFFFFF"} />
+                <Txt s={13} w="800" color="#FFFFFF">Share to Other Apps</Txt>
+              </Row>
             </Btn>
 
             <Row style={{ gap: 8, marginBottom: 12 }}>
               <Btn bg={c.yellow} onPress={handleDownloadPng} style={{ flex: 1 }}>
-                <Txt s={12} w="800">🖼️ Save PNG</Txt>
+                <Row style={{ gap: 6, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="download" size={15} color={c.ink} />
+                <Txt s={12} w="800">Save PNG</Txt>
+              </Row>
               </Btn>
               <Btn bg={c.green} onPress={handleCopyText} style={{ flex: 1 }}>
-                <Txt s={12} w="800">📋 Copy Text</Txt>
+                <Row style={{ gap: 6, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="copy" size={15} color={c.ink} />
+                <Txt s={12} w="800">Copy Text</Txt>
+              </Row>
               </Btn>
             </Row>
 
@@ -260,6 +256,6 @@ export function ExportCardModal({ visible, onClose, initialCaption = '' }: Expor
             </Row>
           </ScrollView>
         </View>
-      </View>
+      </ModalOverlay>
   );
 }

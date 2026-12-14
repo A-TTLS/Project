@@ -9,11 +9,13 @@ import {
   Txt,
   Card,
   IconBox,
+  Icon,
   Btn,
   Ph,
   SectionHead,
   Pill,
   c,
+  ModalOverlay,
 } from '../ui';
 
 interface RewardsScreenProps {
@@ -233,8 +235,8 @@ export default function RewardsScreen({ onNavigate }: RewardsScreenProps) {
     setBusy(true);
     const res = await rewards.claim(m.missionId);
     setBusy(false);
-    if (res.success) demo.showToast(`🎉 +${m.reward} SnapPoints · ${m.title}`);
-    else alert(res.message);
+    if (res.success) demo.showToast(`+${m.reward} SnapPoints · ${m.title}`);
+    else demo.showToast(res.message);
   };
 
   const handleClaimVoucher = async (v: VoucherView) => {
@@ -243,12 +245,11 @@ export default function RewardsScreen({ onNavigate }: RewardsScreenProps) {
       setBusy(true);
       const res = await rewards.redeem(v.live);
       setBusy(false);
-      if (res.success) demo.showToast(`🎁 ${res.message}`);
-      else alert(res.message);
+      demo.showToast(res.message);
       return;
     }
     const res = demo.claimVoucher(v);
-    if (!res.success) alert(res.message);
+    if (!res.success) demo.showToast(res.message);
   };
 
   const missionPill = (m: MissionView) => {
@@ -267,11 +268,11 @@ export default function RewardsScreen({ onNavigate }: RewardsScreenProps) {
     <Screen hideTabBar onSelectTab={onNavigate}>
       {/* Top Header */}
       <Row style={{ alignItems: 'center', marginBottom: 12 }}>
-        <IconBox label="←" onPress={() => onNavigate('Home')} />
+        <IconBox size={40} label="arrowLeft" onPress={() => onNavigate('Home')} />
         <Txt s={22} w="800" style={{ flex: 1, marginHorizontal: 12 }}>
           Your feel-good perks.
         </Txt>
-        <IconBox label="wallet" onPress={() => setShowWallet(true)} />
+        <IconBox size={40} label="wallet" onPress={() => setShowWallet(true)} />
       </Row>
 
       <Txt s={12} color={c.mute} style={{ marginBottom: 14 }}>
@@ -284,7 +285,7 @@ export default function RewardsScreen({ onNavigate }: RewardsScreenProps) {
         </Txt>
       )}
       {rewards.error && (
-        <Card bg="#fdecec" style={{ marginBottom: 12 }}>
+        <Card bg="#fdecec" style={{ marginBottom: 16 }}>
           <Txt s={12} w="700">Could not load your rewards</Txt>
           <Txt s={11} color={c.mute} style={{ marginTop: 2 }}>{rewards.error}</Txt>
           <View style={{ marginTop: 8, alignSelf: 'flex-start' }}>
@@ -294,35 +295,35 @@ export default function RewardsScreen({ onNavigate }: RewardsScreenProps) {
       )}
 
       {/* SnapPoints Balance Card */}
-      <Card bg={c.yellow}>
+      <Card bg={c.yellow} style={{ marginBottom: 16 }}>
         <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-          <Txt s={11} w="700">YOUR SNAPPOINTS</Txt>
-          <IconBox size={28} label="⏱" />
+          <Txt s={12} w="700">Your SnapPoints</Txt>
         </Row>
         <Txt s={44} w="800" style={{ marginVertical: 8 }}>
           {rewards.loading && live ? '…' : snapPoints.toLocaleString()}
         </Txt>
-        <Txt s={12} style={{ marginBottom: 14 }}>
-          🔥 {streakDays}-Day Active Streak
-        </Txt>
+        <Row style={{ alignItems: 'center', gap: 6, marginBottom: 14 }}>
+          <Icon name="flame" size={14} color={c.ink} />
+          <Txt s={12}>{streakDays}-day streak</Txt>
+        </Row>
 
         <Btn bg={c.card} onPress={() => setShowWallet(true)}>
-          My Wallet · {activeWallet.length} active vouchers
+          My Wallet · {activeWallet.length} active {activeWallet.length === 1 ? 'voucher' : 'vouchers'}
         </Btn>
       </Card>
 
       {/* Daily Missions */}
-      <Row style={{ justifyContent: 'space-between', marginTop: 22, marginBottom: 10 }}>
-        <Txt s={16} w="800">Daily missions</Txt>
+      <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginTop: 8, marginBottom: 12 }}>
+        <Txt s={18} w="800">Daily missions</Txt>
         <Txt s={11} color={c.mute}>Today · {todayLabel}</Txt>
       </Row>
 
-      <Card>
+      <Card style={{ marginBottom: 16 }}>
         {missions.map((m, i) => (
           <View key={m.key} style={{ marginBottom: i < missions.length - 1 ? 16 : 0 }}>
             <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
               <Row style={{ flex: 1, alignItems: 'center' }}>
-                <IconBox size={30} label={m.done ? '✓' : '🎯'} />
+                <IconBox size={32} label={m.done ? 'check' : 'target'} />
                 <View style={{ marginLeft: 10 }}>
                   <Txt w="700">{m.title}</Txt>
                   <Txt s={11} color={c.mute}>
@@ -340,45 +341,9 @@ export default function RewardsScreen({ onNavigate }: RewardsScreenProps) {
         ))}
       </Card>
 
-      {/* Claim Vouchers Carousel */}
-      <SectionHead title="Claim vouchers" right="Swipe for more" />
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{ marginHorizontal: -20 }}
-        contentContainerStyle={{ paddingHorizontal: 20 }}
-      >
-        {vouchers.map((v) => (
-          <Pressable
-            key={v.id}
-            onPress={() => handleClaimVoucher(v)}
-            style={{ cursor: 'pointer' as any }}
-          >
-            <Card
-              bg={v.color}
-              style={{
-                width: 260,
-                height: 135,
-                marginRight: 12,
-                justifyContent: 'space-between',
-              }}
-            >
-              <Row style={{ justifyContent: 'space-between' }}>
-                <Txt s={12} color={c.mute}>{v.brand}</Txt>
-                <Pill bg={c.card}>{v.points} pts</Pill>
-              </Row>
-              <View>
-                <Txt s={22} w="800">{v.discount}</Txt>
-                <Txt s={12} color={c.ink}>{v.title}</Txt>
-              </View>
-            </Card>
-          </Pressable>
-        ))}
-      </ScrollView>
-
       {/* Partner Treats List */}
-      <Row style={{ justifyContent: 'space-between', marginTop: 20, marginBottom: 4 }}>
-        <Txt s={16} w="800">All partner treats</Txt>
+      <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginTop: 8, marginBottom: 4 }}>
+        <Txt s={18} w="800">Partner vouchers</Txt>
         <Txt s={11} color={c.mute}>{vouchers.length} vouchers</Txt>
       </Row>
       <Txt s={11} color={c.mute} style={{ marginBottom: 12 }}>
@@ -389,7 +354,7 @@ export default function RewardsScreen({ onNavigate }: RewardsScreenProps) {
         const outOfStock = v.live?.stock === 0;
         const affordable = snapPoints >= v.points;
         return (
-          <Card key={v.id} style={{ marginBottom: 12 }}>
+          <Card key={v.id} style={{ marginBottom: 16 }}>
             <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
               <Row style={{ alignItems: 'center', flex: 1, marginRight: 8 }}>
                 <BrandSketchIcon brand={v.brand} title={v.title} />
@@ -428,12 +393,12 @@ export default function RewardsScreen({ onNavigate }: RewardsScreenProps) {
 
       {/* My Wallet Modal */}
       {showWallet && (
-        <View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'center', alignItems: 'center', padding: 20, zIndex: 99 }}>
+        <ModalOverlay visible>
           <View style={{ width: '100%', maxWidth: 440, backgroundColor: c.card, borderRadius: 24, padding: 24, gap: 14 }}>
             <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
               <Txt s={20} w="800">My Claimed Vouchers</Txt>
-              <Pressable onPress={() => setShowWallet(false)}>
-                <Txt s={18} color={c.mute}>✕</Txt>
+              <Pressable onPress={() => setShowWallet(false)} accessibilityLabel="Close" style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', marginRight: -8 }}>
+                <Icon name="close" size={20} color={c.mute} />
               </Pressable>
             </Row>
 
@@ -474,7 +439,7 @@ export default function RewardsScreen({ onNavigate }: RewardsScreenProps) {
               Close Wallet
             </Btn>
           </View>
-        </View>
+        </ModalOverlay>
       )}
     </Screen>
   );

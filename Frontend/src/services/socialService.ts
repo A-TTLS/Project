@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient';
+import { stripTranslatedChinese } from '../utils/textSanitizer';
 
 // Member 5 · Social: Following & Discover feeds, likes, comments, follows,
 // post visibility and sharing a daily progress card.
@@ -60,7 +61,10 @@ export async function getFeed(tab: FeedTab, search = '', filter: FeedFilter = 'a
     p_limit: 30,
   });
   if (error) throw error;
-  return (data ?? []) as FeedPost[];
+  return ((data ?? []) as FeedPost[]).map((post) => ({
+    ...post,
+    caption: post.caption ? stripTranslatedChinese(post.caption) : post.caption,
+  }));
 }
 
 /** Progress rings: me and my squadmates. */

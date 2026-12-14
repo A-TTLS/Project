@@ -8,7 +8,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native-web";
-import { authService, type UserProfile } from "../services/authService";
+import { authService, validateUsername, type UserProfile } from "../services/authService";
 import { useApp } from "../context/AppContext";
 import { ActionButton, colors, fonts, Icon, type IconName } from "../ui";
 
@@ -45,11 +45,12 @@ export default function RegisterPage({
       setMessage({ type: "error", text: "Please enter your full name." });
       return;
     }
-    if (!username.trim()) {
-      setMessage({ type: "error", text: "Please choose a username." });
+    const usernameError = validateUsername(username);
+    if (usernameError) {
+      setMessage({ type: "error", text: usernameError });
       return;
     }
-    if (!email.trim() || !email.includes("@")) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setMessage({ type: "error", text: "Please enter a valid university or personal email." });
       return;
     }
@@ -78,7 +79,13 @@ export default function RegisterPage({
     const res = await authService.register(profile, password);
     setIsSubmitting(false);
 
-    if (res.success) {
+    if (res.success && res.needsConfirmation) {
+      setMessage({
+        type: "success",
+        text: "Account created! Check your email for a confirmation link, then sign in to set up your profile.",
+      });
+      setTimeout(() => onGoToLogin(), 2500);
+    } else if (res.success) {
       if (res.user) await setCurrentUser(res.user);
       await reloadUserData();
       setMessage({ type: "success", text: "Account created successfully!" });
@@ -167,6 +174,7 @@ export default function RegisterPage({
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel="Go back"
             onPress={onGoBack}
             style={({ pressed }: { pressed: boolean }) => [styles.backBtn, pressed && styles.pressed]}
           >
@@ -310,10 +318,12 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.background,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: "#D9D9D9",
     alignItems: "center",
     justifyContent: "center",
     cursor: "pointer" as unknown as undefined,
@@ -453,6 +463,11 @@ const styles = StyleSheet.create({
     fontFamily: fonts.interRegular,
   },
   eyeBtn: {
+    width: 40,
+    height: 40,
+    marginRight: -10,
+    alignItems: "center",
+    justifyContent: "center",
     cursor: "pointer" as unknown as undefined,
   },
   checkboxRow: {
@@ -502,6 +517,9 @@ const styles = StyleSheet.create({
     fontFamily: fonts.interRegular,
   },
   switchBtn: {
+    minHeight: 40,
+    justifyContent: "center",
+    paddingHorizontal: 4,
     cursor: "pointer" as unknown as undefined,
   },
   switchLink: {

@@ -10,7 +10,8 @@ import {
   type DayStatus,
   type MealCategory,
 } from '../services/calendarService';
-import { Card, Row, Txt, Pill, c } from '../ui';
+import { Card, Row, Txt, Pill, c, Icon } from '../ui';
+import { HealthinessScale } from './HealthinessScale';
 
 // Member 5 · Trend → Meal Calendar (SCRUM-63).
 // Monthly calendar with a coloured dot per day (vs. the calorie target),
@@ -27,7 +28,7 @@ const STATUS_COLOR: Record<DayStatus, string> = {
 
 const STATUS_LABEL: Record<Exclude<DayStatus, 'none'>, { text: string; bg: string }> = {
   under: { text: '↓ Under target', bg: '#FFF1C9' },
-  on: { text: '✓ Within target', bg: c.green },
+  on: { text: 'Within target', bg: c.green },
   over: { text: '↑ Over target', bg: c.red },
 };
 
@@ -281,15 +282,16 @@ function DayBreakdown({
             borderColor: c.line,
           }}
         >
-          <Txt s={12} w="700">
-            💧 {day.waterMl.toLocaleString()} ml
-          </Txt>
-          <Txt s={12} w="700">
-            👟 {day.steps.toLocaleString()} steps
-          </Txt>
-          <Txt s={12} w="700">
-            🔥 {day.burned.toLocaleString()} kcal
-          </Txt>
+          {([
+            ['droplet', `${day.waterMl.toLocaleString()} ml`],
+            ['footprints', `${day.steps.toLocaleString()} steps`],
+            ['flame', `${day.burned.toLocaleString()} kcal`],
+          ] as const).map(([icon, text]) => (
+            <Row key={icon} style={{ alignItems: 'center', gap: 4 }}>
+              <Icon name={icon} size={13} color={c.ink} />
+              <Txt s={12} w="700">{text}</Txt>
+            </Row>
+          ))}
         </Row>
       </Card>
 
@@ -373,6 +375,16 @@ function CategoryCard({ category, day }: { category: MealCategory; day: Calendar
                 <Txt s={11} color={c.mute}>
                   {m.time} · P {Math.round(m.protein)}g · C {Math.round(m.carbs)}g · F {Math.round(m.fat)}g
                 </Txt>
+                <HealthinessScale
+                  compact
+                  meal={{
+                    name: m.name,
+                    kcal: Number(m.kcal) || 0,
+                    protein: Number(m.protein) || 0,
+                    carbs: Number(m.carbs) || 0,
+                    fat: Number(m.fat) || 0,
+                  }}
+                />
               </View>
               <Txt s={13} w="700">
                 {m.kcal.toLocaleString()} kcal

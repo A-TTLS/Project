@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, type ReactNode } from 'react';
 import { View, Pressable, TextInput } from 'react-native-web';
 import {
   ResponsiveContainer,
@@ -10,43 +10,49 @@ import {
   ReferenceLine,
 } from 'recharts';
 import { type WeightLog } from '../services/weightService';
-import { Card, Row, Txt, Btn, Icon, ModalOverlay, c } from '../ui';
+import { Card, Row, Txt, Btn, Icon, ModalOverlay, CardHeader, c } from '../ui';
+import type { TrendRange } from '../services/trendsService';
+import { bucketsFor } from '../services/activityTrendService';
+import { AnimatedScaleIcon } from './AnimatedIcons';
 
 interface WeightTrendCardProps {
   currentWeight: number;
   targetWeight?: number;
   weightLogs: WeightLog[];
   onLogWeight: (weightKg: number, note?: string) => Promise<any>;
+  /** Shared Trends range. The window matches the bar charts on the same page. */
+  range: TrendRange;
+  /** Extra content at the bottom of the card (the BMI AI read on Trends). */
+  footer?: ReactNode;
 }
+
+const RANGE_SUB: Record<TrendRange, string> = {
+  week: 'This week · each weigh-in',
+  month: 'Last 5 weeks · each weigh-in',
+  '6months': 'Last 6 months · each weigh-in',
+};
 
 export function WeightTrendCard({
   currentWeight,
   targetWeight,
   weightLogs,
   onLogWeight,
+  range,
+  footer,
 }: WeightTrendCardProps) {
-  const [timeframe, setTimeframe] = useState<'7D' | '30D' | 'All'>('30D');
   const [showLogModal, setShowLogModal] = useState(false);
   const [inputWeight, setInputWeight] = useState(String(currentWeight || 65));
   const [note, setNote] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Filter and prepare chart data based on timeframe
+  // Filter and prepare chart data for the shared Trends range
   const chartData = useMemo(() => {
     let filtered = [...weightLogs].sort(
       (a, b) => new Date(a.recorded_at).getTime() - new Date(b.recorded_at).getTime()
     );
 
-    const now = new Date();
-    if (timeframe === '7D') {
-      const cut = new Date();
-      cut.setDate(cut.getDate() - 7);
-      filtered = filtered.filter((l) => new Date(l.recorded_at) >= cut);
-    } else if (timeframe === '30D') {
-      const cut = new Date();
-      cut.setDate(cut.getDate() - 30);
-      filtered = filtered.filter((l) => new Date(l.recorded_at) >= cut);
-    }
+    const cut = bucketsFor(range)[0].start;
+    filtered = filtered.filter((l) => new Date(l.recorded_at) >= cut);
 
     if (filtered.length === 0 && currentWeight > 0) {
       // Single fallback point today
@@ -57,7 +63,12 @@ export function WeightTrendCard({
       }];
     }
 
-    return filtered.map((l) => {
+    // One point per day: several weigh-ins on the same day keep only the latest,
+    // so the x-axis never repeats the same date.
+    const latestPerDay = new Map<string, (typeof filtered)[number]>();
+    for (const l of filtered) latestPerDay.set(new Date(l.recorded_at).toDateString(), l);
+
+    return [...latestPerDay.values()].map((l) => {
       const d = new Date(l.recorded_at);
       return {
         date: d.toLocaleDateString([], { month: 'short', day: 'numeric' }),
@@ -66,7 +77,7 @@ export function WeightTrendCard({
         note: l.note,
       };
     });
-  }, [weightLogs, timeframe, currentWeight]);
+  }, [weightLogs, range, currentWeight]);
 
   // Compute net change over selected period
   const { netChange, changeLabel, isLoss, isGain } = useMemo(() => {
@@ -126,49 +137,9 @@ export function WeightTrendCard({
 
   return (
     <>
-      <Card style={{ padding: 16, marginBottom: 16 }}>
-        {/* Header & Timeframe Pills */}
-        <Row style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-          <Row style={{ alignItems: 'center', gap: 8 }}>
-            <View
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: 16,
-                backgroundColor: '#FFEFA0',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-              }}
-            >
-              <Icon name="scale" size={16} color={c.ink} />
-            </View>
-            <Txt s={15} w="800">Weight Trend</Txt>
-          </Row>
-
-          <Row style={{ gap: 4, backgroundColor: c.bg, padding: 3, borderRadius: 10, flexShrink: 0 }}>
-            {(['7D', '30D', 'All'] as const).map((tf) => {
-              const active = timeframe === tf;
-              return (
-                <Pressable
-                  key={tf}
-                  onPress={() => setTimeframe(tf)}
-                  style={{
-                    paddingHorizontal: 10,
-                    paddingVertical: 4,
-                    borderRadius: 7,
-                    backgroundColor: active ? '#FFFFFF' : 'transparent',
-                    boxShadow: active ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                  }}
-                >
-                  <Txt s={11} w={active ? '700' : '500'} color={active ? c.ink : c.mute}>
-                    {tf}
-                  </Txt>
-                </Pressable>
-              );
-            })}
-          </Row>
-        </Row>
+      <Card style={{ marginBottom: 16 }}>
+        {/* Header & Timeframe */}
+        <CardHeader icon={<AnimatedScaleIcon />} title="Weight trend" sub={RANGE_SUB[range]} />
 
         {/* Current Weight, Net Change & Quick Log Button */}
         <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 8, marginTop: 12, marginBottom: 12 }}>
@@ -222,7 +193,7 @@ export function WeightTrendCard({
         <View style={{ width: '100%', height: 160, marginTop: 4 }}>
           {chartData.length > 0 ? (
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+              <AreaChart data={chartData} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="weightGrad" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#10B981" stopOpacity={0.3} />
@@ -231,16 +202,16 @@ export function WeightTrendCard({
                 </defs>
                 <XAxis
                   dataKey="date"
-                  tick={{ fontSize: 10, fill: '#94A3B8' }}
+                  tick={{ fontSize: 11, fill: '#94A3B8' }}
                   axisLine={{ stroke: '#E2E8F0' }}
                   tickLine={false}
                 />
                 <YAxis
                   domain={[minWeight, maxWeight]}
-                  tick={{ fontSize: 10, fill: '#94A3B8' }}
+                  tick={{ fontSize: 11, fill: '#94A3B8' }}
                   axisLine={false}
                   tickLine={false}
-                  width={35}
+                  width={40}
                 />
                 <Tooltip
                   contentStyle={{
@@ -273,7 +244,7 @@ export function WeightTrendCard({
                   strokeWidth={2.5}
                   fillOpacity={1}
                   fill="url(#weightGrad)"
-                  dot={{ r: 3, fill: '#10B981', strokeWidth: 1, stroke: '#FFFFFF' }}
+                  dot={{ r: chartData.length === 1 ? 6 : 3, fill: '#10B981', strokeWidth: 1, stroke: '#FFFFFF' }}
                   activeDot={{ r: 5, fill: '#059669' }}
                 />
               </AreaChart>
@@ -284,6 +255,7 @@ export function WeightTrendCard({
             </View>
           )}
         </View>
+        {footer}
       </Card>
 
       {/* Log Weight Modal */}

@@ -1,11 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { View, Pressable, TextInput, ScrollView, Image, useWindowDimensions } from 'react-native-web';
 import { useApp, type MealItem, type WeightLogItem } from '../context/AppContext';
-import { loadLocalFoods, searchLocalFoods, resolveFoodImageUrl, LocalFood } from '../services/localFoodSearch';
+import WeekStrip from '../components/WeekStrip';
+import { loadLocalFoods, searchLocalFoods, resolveFoodImageUrl, validateManualFoodName, LocalFood } from '../services/localFoodSearch';
+import { describeMealWithAI, estimateFoodNutritionWithAI, validateFoodNameWithAI } from '../services/visionService';
 import { WaterIntakeCard } from '../components/WaterIntakeCard';
 import { StepCounterCard } from '../components/StepCounterCard';
 import { PortionWheelPicker } from '../components/PortionWheelPicker';
 import { DeleteConfirmModal } from '../components/DeleteConfirmModal';
+import { HealthinessScale } from '../components/HealthinessScale';
 import {
   Screen,
   Row,
@@ -18,8 +21,13 @@ import {
   TwoToneCalorieRing,
   Icon,
   c,
+  ModalOverlay,
 } from '../ui';
 import { useAutoSteps } from '../hooks/useAutoSteps';
+import QuickRelog from '../components/QuickRelog';
+import { TargetsModal } from '../components/TargetsModal';
+import { useQuickRelog } from '../hooks/useQuickRelog';
+import { AnimatedScaleIcon } from '../components/AnimatedIcons';
 
 interface HomeScreenProps {
   onNavigate: (screen: string) => void;
@@ -61,6 +69,21 @@ function estimateWorkoutCalories(minutes: number, workoutType: string, weightKg 
   }
 
   return Math.max(1, Math.round(met * safeWeight * (mins / 60)));
+}
+
+function sanitizeDecimalInput(val: string): string {
+  const cleaned = val.replace(/[^0-9.]/g, '');
+  const dotIdx = cleaned.indexOf('.');
+  if (dotIdx === -1) return cleaned;
+  return `${cleaned.slice(0, dotIdx + 1)}${cleaned.slice(dotIdx + 1).replace(/\./g, '')}`;
+}
+
+function getDefaultMealCategory(): 'Breakfast' | 'Lunch' | 'Dinner' | 'Snacks' {
+  const hour = new Date().getHours();
+  if (hour < 11) return 'Breakfast';
+  if (hour < 15) return 'Lunch';
+  if (hour < 18) return 'Snacks';
+  return 'Dinner';
 }
 
 function getMealEmoji(name: string, category?: string): string {
@@ -190,7 +213,7 @@ function getMealEmoji(name: string, category?: string): string {
     n.includes('煎饼') ||
     n.includes('apam balik')
   ) {
-    return '🫓';
+    return '🥞';
   }
   if (n.includes('croissant')) return '🥐';
   if (n.includes('sandwich') || n.includes('subway') || n.includes('wrap') || n.includes('toast')) return '🥪';
@@ -282,13 +305,14 @@ function buildRealWeightSparkline(logs: WeightLogItem[], width = 120, height = 4
 /**
  * Animated Athlete Lifting Dumbbells SVG for Workout Card
  */
+
 function AnimatedWorkoutIcon({ active }: { active: boolean }) {
   const dur = active ? '0.85s' : '1.45s';
   return (
     <View
       style={{
-        width: 36,
-        height: 36,
+        width: 34,
+        height: 34,
         borderRadius: 12,
         backgroundColor: '#FFFFFF',
         borderWidth: 1,
@@ -372,10 +396,17 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
     setEditingMeal,
     setCapturedMeal,
     showToast,
+    avatarUrl,
+    preferences,
   } = useApp();
 
   // Member 5 · Android app: keep today's steps in sync with Health Connect (no-op in browser/iPhone)
   useAutoSteps(stepsCount, addSteps);
+  // SCRUM-73: open the targets editor straight from the calorie card
+  const [showTargetsModal, setShowTargetsModal] = useState(false);
+
+  // Member 5 · SCRUM-16: shared by the "Log again" row and the ☆ on each logged meal
+  const quick = useQuickRelog(todayMeals as any);
 
   const [workoutLabel, setWorkoutLabel] = useState<string>(contextWorkoutLabel || 'Afternoon strength');
 
@@ -412,7 +443,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
   const handleSaveWeight = async () => {
     const parsed = parseFloat(weightInputKg);
     if (!Number.isFinite(parsed) || parsed <= 0) {
-      showToast('⚠️ Please enter a valid weight in kg');
+      showToast('Please enter a valid weight in kg');
       return;
     }
     await logWeight(parsed, weightInputNote);
@@ -422,7 +453,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
   const handleSaveSteps = async () => {
     const added = Math.max(0, parseInt(stepsInput, 10) || 0);
     if (added <= 0) {
-      showToast('⚠️ Please enter steps greater than 0');
+      showToast('Please enter steps greater than 0');
       return;
     }
     await addSteps(added);
@@ -463,7 +494,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
       : estimateWorkoutCalories(mins, label, currentWeight);
 
     if (mins <= 0 && kcal <= 0) {
-      showToast('⚠️ Enter workout minutes or calories burned');
+      showToast('Enter workout minutes or calories burned');
       return;
     }
 
@@ -476,12 +507,21 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
   // Quick Add Meal Modal State
   const [showAddMealModal, setShowAddMealModal] = useState(false);
   const [mealName, setMealName] = useState('');
-  const [mealCategory, setMealCategory] = useState<'Breakfast' | 'Lunch' | 'Dinner' | 'Snacks'>('Lunch');
+  const [mealCategory, setMealCategory] = useState<'Breakfast' | 'Lunch' | 'Dinner' | 'Snacks'>(getDefaultMealCategory);
   const [mealKcal, setMealKcal] = useState('');
   const [mealProtein, setMealProtein] = useState('');
   const [mealCarbs, setMealCarbs] = useState('');
   const [mealFat, setMealFat] = useState('');
   const [mealImageUrl, setMealImageUrl] = useState<string | undefined>(undefined);
+  const [manualFoodError, setManualFoodError] = useState<string | null>(null);
+  const [nonFoodPopupMessage, setNonFoodPopupMessage] = useState<{ title: string; message: string } | null>(null);
+  const [isValidatingFoodAI, setIsValidatingFoodAI] = useState(false);
+  const [isEstimatingNutritionAI, setIsEstimatingNutritionAI] = useState(false);
+  // "Describe it in words": one sentence about the whole meal, filled in by AI
+  const [describeOpen, setDescribeOpen] = useState(false);
+  const [describeText, setDescribeText] = useState('');
+  const [isDescribing, setIsDescribing] = useState(false);
+  const [describedItems, setDescribedItems] = useState<string[]>([]);
 
   // Base Nutritional Values for Live Recalculation (null until a meal is selected)
   const [baseNutrients, setBaseNutrients] = useState<{
@@ -517,6 +557,23 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
   const [isLoadingFoods, setIsLoadingFoods] = useState(false);
   const [foodDatasetError, setFoodDatasetError] = useState<string | null>(null);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const preventSuggestionsBlurRef = useRef(false);
+  const [recentMeals, setRecentMeals] = useState<Array<{
+    name: string;
+    category: 'Breakfast' | 'Lunch' | 'Dinner' | 'Snacks';
+    kcal: number;
+    protein: number;
+    carbs: number;
+    fat: number;
+    image?: string;
+  }>>(() => {
+    try {
+      const saved = localStorage.getItem('caloriesnap_recent_meals');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
 
   useEffect(() => {
     setIsLoadingFoods(true);
@@ -569,18 +626,35 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
 
   const handleMealNameChange = (text: string) => {
     setMealName(text);
+    if (baseNutrients || !text.trim()) {
+      setMealKcal('');
+      setMealProtein('');
+      setMealCarbs('');
+      setMealFat('');
+      setPortionMultiplier(1.0);
+      setSelectedFraction('1');
+      setSelectedGrams(null);
+    }
+    setMealImageUrl(undefined);
+    setBaseNutrients(null);
     if (!text.trim()) {
       setFoodSuggestions([]);
       setShowSuggestions(false);
+      setManualFoodError(null);
       return;
     }
+    const validation = validateManualFoodName(text, localFoods);
+    setManualFoodError(validation.valid ? null : validation.reason || null);
     const filtered = searchLocalFoods(localFoods, text);
     setFoodSuggestions(filtered);
     setShowSuggestions(true);
   };
 
   const handleSelectFood = (food: LocalFood) => {
+    preventSuggestionsBlurRef.current = false;
     setMealName(food.name);
+    setManualFoodError(null);
+    setMealImageUrl(food.image_url || resolveFoodImageUrl(food.name, food.category) || undefined);
     const base = {
       kcal: food.calories || 0,
       protein: food.protein_g || 0,
@@ -604,8 +678,11 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
   const safeGoal = Math.max(1, Number(calorieGoal) || 2000);
   const safeConsumed = Math.max(0, Number(consumedKcal) || 0);
   const safeBurned = Math.max(0, displayBurnedKcal);
-  const remainingKcal = Math.max(0, Math.round(safeGoal - safeConsumed + safeBurned));
-  const progressPct = Math.min(100, Math.round((safeConsumed / safeGoal) * 100));
+  // Calories burned add to today's budget, so %, ring and "left" all use the same number
+  const dailyBudget = safeGoal + safeBurned;
+  const remainingKcal = Math.max(0, Math.round(dailyBudget - safeConsumed));
+  const overKcal = Math.max(0, Math.round(safeConsumed - dailyBudget));
+  const progressPct = Math.round((safeConsumed / dailyBudget) * 100);
 
   const safeCurrentWeight = Number(currentWeight) || 0;
   const safeTargetWeight = Number(targetWeight) || 0;
@@ -624,11 +701,161 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
     month: 'long',
   });
 
-  const handleQuickAddMeal = async () => {
-    const parsedKcal = mealKcal.trim() === '' ? NaN : Number(mealKcal);
-    if (!mealName.trim() || !Number.isFinite(parsedKcal) || parsedKcal < 0) {
-      showToast('⚠️ Please select or enter a meal name and calories (0 or more)');
+  const handleEstimateNutritionAI = async () => {
+    if (isEstimatingNutritionAI) return;
+    if (!mealName.trim()) {
+      const msg = 'Meal Name (*) must not be empty before estimating nutrition.';
+      setNonFoodPopupMessage({ title: 'Required Field Empty', message: msg });
+      showToast(`${msg}`);
       return;
+    }
+
+    setIsEstimatingNutritionAI(true);
+    try {
+      const res = await estimateFoodNutritionWithAI(mealName, localFoods);
+      if (!res.valid) {
+        const msg = res.reason || `"${mealName.trim()}" is not a food or drink.`;
+        if (res.isUnavailable) {
+          setNonFoodPopupMessage({ title: 'AI Estimator Unavailable', message: msg });
+          showToast(`${msg}`);
+        } else {
+          setManualFoodError(msg);
+          setNonFoodPopupMessage({ title: 'There is no such food', message: msg });
+          showToast(`${msg}`);
+        }
+        return;
+      }
+      if (res.nutrition) {
+        const base = {
+          kcal: res.nutrition.calories,
+          protein: res.nutrition.protein_g,
+          carbs: res.nutrition.carbs_g,
+          fat: res.nutrition.fat_g,
+          servingSize: res.nutrition.serving_size,
+        };
+        setBaseNutrients(base);
+        const mult = portionMultiplier || 1.0;
+        setMealKcal(Math.round(base.kcal * mult).toString());
+        setMealProtein((Math.round(base.protein * mult * 10) / 10).toString());
+        setMealCarbs((Math.round(base.carbs * mult * 10) / 10).toString());
+        setMealFat((Math.round(base.fat * mult * 10) / 10).toString());
+        setManualFoodError(null);
+        setShowSuggestions(false);
+        showToast(`AI estimated nutrition for "${mealName.trim()}"`);
+      }
+    } finally {
+      setIsEstimatingNutritionAI(false);
+    }
+  };
+
+  const handleDescribeMeal = async () => {
+    if (isDescribing) return;
+    setIsDescribing(true);
+    try {
+      const res = await describeMealWithAI(describeText);
+      if (!res.valid || !res.nutrition) {
+        const msg = res.reason || 'Could not read that description.';
+        setNonFoodPopupMessage({ title: res.isUnavailable ? 'AI unavailable' : 'Could not read that', message: msg });
+        return;
+      }
+      const n = res.nutrition;
+      setMealName(res.name || describeText.trim());
+      setBaseNutrients({ kcal: n.calories, protein: n.protein_g, carbs: n.carbs_g, fat: n.fat_g, servingSize: 'as described' });
+      setPortionMultiplier(1.0);
+      setSelectedFraction('1');
+      setSelectedGrams(null);
+      setMealKcal(String(n.calories));
+      setMealProtein(String(n.protein_g));
+      setMealCarbs(String(n.carbs_g));
+      setMealFat(String(n.fat_g));
+      setDescribedItems(res.items || []);
+      setManualFoodError(null);
+      setShowSuggestions(false);
+      showToast(`Filled in ${n.calories} kcal from your description`);
+    } finally {
+      setIsDescribing(false);
+    }
+  };
+
+  const handleQuickAddMeal = async () => {
+    if (isValidatingFoodAI || isEstimatingNutritionAI) return;
+
+    if (!mealName.trim()) {
+      const msg = 'Meal Name (*) must not be empty. Please enter a food or drink name.';
+      setNonFoodPopupMessage({ title: 'Required Field Empty', message: msg });
+      showToast(`${msg}`);
+      return;
+    }
+
+    const hasManualKcal = mealKcal.trim() !== '';
+    let finalKcal = hasManualKcal ? Number(mealKcal) : 0;
+    let finalProtein = parseFloat(mealProtein) || 0;
+    let finalCarbs = parseFloat(mealCarbs) || 0;
+    let finalFat = parseFloat(mealFat) || 0;
+
+    const macroValues = [mealProtein, mealCarbs, mealFat].map((v) => (v.trim() === '' ? 0 : Number(v)));
+    if (macroValues.some((v) => !Number.isFinite(v) || v < 0 || v > 500)) {
+      const msg = 'Protein, carbs and fat must each be between 0 and 500 g.';
+      setNonFoodPopupMessage({ title: 'Invalid Macro Value', message: msg });
+      showToast(`${msg}`);
+      return;
+    }
+
+    if (hasManualKcal) {
+      if (!Number.isFinite(finalKcal) || finalKcal < 0) {
+        const msg = 'Calories must be 0 or more kcal.';
+        setNonFoodPopupMessage({ title: 'Invalid Calories', message: msg });
+        showToast(`${msg}`);
+        return;
+      }
+      if (finalKcal > 5000) {
+        const msg = 'A single meal cannot exceed 5,000 kcal. Please double-check your calorie entry.';
+        setNonFoodPopupMessage({ title: 'Calorie Value Too High', message: msg });
+        showToast(`${msg}`);
+        return;
+      }
+    }
+
+    setIsValidatingFoodAI(true);
+    try {
+      if (!hasManualKcal) {
+        const est = await estimateFoodNutritionWithAI(mealName, localFoods);
+        if (!est.valid) {
+          const macroKcal = Math.round(finalProtein * 4 + finalCarbs * 4 + finalFat * 9);
+          if (est.isUnavailable && (finalProtein > 0 || finalCarbs > 0 || finalFat > 0)) {
+            finalKcal = macroKcal;
+            showToast(`Calculated ${finalKcal} kcal from macros`);
+          } else {
+            const msg = est.reason || `"${mealName.trim()}" is not a food or drink.`;
+            if (est.isUnavailable) {
+              setNonFoodPopupMessage({ title: 'AI Estimator Unavailable', message: msg });
+              showToast(`${msg}`);
+            } else {
+              setManualFoodError(msg);
+              setNonFoodPopupMessage({ title: 'There is no such food', message: msg });
+              showToast(`${msg}`);
+            }
+            return;
+          }
+        } else if (est.nutrition) {
+          const mult = portionMultiplier || 1.0;
+          finalKcal = Math.round(est.nutrition.calories * mult);
+          if (!mealProtein.trim()) finalProtein = Math.round(est.nutrition.protein_g * mult * 10) / 10;
+          if (!mealCarbs.trim()) finalCarbs = Math.round(est.nutrition.carbs_g * mult * 10) / 10;
+          if (!mealFat.trim()) finalFat = Math.round(est.nutrition.fat_g * mult * 10) / 10;
+        }
+      } else {
+        const foodValidation = await validateFoodNameWithAI(mealName, localFoods);
+        if (!foodValidation.valid) {
+          const msg = foodValidation.reason || `"${mealName.trim()}" is not a food or drink.`;
+          setManualFoodError(msg);
+          setNonFoodPopupMessage({ title: 'There is no such food', message: msg });
+          showToast(`${msg}`);
+          return;
+        }
+      }
+    } finally {
+      setIsValidatingFoodAI(false);
     }
 
     const resolvedImg = mealImageUrl || resolveFoodImageUrl(mealName.trim(), mealCategory) || undefined;
@@ -637,74 +864,108 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
       name: mealName.trim(),
       category: mealCategory,
       meta: `${mealCategory} · ${portionDisplayLabel} · Logged`,
-      kcal: Math.round(parsedKcal),
-      protein: parseFloat(mealProtein) || 0,
-      carbs: parseFloat(mealCarbs) || 0,
-      fat: parseFloat(mealFat) || 0,
+      kcal: Math.round(finalKcal),
+      protein: finalProtein,
+      carbs: finalCarbs,
+      fat: finalFat,
       image: resolvedImg,
       imageUrl: resolvedImg,
+      portionMultiplier: Math.round((portionMultiplier || 1) * 100) / 100,
+    });
+
+    setRecentMeals((prev) => {
+      const entry = {
+        name: mealName.trim(),
+        category: mealCategory,
+        kcal: Math.round(finalKcal),
+        protein: finalProtein,
+        carbs: finalCarbs,
+        fat: finalFat,
+        image: resolvedImg,
+      };
+      const updated = [entry, ...prev.filter((r) => r.name.toLowerCase() !== entry.name.toLowerCase())].slice(0, 5);
+      try {
+        localStorage.setItem('caloriesnap_recent_meals', JSON.stringify(updated));
+      } catch { }
+      return updated;
     });
 
     setShowAddMealModal(false);
+    resetManualEntryForm();
+  };
+
+  function resetManualEntryForm() {
     setMealName('');
     setMealKcal('');
     setMealProtein('');
     setMealCarbs('');
     setMealFat('');
+    setMealImageUrl(undefined);
     setBaseNutrients(null);
     setPortionMultiplier(1.0);
     setSelectedFraction('1');
     setSelectedGrams(null);
-  };
+    setManualFoodError(null);
+    setFoodSuggestions([]);
+    setShowSuggestions(false);
+    setDescribeText('');
+    setDescribedItems([]);
+    setDescribeOpen(false);
+  }
 
   return (
     <Screen
       tab="Home"
       onSelectTab={onNavigate}
-      hideTabBar={showAddMealModal || showWorkoutModal || showWeightModal || showStepsModal || !!mealToDelete}
+      hideTabBar={showAddMealModal || showWorkoutModal || showWeightModal || showStepsModal || showTargetsModal || !!mealToDelete}
     >
       {/* Top Header */}
       <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-        <Row style={{ alignItems: 'center' }}>
-          <Pressable onPress={() => onNavigate('Profile')}>
-            <Avatar size={46} label={userName.charAt(0)} />
+        <Row style={{ alignItems: 'center', flex: 1, minWidth: 0, marginRight: 8 }}>
+          <Pressable onPress={() => onNavigate('Profile')} accessibilityLabel="Open profile">
+            <Avatar size={46} label={userName.charAt(0)} uri={avatarUrl} />
           </Pressable>
-          <View style={{ marginLeft: 12 }}>
-            <Txt s={11} color={c.mute}>{todayFormatted}</Txt>
-            <Txt s={20} w="800">Hello, {userName}!</Txt>
+          <View style={{ marginLeft: 12, flex: 1, minWidth: 0 }}>
+            <Txt s={12} color={c.mute}>{todayFormatted}</Txt>
+            <Txt s={20} w="800" numberOfLines={1}>Hello, {userName.split(' ')[0]}!</Txt>
           </View>
         </Row>
-        <Row style={{ gap: 8 }}>
+        <Row style={{ gap: 8, flexShrink: 0 }}>
           <IconBox
             label="cal"
             onPress={() => onNavigate('Trend · Calendar')}
           />
           <IconBox
             label="bell"
-            onPress={() => showToast('🔔 Daily reminder: Snap your dinner by 8 PM to maintain streak!')}
+            onPress={() => showToast('Daily reminder: Snap your dinner by 8 PM to keep your streak!')}
           />
         </Row>
       </Row>
 
       {/* Streak & SnapPoints Pill Row */}
       <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-        <Row style={{ gap: 8 }}>
-          <Pressable onPress={() => onNavigate('Rewards')}>
-            <Pill active bg={c.yellow}>🔥 {streakDays}-Day Streak</Pill>
-          </Pressable>
-          <Pressable onPress={() => onNavigate('Rewards')}>
-            <Pill bg={c.blue}>🎁 {snapPoints} pts</Pill>
-          </Pressable>
+        <Row style={{ gap: 8, flexShrink: 0 }}>
+          <Pill active bg={c.yellow} icon="flame" onPress={() => onNavigate('Rewards')}>
+            {streakDays}-day streak
+          </Pill>
+          <Pill bg={c.blue} icon="gift" onPress={() => onNavigate('Rewards')}>
+            {snapPoints.toLocaleString()} SnapPoints
+          </Pill>
         </Row>
-        <Txt s={11} color={c.mute}>Keep your rhythm</Txt>
       </Row>
+
+      {/* This week at a glance: tap an earlier day to see what was eaten */}
+      <WeekStrip todayKcal={safeConsumed} calorieGoal={safeGoal} refreshKey={todayMeals.length} />
 
       {/* Main Calorie Budget Ring Card */}
       <Card bg={c.blue} style={{ alignItems: 'center', paddingVertical: 20, marginBottom: 16 }}>
         <Row style={{ alignSelf: 'stretch', justifyContent: 'space-between', alignItems: 'center' }}>
           <View>
-            <Txt s={12} color="#40718A" w="700">DAILY CALORIE BUDGET</Txt>
-            <Txt s={18} w="800">{progressPct}% of Goal</Txt>
+            <Txt s={12} color="#40718A" w="700">Daily calorie budget</Txt>
+            <Txt s={18} w="800">{progressPct}% of budget</Txt>
+            <Pressable onPress={() => setShowTargetsModal(true)} accessibilityRole="button" accessibilityLabel="Edit daily target" style={{ minHeight: 36, justifyContent: 'center', alignSelf: 'flex-start' }}>
+              <Txt s={13} w="700" color="#0369A1">Edit target ›</Txt>
+            </Pressable>
           </View>
           <Pressable
             onPress={() => onNavigate('Scan')}
@@ -713,9 +974,9 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
               alignItems: 'center',
               gap: 6,
               backgroundColor: '#fff',
-              paddingHorizontal: 12,
-              paddingVertical: 6,
-              borderRadius: 20,
+              minHeight: 38,
+              paddingHorizontal: 14,
+              borderRadius: 999,
               boxShadow: '0 2px 6px rgba(0,0,0,0.06)',
             }}
           >
@@ -729,16 +990,23 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
             size={190}
             strokeWidth={14}
             consumed={safeConsumed}
-            goal={safeGoal}
+            goal={dailyBudget}
             trackColor="#E0F2FE"
             progressColor="#0284C7"
           >
             <View style={{ alignItems: 'center' }}>
               <Txt s={38} w="800">{safeConsumed.toLocaleString()}</Txt>
-              <Txt s={12} color={c.mute}>/ {safeGoal.toLocaleString()} kcal</Txt>
-              <View style={{ marginTop: 6, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 8, backgroundColor: '#E0F2FE' }}>
-                <Txt s={10} w="700" color="#0369A1">
-                  {remainingKcal > 0 ? `${remainingKcal.toLocaleString()} kcal left` : 'Goal achieved! 🎉'}
+              <Txt s={12} color={c.mute}>/ {dailyBudget.toLocaleString()} kcal</Txt>
+              {safeBurned > 0 && (
+                <Txt s={10} color={c.mute}>{safeGoal.toLocaleString()} target + {safeBurned} burned</Txt>
+              )}
+              <View style={{ marginTop: 6, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 8, backgroundColor: overKcal > 0 ? '#FEE2E2' : '#E0F2FE' }}>
+                <Txt s={10} w="700" color={overKcal > 0 ? '#B91C1C' : '#0369A1'}>
+                  {overKcal > 0
+                    ? `${overKcal.toLocaleString()} kcal over`
+                    : remainingKcal > 0
+                      ? `${remainingKcal.toLocaleString()} kcal left`
+                      : 'Right on target'}
                 </Txt>
               </View>
             </View>
@@ -748,25 +1016,25 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
         <Row style={{ alignSelf: 'stretch', justifyContent: 'space-around', paddingTop: 14, borderTopWidth: 1, borderColor: '#C4E4F3' }}>
           <View style={{ alignItems: 'center' }}>
             <Txt s={11} color="#527D93">Consumed</Txt>
-            <Txt s={15} w="800">{safeConsumed} kcal</Txt>
+            <Txt s={15} w="800">{safeConsumed.toLocaleString()} kcal</Txt>
           </View>
           <View style={{ height: 28, width: 1, backgroundColor: '#C4E4F3' }} />
           <View style={{ alignItems: 'center' }}>
             <Txt s={11} color="#527D93">Burned</Txt>
-            <Txt s={15} w="800">{safeBurned} kcal</Txt>
+            <Txt s={15} w="800">{safeBurned.toLocaleString()} kcal</Txt>
           </View>
           <View style={{ height: 28, width: 1, backgroundColor: '#C4E4F3' }} />
           <View style={{ alignItems: 'center' }}>
-            <Txt s={11} color="#527D93">Remaining</Txt>
-            <Txt s={15} w="800">{remainingKcal} kcal</Txt>
+            <Txt s={11} color="#527D93">{overKcal > 0 ? 'Over' : 'Remaining'}</Txt>
+            <Txt s={15} w="800" color={overKcal > 0 ? '#B91C1C' : c.ink}>{(overKcal > 0 ? overKcal : remainingKcal).toLocaleString()} kcal</Txt>
           </View>
         </Row>
       </Card>
 
       {/* Macronutrient Breakdown */}
-      <Card style={{ marginBottom: 18 }}>
+      <Card style={{ marginBottom: 16 }}>
         <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <Txt w="800">Macronutrients Today</Txt>
+          <Txt s={16} w="800">Macronutrients today</Txt>
           <Txt s={11} color={c.mute}>Target Balance</Txt>
         </Row>
 
@@ -813,8 +1081,8 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
       </Card>
 
       {/* A Little Everyday Balance (2x2 Grid: Weight, Water, Steps, Workout) */}
-      <View style={{ marginBottom: 18 }}>
-        <Txt s={18} w="800" color="#1E293B" style={{ marginBottom: 12 }}>
+      <View style={{ marginBottom: 16 }}>
+        <Txt s={18} w="800" color="#1E293B" style={{ marginTop: 8, marginBottom: 12 }}>
           A little everyday balance
         </Txt>
 
@@ -835,28 +1103,14 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
             >
               <View>
                 {/* Header */}
-                <Row style={{ justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  <Row style={{ alignItems: 'center', gap: 7, minWidth: 0 }}>
-                    <View
-                      style={{
-                        width: 34,
-                        height: 34,
-                        borderRadius: 12,
-                        backgroundColor: '#F3E8FF',
-                        borderWidth: 1,
-                        borderColor: '#E9D5FF',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0,
-                      }}
-                    >
-                      <Txt s={14}>⚖️</Txt>
-                    </View>
-                    <Txt s={13} w="700" color="#581C87">Weight</Txt>
-                  </Row>
-                  <Txt s={10} w="600" color="#7E22CE">
-                    {safeTargetWeight > 0 ? `Target ${safeTargetWeight.toFixed(1)} kg` : 'Current'}
-                  </Txt>
+                <Row style={{ alignItems: 'center', gap: 8, minWidth: 0 }}>
+                  <AnimatedScaleIcon active={safeCurrentWeight > 0} />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Txt s={14} w="800" color="#581C87">Weight</Txt>
+                    <Txt s={11} w="600" color="#7E22CE" numberOfLines={1}>
+                      {safeTargetWeight > 0 ? `Target ${safeTargetWeight.toFixed(1)} kg` : 'Set a target'}
+                    </Txt>
+                  </View>
                 </Row>
 
                 {/* Main Stat and Sparkline Ring */}
@@ -873,9 +1127,9 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
 
                   <View
                     style={{
-                      width: 42,
-                      height: 42,
-                      borderRadius: 21,
+                      width: 46,
+                      height: 46,
+                      borderRadius: 23,
                       backgroundColor: 'rgba(255, 255, 255, 0.75)',
                       borderWidth: 1,
                       borderColor: '#E9D5FF',
@@ -891,6 +1145,8 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                     >
                       <path
                         d={weightSparkPath}
+                        className="cs-draw-line"
+                        pathLength={1}
                         fill="none"
                         stroke="#9333EA"
                         strokeWidth="4.5"
@@ -916,13 +1172,9 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                     marginBottom: 10,
                   }}
                 >
-                  <View
-                    style={{
-                      width: '100%',
-                      height: '100%',
-                      backgroundColor: '#9333EA',
-                      borderRadius: 3,
-                    }}
+                  <div
+                    className="cs-bar-grow"
+                    style={{ width: '100%', height: '100%', backgroundColor: '#9333EA', borderRadius: 3 }}
                   />
                 </View>
               </View>
@@ -938,6 +1190,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                     }}
                     style={({ pressed }: { pressed: boolean }) => ({
                       flex: 1,
+                      minHeight: 38,
                       paddingVertical: 7,
                       paddingHorizontal: 4,
                       borderRadius: 10,
@@ -946,7 +1199,6 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                       borderColor: '#E9D5FF',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      opacity: pressed ? 0.75 : 1,
                       cursor: 'pointer' as any,
                     })}
                   >
@@ -960,15 +1212,15 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                     }}
                     style={({ pressed }: { pressed: boolean }) => ({
                       flex: 1,
+                      minHeight: 38,
                       paddingVertical: 7,
                       paddingHorizontal: 4,
                       borderRadius: 10,
-                      backgroundColor: '#E9D5FF',
+                      backgroundColor: '#FFFFFF',
                       borderWidth: 1,
-                      borderColor: '#D8B4FE',
+                      borderColor: '#E9D5FF',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      opacity: pressed ? 0.75 : 1,
                       cursor: 'pointer' as any,
                     })}
                   >
@@ -980,14 +1232,14 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                   onPress={handleOpenWeightModal}
                   style={({ pressed }: { pressed: boolean }) => ({
                     width: '100%',
-                    paddingVertical: 7,
+                    minHeight: 38,
+                paddingVertical: 7,
                     borderRadius: 10,
                     backgroundColor: '#FFFFFF',
                     borderWidth: 1,
                     borderColor: '#E9D5FF',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    opacity: pressed ? 0.75 : 1,
                     cursor: 'pointer' as any,
                   })}
                 >
@@ -1001,7 +1253,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
           <View style={{ flex: 1, minWidth: 0 }}>
             <WaterIntakeCard
               waterMl={waterMl}
-              targetMl={2000}
+              targetMl={preferences.waterGoalMl}
               onAddWater={addWater}
             />
           </View>
@@ -1013,7 +1265,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
           <View style={{ flex: 1, minWidth: 0 }}>
             <StepCounterCard
               stepsCount={stepsCount}
-              goalSteps={8000}
+              goalSteps={preferences.stepGoal}
               workoutMins={workoutMins}
               burnedKcal={burnedKcal}
               onUpdateSteps={async (newSteps: number) => {
@@ -1043,14 +1295,13 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
             >
               <View>
                 {/* Header */}
-                <Row style={{ justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  <Row style={{ alignItems: 'center', gap: 7, minWidth: 0 }}>
-                    <AnimatedWorkoutIcon active={displayWorkoutMins > 0 || safeBurned > 0} />
-                    <Txt s={13} w="700" color="#5C362C">Workout</Txt>
-                  </Row>
-                  <Txt s={10} w="600" color="#7C4A3D">
-                    {safeBurned > 0 ? `${safeBurned} kcal` : 'Active'}
-                  </Txt>
+                <Row style={{ alignItems: 'center', gap: 8, minWidth: 0 }}>
+                  <AnimatedWorkoutIcon active={displayWorkoutMins > 0 || safeBurned > 0} />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Txt s={14} w="800" color="#5C362C">Workout</Txt>
+                    {/* Same "Goal" line as the other tiles; kcal burned is in the round badge below. */}
+                    <Txt s={11} w="600" color="#7C4A3D" numberOfLines={1}>Goal 30 mins</Txt>
+                  </View>
                 </Row>
 
                 {/* Main Stat and Burn Badge */}
@@ -1060,16 +1311,16 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                       {displayWorkoutMins}{' '}
                       <Txt s={11} color="#7C4A3D">mins</Txt>
                     </Txt>
-                    <Txt s={11} color="#7C4A3D" w="600" style={{ marginTop: 2, lineHeight: 15 }} numberOfLines={1}>
+                    <Txt s={11} color="#7C4A3D" w="600" style={{ marginTop: 2, lineHeight: 15 }} numberOfLines={2}>
                       {workoutLabel || 'Afternoon strength'}
                     </Txt>
                   </View>
 
                   <View
                     style={{
-                      width: 42,
-                      height: 42,
-                      borderRadius: 21,
+                      width: 46,
+                      height: 46,
+                      borderRadius: 23,
                       backgroundColor: 'rgba(255,255,255,0.72)',
                       borderWidth: 1,
                       borderColor: '#F3B7A7',
@@ -1077,9 +1328,14 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                       justifyContent: 'center',
                       flexShrink: 0,
                     }}
+                    accessibilityLabel={`${safeBurned} kcal burned`}
                   >
-                    <Txt s={10} w="800" color="#5C362C">
-                      {safeBurned > 0 ? `${safeBurned}` : '0k'}
+                    {/* Calories burned: number plus its unit, so it never reads as "0k" (thousand). */}
+                    <Txt s={12} w="800" color="#5C362C" style={{ lineHeight: 13 }}>
+                      {safeBurned.toLocaleString()}
+                    </Txt>
+                    <Txt s={11} w="600" color="#7C4A3D" style={{ lineHeight: 12 }}>
+                      kcal
                     </Txt>
                   </View>
                 </Row>
@@ -1120,6 +1376,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                     }}
                     style={({ pressed }: { pressed: boolean }) => ({
                       flex: 1,
+                      minHeight: 38,
                       paddingVertical: 7,
                       paddingHorizontal: 4,
                       borderRadius: 10,
@@ -1128,7 +1385,6 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                       borderColor: '#F3B7A7',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      opacity: pressed ? 0.75 : 1,
                       cursor: 'pointer' as any,
                     })}
                   >
@@ -1143,15 +1399,15 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                     }}
                     style={({ pressed }: { pressed: boolean }) => ({
                       flex: 1,
+                      minHeight: 38,
                       paddingVertical: 7,
                       paddingHorizontal: 4,
                       borderRadius: 10,
-                      backgroundColor: '#F8C7B9',
+                      backgroundColor: '#FFFFFF',
                       borderWidth: 1,
-                      borderColor: '#EBA593',
+                      borderColor: '#F3B7A7',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      opacity: pressed ? 0.75 : 1,
                       cursor: 'pointer' as any,
                     })}
                   >
@@ -1163,14 +1419,14 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                   onPress={handleOpenWorkoutModal}
                   style={({ pressed }: { pressed: boolean }) => ({
                     width: '100%',
-                    paddingVertical: 7,
+                    minHeight: 38,
+                paddingVertical: 7,
                     borderRadius: 10,
                     backgroundColor: '#FFFFFF',
                     borderWidth: 1,
                     borderColor: '#F3B7A7',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    opacity: pressed ? 0.75 : 1,
                     cursor: 'pointer' as any,
                   })}
                 >
@@ -1183,8 +1439,8 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
       </View>
 
       {/* Today's Meals Section */}
-      <View style={{ marginBottom: 24 }}>
-        <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+      <View style={{ marginBottom: 16 }}>
+        <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginTop: 8, marginBottom: 12 }}>
           <Txt s={18} w="800">Today's Meals</Txt>
           <Txt s={12} color={c.mute}>{todayMeals.length} logged</Txt>
         </Row>
@@ -1202,7 +1458,10 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
           </Btn>
           <Btn
             bg={c.card}
-            onPress={() => setShowAddMealModal(true)}
+            onPress={() => {
+              setMealCategory(getDefaultMealCategory());
+              setShowAddMealModal(true);
+            }}
             style={{ flex: 1, height: 42, borderRadius: 12, borderWidth: 1, borderColor: c.line }}
           >
             <Row style={{ gap: 6, justifyContent: 'center' }}>
@@ -1211,6 +1470,13 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
             </Row>
           </Btn>
         </Row>
+
+        {/* Member 5 · SCRUM-16 one-tap re-log from recent foods & favourites */}
+        <QuickRelog quick={quick} />
+
+        {todayMeals && todayMeals.length > 0 && (
+          <Txt s={13} w="800" style={{ marginBottom: 8 }}>Logged today</Txt>
+        )}
 
         {todayMeals && todayMeals.length > 0 ? (
           <View style={{ gap: 10 }}>
@@ -1236,40 +1502,74 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                         flexShrink: 0,
                       }}
                     >
-                      {meal.imageUrl || meal.image ? (
-                        <Image
-                          source={{ uri: meal.imageUrl || meal.image }}
-                          style={{ width: 44, height: 44, borderRadius: 14, objectFit: 'cover' as const }}
-                        />
-                      ) : (
-                        <Txt s={22} style={{ textAlign: 'center', lineHeight: 26 }}>
-                          {getMealEmoji(meal.name, meal.category)}
-                        </Txt>
-                      )}
+                      {(() => {
+                        const rawUri = meal.imageUrl || meal.image;
+                        const hasPhoto = Boolean(rawUri) && !String(rawUri).startsWith('data:image/svg+xml');
+                        return hasPhoto ? (
+                          <Image
+                            source={{ uri: rawUri }}
+                            style={{ width: 44, height: 44, borderRadius: 14, objectFit: 'cover' as const }}
+                          />
+                        ) : (
+                          <Txt s={22} style={{ textAlign: 'center', lineHeight: 26 }}>
+                            {getMealEmoji(meal.name, meal.category)}
+                          </Txt>
+                        );
+                      })()}
                     </View>
                     <View style={{ flex: 1 }}>
                       <Txt w="700">{meal.name}</Txt>
                       <Txt s={11} color={c.mute}>
                         {meal.meta || meal.category} · P: {meal.protein ?? 0}g · C: {meal.carbs ?? 0}g · F: {meal.fat ?? 0}g
                       </Txt>
+                      <HealthinessScale
+                        compact
+                        meal={{
+                          name: meal.name,
+                          kcal: Number(meal.kcal) || 0,
+                          protein: Number(meal.protein) || 0,
+                          carbs: Number(meal.carbs) || 0,
+                          fat: Number(meal.fat) || 0,
+                        }}
+                      />
                     </View>
                   </Row>
 
                   <Row style={{ alignItems: 'center', gap: 6 }}>
                     <Txt s={15} w="800">{meal.kcal} <Txt s={11} color={c.mute}>kcal</Txt></Txt>
+                    <Pressable
+                      accessibilityLabel={quick.isFavourite(meal.name) ? `Remove ${meal.name} from favourites` : `Add ${meal.name} to favourites`}
+                      onPress={async () => {
+                        const res = await quick.toggleFavourite({
+                          name: meal.name,
+                          category: meal.category,
+                          kcal: Number(meal.kcal) || 0,
+                          protein: Number(meal.protein) || 0,
+                          carbs: Number(meal.carbs) || 0,
+                          fat: Number(meal.fat) || 0,
+                        });
+                        showToast(res.message);
+                      }}
+                      style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: '#FFF7D6', cursor: 'pointer' }}
+                    >
+                      <Icon name={quick.isFavourite(meal.name) ? 'starFill' : 'star'} size={16} color={quick.isFavourite(meal.name) ? '#E0A100' : c.mute} />
+                    </Pressable>
                     {typeof setEditingMeal === 'function' && (
                       <Pressable
                         accessibilityLabel={`Edit ${meal.name}`}
                         onPress={() => {
                           setEditingMeal(meal);
                           if (typeof setCapturedMeal === 'function') {
-                            setCapturedMeal(meal);
+                            setCapturedMeal(null);
                           }
-                          onNavigate('Scan');
+                          onNavigate('Scan Result');
                         }}
                         style={{
-                          padding: 6,
-                          borderRadius: 8,
+                          width: 36,
+                          height: 36,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          borderRadius: 10,
                           backgroundColor: '#F3F4F6',
                           cursor: 'pointer',
                         }}
@@ -1282,8 +1582,11 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                         accessibilityLabel={`Delete ${meal.name}`}
                         onPress={() => setMealToDelete(meal)}
                         style={{
-                          padding: 6,
-                          borderRadius: 8,
+                          width: 36,
+                          height: 36,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          borderRadius: 10,
                           backgroundColor: '#FEE2E2',
                           cursor: 'pointer',
                         }}
@@ -1306,40 +1609,25 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
       </View>
 
       {/* Delete Meal Confirmation Modal */}
-      {mealToDelete && (
-        <DeleteConfirmModal
-          visible={!!mealToDelete}
-          mealName={mealToDelete.name}
-          kcal={mealToDelete.kcal}
-          isDeleting={isDeletingMeal}
-          onCancel={() => {
-            if (!isDeletingMeal) setMealToDelete(null);
-          }}
-          onConfirm={handleConfirmDeleteMeal}
-        />
-      )}
+      <DeleteConfirmModal
+        meal={mealToDelete}
+        isOpen={Boolean(mealToDelete)}
+        onClose={() => setMealToDelete(null)}
+        onConfirm={async (id) => {
+          await deleteMeal(id);
+        }}
+      />
+
+      {showTargetsModal && <TargetsModal onClose={() => setShowTargetsModal(false)} />}
 
       {/* Quick Log Weight Modal */}
       {showWeightModal && (
-        <View
-          style={{
-            position: 'fixed' as any,
-            top: 0,
-            bottom: 0,
-            left: 0,
-            right: 0,
-            backgroundColor: 'rgba(0,0,0,0.65)',
-            justifyContent: 'center',
-            alignItems: 'center',
-            padding: 16,
-            zIndex: 999,
-          }}
-        >
+        <ModalOverlay visible>
           <View style={{ width: '100%', maxWidth: 380, backgroundColor: c.card, borderRadius: 24, padding: 22, gap: 14 }}>
             <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
               <Txt s={18} w="800">Log Weight</Txt>
-              <Pressable onPress={() => setShowWeightModal(false)}>
-                <Txt s={18} color={c.mute}>✕</Txt>
+              <Pressable onPress={() => setShowWeightModal(false)} accessibilityLabel="Close" style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', marginRight: -8 }}>
+                <Icon name="close" size={20} color={c.mute} />
               </Pressable>
             </Row>
 
@@ -1384,30 +1672,17 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
               Save Weight Entry
             </Btn>
           </View>
-        </View>
+        </ModalOverlay>
       )}
 
       {/* Quick Log Steps Modal */}
       {showStepsModal && (
-        <View
-          style={{
-            position: 'fixed' as any,
-            top: 0,
-            bottom: 0,
-            left: 0,
-            right: 0,
-            backgroundColor: 'rgba(0,0,0,0.65)',
-            justifyContent: 'center',
-            alignItems: 'center',
-            padding: 16,
-            zIndex: 999,
-          }}
-        >
+        <ModalOverlay visible>
           <View style={{ width: '100%', maxWidth: 380, backgroundColor: c.card, borderRadius: 24, padding: 22, gap: 14 }}>
             <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
               <Txt s={18} w="800">Add Campus Steps</Txt>
-              <Pressable onPress={() => setShowStepsModal(false)}>
-                <Txt s={18} color={c.mute}>✕</Txt>
+              <Pressable onPress={() => setShowStepsModal(false)} accessibilityLabel="Close" style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', marginRight: -8 }}>
+                <Icon name="close" size={20} color={c.mute} />
               </Pressable>
             </Row>
 
@@ -1417,7 +1692,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                 value={stepsInput}
                 onChangeText={setStepsInput}
                 inputMode="numeric"
-                placeholder="1500"
+                placeholder="e.g. 1,500"
                 placeholderTextColor="#94A3B8"
                 style={{
                   borderWidth: 1,
@@ -1434,30 +1709,17 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
               Save Steps
             </Btn>
           </View>
-        </View>
+        </ModalOverlay>
       )}
 
       {/* Quick Log Workout Modal */}
       {showWorkoutModal && (
-        <View
-          style={{
-            position: 'fixed' as any,
-            top: 0,
-            bottom: 0,
-            left: 0,
-            right: 0,
-            backgroundColor: 'rgba(0,0,0,0.65)',
-            justifyContent: 'center',
-            alignItems: 'center',
-            padding: 16,
-            zIndex: 999,
-          }}
-        >
+        <ModalOverlay visible>
           <View style={{ width: '100%', maxWidth: 400, backgroundColor: c.card, borderRadius: 24, padding: 22, gap: 12 }}>
             <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
               <Txt s={18} w="800">Log Workout</Txt>
-              <Pressable onPress={() => setShowWorkoutModal(false)}>
-                <Txt s={18} color={c.mute}>✕</Txt>
+              <Pressable onPress={() => setShowWorkoutModal(false)} accessibilityLabel="Close" style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', marginRight: -8 }}>
+                <Icon name="close" size={20} color={c.mute} />
               </Pressable>
             </Row>
 
@@ -1486,7 +1748,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
               <TextInput
                 value={workoutInputLabel}
                 onChangeText={handleWorkoutLabelChange}
-                placeholder="Afternoon strength"
+                placeholder="e.g. Afternoon strength"
                 placeholderTextColor="#94A3B8"
                 style={{
                   borderWidth: 1,
@@ -1506,7 +1768,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                   value={workoutInputMins}
                   onChangeText={handleWorkoutMinutesChange}
                   inputMode="numeric"
-                  placeholder="30"
+                  placeholder="e.g. 30"
                   placeholderTextColor="#94A3B8"
                   style={{
                     borderWidth: 1,
@@ -1528,7 +1790,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                     setWorkoutInputKcal(val);
                   }}
                   inputMode="numeric"
-                  placeholder="150"
+                  placeholder="e.g. 150"
                   placeholderTextColor="#94A3B8"
                   style={{
                     borderWidth: 1,
@@ -1546,35 +1808,167 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
               Save Workout
             </Btn>
           </View>
-        </View>
+        </ModalOverlay>
       )}
 
       {/* Manual Add Meal Modal */}
       {showAddMealModal && (
-        <View
-          style={{
-            position: 'fixed' as any,
-            top: 0,
-            bottom: 0,
-            left: 0,
-            right: 0,
-            backgroundColor: 'rgba(0,0,0,0.65)',
-            justifyContent: 'center',
-            alignItems: 'center',
-            padding: 16,
-            zIndex: 999,
-          }}
-        >
-          <View style={{ width: '100%', maxWidth: 420, backgroundColor: c.card, borderRadius: 24, padding: 22, gap: 14, overflow: 'visible' }}>
+        <ModalOverlay visible>
+          <View style={{ width: '100%', maxWidth: 420, maxHeight: '90%', backgroundColor: c.card, borderRadius: 24, padding: 22, gap: 14 }}>
             <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-              <Txt s={18} w="800">Add Meal Entry</Txt>
-              <Pressable onPress={() => { setShowAddMealModal(false); setShowSuggestions(false); }}>
-                <Txt s={18} color={c.mute}>✕</Txt>
-              </Pressable>
+              <View style={{ flex: 1, marginRight: 10 }}>
+                <Txt s={18} w="800">Add Meal Entry</Txt>
+                <Txt s={11} color={c.mute}>
+                  <Txt s={11} w="700" color="#EF4444">* </Txt>
+                  Meal name must not be empty (blank calories auto-fill via AI)
+                </Txt>
+              </View>
+              <Row style={{ alignItems: 'center', gap: 10, flexShrink: 0 }}>
+                <Pressable
+                  onPress={resetManualEntryForm}
+                  style={{
+                    paddingHorizontal: 10,
+                    paddingVertical: 4,
+                    borderRadius: 999,
+                    backgroundColor: c.bg,
+                    borderWidth: 1,
+                    borderColor: c.line,
+                    cursor: 'pointer' as any,
+                  }}
+                >
+                  <Txt s={11} w="700" color={c.mute}>Clear</Txt>
+                </Pressable>
+                <Pressable onPress={() => { setShowAddMealModal(false); setShowSuggestions(false); setManualFoodError(null); }} accessibilityLabel="Close" style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', marginRight: -8 }}>
+                  <Icon name="close" size={20} color={c.mute} />
+                </Pressable>
+              </Row>
             </Row>
 
+            <ScrollView showsVerticalScrollIndicator={false} nestedScrollEnabled contentContainerStyle={{ gap: 14, paddingBottom: 4 }}>
+
+            {recentMeals.length > 0 && (
+              <View style={{ gap: 6 }}>
+                <Txt s={11} w="700" color={c.mute}>Recent Meals</Txt>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  <Row style={{ gap: 6 }}>
+                    {recentMeals.map((rm) => (
+                      <Pressable
+                        key={rm.name}
+                        onPress={() => {
+                          setMealName(rm.name);
+                          setMealCategory(rm.category);
+                          setMealKcal(String(rm.kcal));
+                          setMealProtein(String(rm.protein));
+                          setMealCarbs(String(rm.carbs));
+                          setMealFat(String(rm.fat));
+                          setMealImageUrl(rm.image);
+                          setBaseNutrients({
+                            kcal: rm.kcal,
+                            protein: rm.protein,
+                            carbs: rm.carbs,
+                            fat: rm.fat,
+                            servingSize: '1 serving',
+                          });
+                          setPortionMultiplier(1.0);
+                          setSelectedFraction('1');
+                          setSelectedGrams(null);
+                          setManualFoodError(null);
+                          setShowSuggestions(false);
+                        }}
+                        style={{
+                          backgroundColor: '#F3F4F6',
+                          borderRadius: 999,
+                          paddingHorizontal: 10,
+                          paddingVertical: 5,
+                          borderWidth: 1,
+                          borderColor: c.line,
+                          cursor: 'pointer' as any,
+                        }}
+                      >
+                        <Txt s={11} w="600" color={c.ink}>
+                          {getMealEmoji(rm.name, rm.category)} {rm.name} · {rm.kcal} kcal
+                        </Txt>
+                      </Pressable>
+                    ))}
+                  </Row>
+                </ScrollView>
+              </View>
+            )}
+
+            {/* Describe it in words: AI reads the whole sentence and fills the form below */}
+            <View
+              style={{
+                borderWidth: 1,
+                borderColor: describeOpen ? '#C7D2FE' : c.line,
+                backgroundColor: describeOpen ? '#EEF2FF' : c.card,
+                borderRadius: 16,
+                padding: 12,
+                gap: 10,
+              }}
+            >
+              <Pressable
+                onPress={() => setDescribeOpen((v) => !v)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: describeOpen }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}
+              >
+                <View style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: '#E0E7FF', alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name="sparkles" size={18} color="#4338CA" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Txt s={14} w="800">Describe it in words</Txt>
+                  <Txt s={11} color={c.mute}>Several items at once, e.g. "2 roti canai and a teh tarik"</Txt>
+                </View>
+                <View style={{ transform: [{ rotate: describeOpen ? '-90deg' : '90deg' }] }}>
+                  <Icon name="arrow" size={14} color={c.mute} />
+                </View>
+              </Pressable>
+
+              {describeOpen && (
+                <>
+                  <TextInput
+                    value={describeText}
+                    onChangeText={setDescribeText}
+                    multiline
+                    maxLength={400}
+                    placeholder="e.g. Nasi lemak with fried chicken, half a plate, and an iced Milo"
+                    placeholderTextColor="#9CA3AF"
+                    style={{
+                      minHeight: 72,
+                      borderWidth: 1,
+                      borderColor: '#C7D2FE',
+                      borderRadius: 12,
+                      padding: 10,
+                      fontSize: 16,
+                      backgroundColor: '#FFFFFF',
+                      textAlignVertical: 'top' as any,
+                    }}
+                  />
+                  <Btn
+                    bg="#4338CA"
+                    onPress={handleDescribeMeal}
+                    disabled={isDescribing || describeText.trim().length < 3}
+                    style={{ minHeight: 44 }}
+                  >
+                    <Txt s={14} w="800" color="#FFFFFF">{isDescribing ? 'Reading your meal…' : 'Fill in with AI'}</Txt>
+                  </Btn>
+                  {describedItems.length > 0 && (
+                    <View style={{ gap: 2 }}>
+                      <Txt s={11} w="700" color={c.mute}>AI read this as</Txt>
+                      {describedItems.map((it) => (
+                        <Txt key={it} s={12} color={c.ink}>• {it}</Txt>
+                      ))}
+                      <Txt s={11} color={c.mute} style={{ marginTop: 2 }}>Check the numbers below before saving · AI may make mistakes.</Txt>
+                    </View>
+                  )}
+                </>
+              )}
+            </View>
+
             <View style={{ position: 'relative', gap: 6, zIndex: 20 }}>
-              <Txt s={12} color={c.mute}>Meal Name</Txt>
+              <Txt s={12} color={c.mute}>
+                Meal Name <Txt s={12} w="700" color="#EF4444">*</Txt>
+              </Txt>
               <TextInput
                 value={mealName}
                 onChangeText={handleMealNameChange}
@@ -1583,11 +1977,18 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                     setShowSuggestions(true);
                   }
                 }}
+                onBlur={() => {
+                  setTimeout(() => {
+                    if (!preventSuggestionsBlurRef.current) {
+                      setShowSuggestions(false);
+                    }
+                  }, 150);
+                }}
                 placeholder="e.g. Nasi Lemak"
                 placeholderTextColor="#9CA3AF"
                 style={{
                   borderWidth: 1,
-                  borderColor: c.line,
+                  borderColor: manualFoodError ? '#EF4444' : c.line,
                   borderRadius: 12,
                   padding: 10,
                   fontSize: 14,
@@ -1595,8 +1996,60 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                   color: '#1E293B',
                 }}
               />
-              {showSuggestions && (
+              {manualFoodError ? (
+                <View style={{ backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FECACA', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 }}>
+                  <Txt s={11} w="600" color="#DC2626">🚫 {manualFoodError}</Txt>
+                </View>
+              ) : null}
+              {!isLoadingFoods && !foodDatasetError && !baseNutrients && mealName.trim().length > 0 && foodSuggestions.length === 0 && (
+                <Row
+                  style={{
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    backgroundColor: '#FFFBEB',
+                    borderWidth: 1,
+                    borderColor: '#FDE68A',
+                    borderRadius: 10,
+                    paddingHorizontal: 10,
+                    paddingVertical: 8,
+                    gap: 8,
+                  }}
+                >
+                  <Txt s={11} color="#78350F" style={{ flex: 1 }}>
+                    Not in dataset — enter calories below or auto-fill:
+                  </Txt>
+                  <Pressable
+                    disabled={isEstimatingNutritionAI}
+                    onPress={handleEstimateNutritionAI}
+                    style={{
+                      backgroundColor: '#FEF3C7',
+                      borderWidth: 1,
+                      borderColor: '#F59E0B',
+                      borderRadius: 999,
+                      paddingHorizontal: 10,
+                      paddingVertical: 4,
+                      opacity: isEstimatingNutritionAI ? 0.6 : 1,
+                      cursor: 'pointer' as any,
+                    }}
+                  >
+                    <Txt s={11} w="700" color="#92400E">
+                      {isEstimatingNutritionAI ? '🤖 Estimating...' : '✨ Auto-fill with AI'}
+                    </Txt>
+                  </Pressable>
+                </Row>
+              )}
+              {showSuggestions && (isLoadingFoods || foodDatasetError || foodSuggestions.length > 0) && (
                 <View
+                  {...({
+                    onMouseDown: () => {
+                      preventSuggestionsBlurRef.current = true;
+                    },
+                    onMouseUp: () => {
+                      setTimeout(() => {
+                        preventSuggestionsBlurRef.current = false;
+                      }, 0);
+                    },
+                  } as any)}
                   style={{
                     position: 'absolute',
                     top: 66,
@@ -1620,21 +2073,19 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                   {!isLoadingFoods && foodDatasetError && (
                     <View style={{ padding: 14, alignItems: 'center', justifyContent: 'center' }}>
                       <Txt s={12} color="#EF4444" style={{ textAlign: 'center' }}>
-                        ⚠️ Error loading dataset: {foodDatasetError}
-                      </Txt>
-                    </View>
-                  )}
-
-                  {!isLoadingFoods && !foodDatasetError && mealName.trim().length > 0 && foodSuggestions.length === 0 && (
-                    <View style={{ padding: 14, alignItems: 'center', justifyContent: 'center' }}>
-                      <Txt s={12} color={c.mute}>
-                        No results found for '{mealName.trim()}'
+                        Error loading dataset: {foodDatasetError}
                       </Txt>
                     </View>
                   )}
 
                   {!isLoadingFoods && !foodDatasetError && foodSuggestions.length > 0 && (
                     <ScrollView style={{ maxHeight: 200 }} nestedScrollEnabled>
+                      <Row style={{ justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: c.line, backgroundColor: '#F9FAFB' }}>
+                        <Txt s={10} w="700" color={c.mute}>Matching foods</Txt>
+                        <Pressable onPress={() => setShowSuggestions(false)} style={{ paddingHorizontal: 4, cursor: 'pointer' as any }}>
+                          <Txt s={11} w="700" color={c.mute}>Close</Txt>
+                        </Pressable>
+                      </Row>
                       {foodSuggestions.map((item) => (
                         <Pressable
                           key={item.id}
@@ -1712,7 +2163,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                 Portion: <Txt s={11} w="700" color={c.ink}>{portionDisplayLabel}</Txt>
               </Txt>
               {baseNutrients ? (
-                <Txt s={11} color="#059669" w="700">⚡ Live Recalculating</Txt>
+                <Txt s={11} color="#059669" w="700">Live recalculating</Txt>
               ) : null}
             </Row>
 
@@ -1740,12 +2191,34 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
             </View>
 
             <View style={{ gap: 6 }}>
-              <Txt s={12} color={c.mute}>Calories (kcal)</Txt>
+              <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                <Txt s={12} color={c.mute}>
+                  Calories (kcal)
+                </Txt>
+                <Pressable
+                  disabled={isEstimatingNutritionAI}
+                  onPress={handleEstimateNutritionAI}
+                  style={{
+                    backgroundColor: '#FEF3C7',
+                    borderWidth: 1,
+                    borderColor: '#FDE68A',
+                    borderRadius: 999,
+                    paddingHorizontal: 10,
+                    paddingVertical: 3,
+                    opacity: isEstimatingNutritionAI ? 0.6 : 1,
+                    cursor: 'pointer' as any,
+                  }}
+                >
+                  <Txt s={11} w="700" color="#92400E">
+                    {isEstimatingNutritionAI ? '🤖 Estimating...' : '✨ Auto-fill with AI'}
+                  </Txt>
+                </Pressable>
+              </Row>
               <TextInput
                 value={mealKcal}
-                onChangeText={setMealKcal}
+                onChangeText={(t: string) => setMealKcal(sanitizeDecimalInput(t))}
                 inputMode="numeric"
-                placeholder="520"
+                placeholder="Auto (AI)"
                 placeholderTextColor="#9CA3AF"
                 style={{
                   borderWidth: 1,
@@ -1764,9 +2237,9 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                 <Txt s={11} color={c.mute}>Protein (g)</Txt>
                 <TextInput
                   value={mealProtein}
-                  onChangeText={setMealProtein}
+                  onChangeText={(t: string) => setMealProtein(sanitizeDecimalInput(t))}
                   inputMode="decimal"
-                  placeholder="25"
+                  placeholder="e.g. 25"
                   placeholderTextColor="#9CA3AF"
                   style={{
                     borderWidth: 1,
@@ -1783,9 +2256,9 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                 <Txt s={11} color={c.mute}>Carbs (g)</Txt>
                 <TextInput
                   value={mealCarbs}
-                  onChangeText={setMealCarbs}
+                  onChangeText={(t: string) => setMealCarbs(sanitizeDecimalInput(t))}
                   inputMode="decimal"
-                  placeholder="55"
+                  placeholder="e.g. 55"
                   placeholderTextColor="#9CA3AF"
                   style={{
                     borderWidth: 1,
@@ -1802,9 +2275,9 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                 <Txt s={11} color={c.mute}>Fat (g)</Txt>
                 <TextInput
                   value={mealFat}
-                  onChangeText={setMealFat}
+                  onChangeText={(t: string) => setMealFat(sanitizeDecimalInput(t))}
                   inputMode="decimal"
-                  placeholder="14"
+                  placeholder="e.g. 14"
                   placeholderTextColor="#9CA3AF"
                   style={{
                     borderWidth: 1,
@@ -1819,11 +2292,57 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
               </View>
             </Row>
 
-            <Btn bg={c.yellow} onPress={handleQuickAddMeal} style={{ marginTop: 8 }}>
-              Log Meal to Diary
+            <Btn bg={c.yellow} disabled={isValidatingFoodAI || isEstimatingNutritionAI} onPress={handleQuickAddMeal} style={{ marginTop: 8, opacity: (isValidatingFoodAI || isEstimatingNutritionAI) ? 0.7 : 1 }}>
+              {isValidatingFoodAI ? '🤖 Checking food with AI...' : 'Log Meal to Diary'}
+            </Btn>
+            </ScrollView>
+          </View>
+        </ModalOverlay>
+      )}
+
+      {/* Non-Food Rejection Pop-up Modal */}
+      {nonFoodPopupMessage && (
+        <ModalOverlay visible>
+          <View
+            style={{
+              width: '100%',
+              maxWidth: 340,
+              backgroundColor: c.card,
+              borderRadius: 24,
+              padding: 22,
+              alignItems: 'center',
+              gap: 12,
+              borderWidth: 1,
+              borderColor: '#FECACA',
+            }}
+          >
+            <View
+              style={{
+                width: 56,
+                height: 56,
+                borderRadius: 28,
+                backgroundColor: '#FEE2E2',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Txt s={28}>🚫</Txt>
+            </View>
+            <Txt s={18} w="800" color="#991B1B" style={{ textAlign: 'center' }}>
+              {nonFoodPopupMessage.title}
+            </Txt>
+            <Txt s={13} color="#475569" style={{ textAlign: 'center', lineHeight: 19 }}>
+              {nonFoodPopupMessage.message}
+            </Txt>
+            <Btn
+              bg={c.dark}
+              onPress={() => setNonFoodPopupMessage(null)}
+              style={{ alignSelf: 'stretch', marginTop: 4 }}
+            >
+              <Txt s={14} w="800" color="#FFFFFF">OK, Got it</Txt>
             </Btn>
           </View>
-        </View>
+        </ModalOverlay>
       )}
     </Screen>
   );

@@ -29,6 +29,21 @@ export interface BoardMember {
   has_lunch: boolean;
   has_dinner: boolean;
   nudged_slots: MealSlot[];
+  // From database/member3_squad_board_photos.sql. Optional so the board still works
+  // if that migration has not been run yet. A photo is only sent for meals the
+  // owner shared to the feed; private meals come back as null.
+  breakfast_photo?: string | null;
+  lunch_photo?: string | null;
+  dinner_photo?: string | null;
+  snack_count?: number;
+  snack_photo?: string | null;
+}
+
+/** The shared photo for one slot, or null when the meal is private or not logged. */
+export function slotPhoto(member: BoardMember, slot: MealSlot): string | null {
+  if (slot === 'Breakfast') return member.breakfast_photo ?? null;
+  if (slot === 'Lunch') return member.lunch_photo ?? null;
+  return member.dinner_photo ?? null;
 }
 
 /** Returns null when nobody is signed in, so screens can fall back to demo data. */

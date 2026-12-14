@@ -1,8 +1,14 @@
-import React, { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, type ReactNode } from 'react';
 import { supabase, isSupabaseConfigured } from '../services/supabaseClient';
 import { authService } from '../services/authService';
 import type { VisionRecognitionResult } from '../services/visionService';
 import { weightService, type WeightLog } from '../services/weightService';
+import { stripTranslatedChinese } from '../utils/textSanitizer';
+import {
+  calculateTargetsFromProfile,
+  validateTargets,
+  type DailyTargets,
+} from '../services/targetService';
 
 export interface CapturedMeal {
   name: string;
@@ -99,6 +105,15 @@ interface AppContextType {
   proteinGoal: number;
   carbsGoal: number;
   fatGoal: number;
+  /** SCRUM-29: true when the user set their own target; profile changes then leave it alone. */
+  isCustomTarget: boolean;
+  /** SCRUM-30: the target calculated from the user's profile. */
+  calculatedTargets: DailyTargets;
+  userGender: string;
+  /** SCRUM-28: saves a custom target if it is within safe bounds. Returns error messages otherwise. */
+  setCustomTargets: (t: DailyTargets) => Promise<{ success: boolean; errors?: Record<string, string> }>;
+  /** SCRUM-30: replaces the custom target with the calculated one. */
+  resetToCalculatedTargets: () => Promise<void>;
   hasCompletedOnboarding: boolean | null;
   setHasCompletedOnboarding: (val: boolean | null) => void;
   setCurrentUser: (u: { id?: string; email?: string; name?: string; username?: string }) => Promise<void>;
@@ -112,8 +127,17 @@ interface AppContextType {
     proteinGoal: number;
     carbsGoal: number;
     fatGoal: number;
-  }>) => Promise<boolean>;
+    isCustomTarget: boolean;
+  }>, options?: { silent?: boolean }) => Promise<boolean>;
   signOut: () => Promise<void>;
+  /** Checks the current password, then changes it in Supabase Auth */
+  changePassword: (currentPassword: string, newPassword: string) => Promise<{ success: boolean; error?: string }>;
+  /** Permanently deletes the account and its data (database/member3_account_settings.sql) */
+  deleteAccount: () => Promise<{ success: boolean; error?: string }>;
+  preferences: AppPreferences;
+  updatePreferences: (patch: Partial<AppPreferences>) => Promise<void>;
+  avatarUrl: string | null;
+  uploadAvatar: (file: File) => Promise<{ success: boolean; error?: string }>;
 
   // Daily Nutrition & Metrics
   consumedKcal: number;
@@ -225,6 +249,35 @@ function getInitialDayState(): {
   }
 }
 
+/** Settings saved per device (and to profiles.app_preferences when that column exists). */
+export interface AppPreferences {
+  units: 'metric' | 'imperial';
+  /** Auto-shared meals go to the user's circle only instead of public Discover */
+  privateProfile: boolean;
+  /** Post a feed card automatically after logging a meal */
+  autoShareMeals: boolean;
+  waterGoalMl: number;
+  stepGoal: number;
+}
+
+export const DEFAULT_PREFERENCES: AppPreferences = {
+  units: 'metric',
+  privateProfile: false,
+  autoShareMeals: true,
+  waterGoalMl: 2000,
+  stepGoal: 8000,
+};
+
+function getInitialPreferences(): AppPreferences {
+  if (typeof window === 'undefined') return DEFAULT_PREFERENCES;
+  try {
+    const raw = localStorage.getItem('caloriesnap_preferences');
+    return raw ? { ...DEFAULT_PREFERENCES, ...JSON.parse(raw) } : DEFAULT_PREFERENCES;
+  } catch {
+    return DEFAULT_PREFERENCES;
+  }
+}
+
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export function AppProvider({ children }: { children: ReactNode }) {
@@ -281,11 +334,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     Number(initialCache.proteinGoal ?? initialCache.target_protein_g) || 90
   );
   const [carbsGoal, setCarbsGoal] = useState<number>(
-    Number(initialCache.carbsGoal ?? initialCache.target_carbs_g) || 180
+    Number(initialCache.carbsGoal ?? initialCache.target_carbs_g) || 230
   );
   const [fatGoal, setFatGoal] = useState<number>(
-    Number(initialCache.fatGoal ?? initialCache.target_fat_g) || 50
+    Number(initialCache.fatGoal ?? initialCache.target_fat_g) || 62
   );
+  const [isCustomTarget, setIsCustomTarget] = useState<boolean>(
+    Boolean(initialCache.isCustomTarget ?? initialCache.is_custom_target)
+  );
+  const [userGender, setUserGender] = useState<string>(initialCache.gender || 'Other');
+  const [userAge, setUserAge] = useState<number>(Number(initialCache.age) || 21);
+  const [activityLevel, setActivityLevel] = useState<string>(initialCache.activity_level || 'light');
+  const [preferences, setPreferences] = useState<AppPreferences>(getInitialPreferences);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(initialCache.avatar_url || null);
 
   // User onboarding completion status
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState<boolean | null>(() => {
@@ -302,6 +363,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Daily Metrics
   const [burnedKcal, setBurnedKcal] = useState<number>(initialDay.burned);
   const [waterMl, setWaterMl] = useState<number>(initialDay.water);
+  // Latest water total, read by addWater so quick taps never start from a stale value.
+  const waterRef = useRef(initialDay.water);
+  const waterPending = useRef(0);
+  useEffect(() => {
+    waterRef.current = waterMl;
+  }, [waterMl]);
   const [stepsCount, setStepsCount] = useState<number>(initialDay.steps);
   const [workoutMins, setWorkoutMins] = useState<number>(initialDay.workout);
   const [workoutLabel, setWorkoutLabel] = useState<string>(initialDay.workoutLabel || 'Afternoon strength');
@@ -425,10 +492,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // Group Circle
   const [groupMembers, setGroupMembers] = useState<GroupMember[]>([
-    { name: 'Marcus Chen', streak: '🔥 14-day streak', pct: '88% of daily goal', slots: 3 },
-    { name: 'Sarah Lee', streak: '🔥 9-day streak', pct: '74% of daily goal', slots: 2 },
-    { name: 'Amirul Hakim', streak: '🔥 4-day streak', pct: '52% of daily goal', slots: 2 },
-    { name: 'Chloe Lim', streak: '🔥 1-day streak', pct: '38% of daily goal', slots: 1 },
+    { name: 'Marcus Chen', streak: '14-day streak', pct: '88% of daily goal', slots: 3 },
+    { name: 'Sarah Lee', streak: '9-day streak', pct: '74% of daily goal', slots: 2 },
+    { name: 'Amirul Hakim', streak: '4-day streak', pct: '52% of daily goal', slots: 2 },
+    { name: 'Chloe Lim', streak: '1-day streak', pct: '38% of daily goal', slots: 1 },
   ]);
 
   // Set Current User manually
@@ -500,6 +567,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (profile.target_protein_g) setProteinGoal(Number(profile.target_protein_g));
         if (profile.target_carbs_g) setCarbsGoal(Number(profile.target_carbs_g));
         if (profile.target_fat_g) setFatGoal(Number(profile.target_fat_g));
+        if (profile.gender) setUserGender(profile.gender);
+        if (profile.age) setUserAge(Number(profile.age));
+        if (profile.activity_level) setActivityLevel(profile.activity_level);
+        setAvatarUrl(profile.avatar_url || null);
+        if (profile.app_preferences && typeof profile.app_preferences === 'object') {
+          const merged = { ...DEFAULT_PREFERENCES, ...profile.app_preferences };
+          setPreferences(merged);
+          try { localStorage.setItem('caloriesnap_preferences', JSON.stringify(merged)); } catch { }
+        }
+        if (profile.is_custom_target !== undefined && profile.is_custom_target !== null) {
+          setIsCustomTarget(Boolean(profile.is_custom_target));
+        }
 
         const curW = Number(profile.current_weight_kg) || currentWeight;
         const curH = Number(profile.height_cm) || userHeightCm;
@@ -521,6 +600,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
             proteinGoal: profile.target_protein_g,
             carbsGoal: profile.target_carbs_g,
             fatGoal: profile.target_fat_g,
+            isCustomTarget: profile.is_custom_target ?? undefined,
+            gender: profile.gender,
+            age: profile.age,
+            activity_level: profile.activity_level,
+            avatar_url: profile.avatar_url,
             streak_days: profile.streak_days,
             snap_points: profile.snap_points,
           }));
@@ -598,20 +682,33 @@ export function AppProvider({ children }: { children: ReactNode }) {
         .order('logged_at', { ascending: false });
 
       if (meals && meals.length > 0) {
-        const mapped: MealItem[] = meals.map((m: any) => ({
-          id: m.id,
-          name: m.name,
-          category: m.category,
-          meta: `${m.category} · Logged`,
-          kcal: m.calories,
-          protein: Number(m.protein_g) || 0,
-          carbs: Number(m.carbs_g) || 0,
-          fat: Number(m.fat_g) || 0,
-          logged: true,
-          time: new Date(m.logged_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          image: m.image_url,
-          imageUrl: m.image_url,
-        }));
+        const formatPortionMeta = (mult: number) => {
+          if (Math.abs(mult - 0.25) < 0.02) return '1/4';
+          if (Math.abs(mult - 0.33) < 0.02) return '1/3';
+          if (Math.abs(mult - 0.5) < 0.02) return '1/2';
+          if (Math.abs(mult - 1) < 0.02) return '';
+          return `${Math.round(mult * 100) / 100}x`;
+        };
+        const mapped: MealItem[] = meals.map((m: any) => {
+          const savedMult = Number(m.portion_multiplier);
+          const portionMultiplier = Number.isFinite(savedMult) && savedMult > 0 ? savedMult : 1;
+          const portionText = formatPortionMeta(portionMultiplier);
+          return {
+            id: m.id,
+            name: stripTranslatedChinese(m.name) || m.name,
+            category: m.category,
+            meta: portionText ? `${m.category} · ${portionText} · Logged` : `${m.category} · Logged`,
+            kcal: m.calories,
+            protein: Number(m.protein_g) || 0,
+            carbs: Number(m.carbs_g) || 0,
+            fat: Number(m.fat_g) || 0,
+            logged: true,
+            time: new Date(m.logged_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            image: m.image_url,
+            imageUrl: m.image_url,
+            portionMultiplier,
+          };
+        });
         setTodayMeals(mapped);
         try {
           localStorage.setItem('caloriesnap_today_meals', JSON.stringify(mapped));
@@ -726,7 +823,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             place: `${location} · ${postDate}`,
             kcal: `${p.calories || 0} kcal`,
             pct: `${p.pct_daily_goal || 0}% of daily target`,
-            caption: p.caption || '',
+            caption: stripTranslatedChinese(p.caption || ''),
             streak: authorStreak,
             avatarUrl: authorAvatar,
             image: p.image_url,
@@ -820,24 +917,44 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // Water Hydration Action (+250ml or undo delta)
   const addWater = async (amount = 250) => {
-    const newWater = Math.max(0, waterMl + amount);
+    const saveLocal = (total: number) => {
+      try {
+        const prevMetrics = JSON.parse(localStorage.getItem('caloriesnap_today_metrics') || '{}');
+        localStorage.setItem('caloriesnap_today_metrics', JSON.stringify({ ...prevMetrics, water: total }));
+      } catch { }
+    };
+
+    // The screen moves first; the database answer corrects it afterwards.
+    const newWater = Math.max(0, waterRef.current + amount);
+    waterRef.current = newWater;
     setWaterMl(newWater);
-    try {
-      const prevMetrics = JSON.parse(localStorage.getItem('caloriesnap_today_metrics') || '{}');
-      localStorage.setItem('caloriesnap_today_metrics', JSON.stringify({ ...prevMetrics, water: newWater }));
-    } catch { }
-    showToast(`💧 ${amount > 0 ? '+' : ''}${amount}ml Water logged (${newWater}ml total)`);
+    saveLocal(newWater);
+    showToast(`${amount > 0 ? '+' : ''}${amount}ml Water logged (${newWater}ml total)`);
 
     if (isSupabaseConfigured && userId) {
+      const todayStr = getLocalYYYYMMDD();
+      waterPending.current += 1;
       try {
-        const todayStr = getLocalYYYYMMDD();
-        await supabase.from('daily_metrics').upsert({
-          user_id: userId,
-          metric_date: todayStr,
-          water_ml: newWater,
-        }, { onConflict: 'user_id,metric_date' });
+        // add_water adds in the database itself, so two quick taps both count
+        // (database/member3_add_water.sql).
+        const { data, error } = await supabase.rpc('add_water', { p_ml: amount, p_date: todayStr });
+        if (error) {
+          // Database without add_water yet: save the total the old way.
+          await supabase.from('daily_metrics').upsert({
+            user_id: userId,
+            metric_date: todayStr,
+            water_ml: waterRef.current,
+          }, { onConflict: 'user_id,metric_date' });
+        } else if (typeof data === 'number' && waterPending.current === 1) {
+          // Only the last answer of a burst of taps is the real total.
+          waterRef.current = data;
+          setWaterMl(data);
+          saveLocal(data);
+        }
       } catch (err) {
         console.warn('Failed to persist water to Supabase:', err);
+      } finally {
+        waterPending.current -= 1;
       }
     }
   };
@@ -858,7 +975,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       );
     } catch { }
 
-    showToast(`👟 +${cleanAmount.toLocaleString()} steps logged (${newSteps.toLocaleString()} total)`);
+    showToast(`+${cleanAmount.toLocaleString()} steps logged (${newSteps.toLocaleString()} total)`);
 
     if (isSupabaseConfigured && userId) {
       try {
@@ -896,6 +1013,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const calculatedBmi = Math.round((cleanWeight / (hM * hM)) * 10) / 10;
     if (calculatedBmi > 10 && calculatedBmi < 60) setBmi(calculatedBmi);
 
+    // SCRUM-29: a new weight refreshes the calculated target, but never a custom one
+    if (!isCustomTarget && cleanWeight !== currentWeight) {
+      void updateProfile({ currentWeight: cleanWeight }, { silent: true });
+    }
+
     setWeightHistory((prev) => {
       const updated = [...prev, newEntry];
       try {
@@ -924,9 +1046,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setWeightHistory((prev) =>
         prev.map((item) => (item.id === tempId ? { ...item, id: res.data!.id } : item))
       );
-      showToast(`⚖️ Weight logged: ${cleanWeight.toFixed(1)} kg`);
+      showToast(`Weight logged: ${cleanWeight.toFixed(1)} kg`);
     } else {
-      showToast(`⚖️ Weight updated to ${cleanWeight.toFixed(1)} kg`);
+      showToast(`Weight updated to ${cleanWeight.toFixed(1)} kg`);
     }
     return res;
   };
@@ -958,7 +1080,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       );
     } catch { }
 
-    showToast(`💪 Logged ${cleanMins}m (${cleanKcal} kcal burned)`);
+    showToast(`Logged ${cleanMins}m (${cleanKcal} kcal burned)`);
 
     if (isSupabaseConfigured && userId) {
       try {
@@ -982,8 +1104,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Log Meal Action
   const logMeal = async (newMeal: Omit<MealItem, 'id' | 'logged'>) => {
     const tempId = `m_${Date.now()}`;
+    const cleanMealName = stripTranslatedChinese(newMeal.name) || newMeal.name;
+    const rawPortion = Number(newMeal.portionMultiplier);
+    const normalizedPortion =
+      Number.isFinite(rawPortion) && rawPortion > 0 ? Math.round(rawPortion * 100) / 100 : 1;
     const mealItem: MealItem = {
       ...newMeal,
+      name: cleanMealName,
+      portionMultiplier: normalizedPortion,
       imageUrl: newMeal.imageUrl || newMeal.image,
       id: tempId,
       logged: true,
@@ -1006,7 +1134,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         : null;
     const dailyGoal = calorieGoal || 1850;
     const pct = Math.round((newMeal.kcal / dailyGoal) * 100);
-    const caption = `Just logged ${newMeal.name} for ${newMeal.category.toLowerCase()} 🍽️ ${newMeal.kcal} kcal · ${newMeal.protein}g protein`;
+    const caption = `Just logged ${cleanMealName} for ${newMeal.category.toLowerCase()} · ${newMeal.kcal} kcal · ${newMeal.protein}g protein`;
 
     const optimisticPost: SocialPost = {
       id: `sp_${Date.now()}`,
@@ -1022,21 +1150,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
       liked: false,
       comments: [],
     };
-    setFollowingPosts((prev) => [optimisticPost, ...prev]);
-    setDiscoverPosts((prev) => [optimisticPost, ...prev]);
+    // Profile settings: auto-share can be off, and a private profile shares to the circle only
+    const shareVisibility = preferences.privateProfile ? 'circle' : 'public';
+    if (preferences.autoShareMeals) {
+      setFollowingPosts((prev) => [optimisticPost, ...prev]);
+      if (shareVisibility === 'public') setDiscoverPosts((prev) => [optimisticPost, ...prev]);
+    }
 
-    showToast(`🥗 Logged "${newMeal.name}" (+${newMeal.kcal} kcal)`);
+    showToast(`Logged "${cleanMealName}" (+${newMeal.kcal} kcal)`);
 
     if (isSupabaseConfigured && userId) {
       try {
         const { data, error } = await supabase.from('meals').insert({
           user_id: userId,
-          name: newMeal.name,
+          name: cleanMealName,
           category: newMeal.category,
           calories: Math.round(newMeal.kcal),
           protein_g: Number(newMeal.protein) || 0,
           carbs_g: Number(newMeal.carbs) || 0,
           fat_g: Number(newMeal.fat) || 0,
+          portion_multiplier: normalizedPortion,
           image_url: postImage,
           is_public: true, // Shared meals are viewable by all users under RLS
           logged_at: new Date().toISOString(),
@@ -1055,20 +1188,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
           console.warn('Supabase meals insert error:', error.message);
         }
 
-        // Auto-post to Discover feed after a successful meal log
-        await supabase.from('social_posts').insert({
-          user_id: userId,
-          meal_id: data?.id || null,
-          location_name: 'UTM Campus',
-          caption,
-          image_url: postImage,
-          calories: newMeal.kcal,
-          pct_daily_goal: pct,
-          visibility: 'public',
-          created_at: new Date().toISOString(),
-        });
+        // Auto-post to the feed after a successful meal log (if enabled in Profile settings)
+        if (preferences.autoShareMeals) {
+          await supabase.from('social_posts').insert({
+            user_id: userId,
+            meal_id: data?.id || null,
+            location_name: 'UTM Campus',
+            caption,
+            image_url: postImage,
+            calories: newMeal.kcal,
+            pct_daily_goal: pct,
+            visibility: shareVisibility,
+            created_at: new Date().toISOString(),
+          });
 
-        void fetchPublicPosts(userId);
+          void fetchPublicPosts(userId);
+        }
       } catch (err) {
         console.warn('Failed to save meal to Supabase:', err);
       }
@@ -1098,7 +1233,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const updateMeal = async (id: string, updatedFields: Partial<Omit<MealItem, 'id' | 'logged'>>) => {
     const existing = todayMeals.find((meal) => meal.id === id);
     if (!existing) return;
-    const updatedMeal = { ...existing, ...updatedFields, id: existing.id, logged: existing.logged };
+    const merged = { ...existing, ...updatedFields, id: existing.id, logged: existing.logged };
+    const rawPortion = Number(merged.portionMultiplier);
+    const normalizedPortion =
+      Number.isFinite(rawPortion) && rawPortion > 0 ? Math.round(rawPortion * 100) / 100 : 1;
+    const updatedMeal: MealItem = {
+      ...merged,
+      name: stripTranslatedChinese(merged.name) || merged.name,
+      portionMultiplier: normalizedPortion,
+    };
     setTodayMeals((prev) => {
       const updated = prev.map((meal) => meal.id === id ? updatedMeal : meal);
       try { localStorage.setItem('caloriesnap_today_meals', JSON.stringify(updated)); } catch { }
@@ -1107,14 +1250,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (isSupabaseConfigured && userId && !id.startsWith('m_')) {
       try {
         const { error } = await supabase.from('meals').update({
-          name: updatedMeal.name, category: updatedMeal.category, calories: Math.round(updatedMeal.kcal),
-          protein_g: Number(updatedMeal.protein) || 0, carbs_g: Number(updatedMeal.carbs) || 0,
-          fat_g: Number(updatedMeal.fat) || 0, image_url: updatedMeal.imageUrl || updatedMeal.image || null,
+          name: updatedMeal.name,
+          category: updatedMeal.category,
+          calories: Math.round(updatedMeal.kcal),
+          protein_g: Number(updatedMeal.protein) || 0,
+          carbs_g: Number(updatedMeal.carbs) || 0,
+          fat_g: Number(updatedMeal.fat) || 0,
+          portion_multiplier: normalizedPortion,
+          image_url: updatedMeal.imageUrl || updatedMeal.image || null,
         }).eq('id', id).eq('user_id', userId);
         if (error) console.warn('Supabase meal update error:', error.message);
       } catch (error) { console.warn('Failed to update meal in Supabase:', error); }
     }
-    showToast(`🥗 Updated "${updatedMeal.name}" (${updatedMeal.kcal} kcal)`);
+    showToast(`Updated "${updatedMeal.name}" (${updatedMeal.kcal} kcal)`);
     return { success: true };
   };
 
@@ -1137,7 +1285,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   // Profile Update Action
-  const updateProfile = async (patch: Partial<{
+  type ProfilePatch = Partial<{
     name: string;
     username: string;
     bio: string;
@@ -1147,7 +1295,50 @@ export function AppProvider({ children }: { children: ReactNode }) {
     proteinGoal: number;
     carbsGoal: number;
     fatGoal: number;
-  }>): Promise<boolean> => {
+    isCustomTarget: boolean;
+  }>;
+
+  // SCRUM-30: target recommended from the user's current profile
+  const calculatedTargets: DailyTargets = calculateTargetsFromProfile({
+    gender: userGender,
+    age: userAge,
+    heightCm: userHeightCm,
+    weightKg: currentWeight,
+    targetWeightKg: targetWeight,
+    activityLevel,
+  });
+
+  const updateProfile = async (
+    rawPatch: ProfilePatch,
+    options: { silent?: boolean } = {}
+  ): Promise<boolean> => {
+    const patch: ProfilePatch = { ...rawPatch };
+    const nextIsCustom = patch.isCustomTarget ?? isCustomTarget;
+    const weightChanged =
+      (patch.currentWeight !== undefined && patch.currentWeight !== currentWeight) ||
+      (patch.targetWeight !== undefined && patch.targetWeight !== targetWeight);
+    const goalsInPatch =
+      patch.calorieGoal !== undefined ||
+      patch.proteinGoal !== undefined ||
+      patch.carbsGoal !== undefined ||
+      patch.fatGoal !== undefined;
+
+    // SCRUM-29: a weight change refreshes the calculated target, but never a custom one
+    if (weightChanged && !goalsInPatch && !nextIsCustom) {
+      const recalculated = calculateTargetsFromProfile({
+        gender: userGender,
+        age: userAge,
+        heightCm: userHeightCm,
+        weightKg: patch.currentWeight ?? currentWeight,
+        targetWeightKg: patch.targetWeight ?? targetWeight,
+        activityLevel,
+      });
+      patch.calorieGoal = recalculated.kcal;
+      patch.proteinGoal = recalculated.protein;
+      patch.carbsGoal = recalculated.carbs;
+      patch.fatGoal = recalculated.fat;
+    }
+
     if (patch.name !== undefined) setUserName(patch.name);
     if (patch.username !== undefined) setUserHandle(patch.username);
     if (patch.bio !== undefined) setUserBio(patch.bio);
@@ -1162,6 +1353,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (patch.proteinGoal !== undefined) setProteinGoal(patch.proteinGoal);
     if (patch.carbsGoal !== undefined) setCarbsGoal(patch.carbsGoal);
     if (patch.fatGoal !== undefined) setFatGoal(patch.fatGoal);
+    if (patch.isCustomTarget !== undefined) setIsCustomTarget(patch.isCustomTarget);
     if (patch.currentWeight || patch.calorieGoal) {
       setHasCompletedOnboarding(true);
       try { localStorage.setItem('caloriesnap_onboarding_completed', 'true'); } catch { }
@@ -1175,7 +1367,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }));
     } catch { }
 
-    showToast('Profile & Goals updated!');
+    if (!options.silent) showToast('Profile & Goals updated!');
 
     if (isSupabaseConfigured && userId) {
       try {
@@ -1191,11 +1383,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (patch.proteinGoal !== undefined) updatePayload.target_protein_g = patch.proteinGoal;
         if (patch.carbsGoal !== undefined) updatePayload.target_carbs_g = patch.carbsGoal;
         if (patch.fatGoal !== undefined) updatePayload.target_fat_g = patch.fatGoal;
+        if (patch.isCustomTarget !== undefined) updatePayload.is_custom_target = patch.isCustomTarget;
 
-        const { error } = await supabase
+        let { error } = await supabase
           .from('profiles')
           .update(updatePayload)
           .eq('id', userId);
+
+        // Database without the SCRUM-29 column yet: save everything else, keep the flag locally
+        if (error && 'is_custom_target' in updatePayload && /is_custom_target/i.test(error.message)) {
+          console.warn('profiles.is_custom_target missing; run database/member3_custom_target.sql');
+          delete updatePayload.is_custom_target;
+          ({ error } = await supabase
+            .from('profiles')
+            .update(updatePayload)
+            .eq('id', userId));
+        }
 
         if (error) {
           console.warn('Supabase profile update warning:', error.message);
@@ -1207,7 +1410,105 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return true;
   };
 
+  // SCRUM-28: save a user-chosen target only when it is within safe bounds
+  const setCustomTargets = async (
+    t: DailyTargets
+  ): Promise<{ success: boolean; errors?: Record<string, string> }> => {
+    const clean: DailyTargets = {
+      kcal: Math.round(Number(t.kcal)),
+      protein: Math.round(Number(t.protein)),
+      carbs: Math.round(Number(t.carbs)),
+      fat: Math.round(Number(t.fat)),
+    };
+    const errors = validateTargets(clean, userGender);
+    if (Object.keys(errors).length > 0) {
+      return { success: false, errors: errors as Record<string, string> };
+    }
+    await updateProfile(
+      {
+        calorieGoal: clean.kcal,
+        proteinGoal: clean.protein,
+        carbsGoal: clean.carbs,
+        fatGoal: clean.fat,
+        isCustomTarget: true,
+      },
+      { silent: true }
+    );
+    showToast('Custom daily target saved');
+    return { success: true };
+  };
+
+  // SCRUM-30: go back to the calculated target and clear the custom flag
+  const resetToCalculatedTargets = async () => {
+    await updateProfile(
+      {
+        calorieGoal: calculatedTargets.kcal,
+        proteinGoal: calculatedTargets.protein,
+        carbsGoal: calculatedTargets.carbs,
+        fatGoal: calculatedTargets.fat,
+        isCustomTarget: false,
+      },
+      { silent: true }
+    );
+    showToast('Target reset to your calculated target');
+  };
+
   // Sign Out
+  const updatePreferences = async (patch: Partial<AppPreferences>) => {
+    const next = { ...preferences, ...patch };
+    setPreferences(next);
+    try { localStorage.setItem('caloriesnap_preferences', JSON.stringify(next)); } catch { }
+    if (isSupabaseConfigured && userId) {
+      const { error } = await supabase.from('profiles').update({ app_preferences: next }).eq('id', userId);
+      if (error) console.warn('Preferences saved on this device only:', error.message);
+    }
+  };
+
+  const changePassword = async (
+    currentPassword: string,
+    newPassword: string
+  ): Promise<{ success: boolean; error?: string }> => {
+    if (!isSupabaseConfigured || !userId || !userEmail) {
+      return { success: false, error: 'Please sign in to change your password.' };
+    }
+    // Confirm the current password first so an unattended session cannot change it
+    const { error: checkError } = await supabase.auth.signInWithPassword({
+      email: userEmail,
+      password: currentPassword,
+    });
+    if (checkError) {
+      return { success: false, error: 'Current password is incorrect. If you signed up with Google, use "Forgot password" on the login page to set one.' };
+    }
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) return { success: false, error: error.message };
+    return { success: true };
+  };
+
+  const uploadAvatar = async (file: File): Promise<{ success: boolean; error?: string }> => {
+    if (!file.type.startsWith('image/')) return { success: false, error: 'Please choose an image file.' };
+    if (file.size > 2 * 1024 * 1024) return { success: false, error: 'Image must be 2 MB or smaller.' };
+    if (!isSupabaseConfigured || !userId) return { success: false, error: 'Please sign in to upload a photo.' };
+
+    const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+    const path = `${userId}/avatar-${Date.now()}.${ext}`;
+    const { error: uploadError } = await supabase.storage
+      .from('avatars')
+      .upload(path, file, { upsert: true, contentType: file.type });
+    if (uploadError) return { success: false, error: `Upload failed: ${uploadError.message}` };
+
+    const { data } = supabase.storage.from('avatars').getPublicUrl(path);
+    const url = data.publicUrl;
+    const { error } = await supabase.from('profiles').update({ avatar_url: url }).eq('id', userId);
+    if (error) return { success: false, error: error.message };
+
+    setAvatarUrl(url);
+    try {
+      const prev = JSON.parse(localStorage.getItem('caloriesnap_profile_cache') || '{}');
+      localStorage.setItem('caloriesnap_profile_cache', JSON.stringify({ ...prev, avatar_url: url }));
+    } catch { }
+    return { success: true };
+  };
+
   const signOut = async () => {
     await authService.signOut();
     setUserId(null);
@@ -1224,7 +1525,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setWorkoutMins(0);
     setBurnedKcal(0);
     setHasCompletedOnboarding(null);
+    setAvatarUrl(null);
+    setPreferences(DEFAULT_PREFERENCES);
+    setIsCustomTarget(false);
     try {
+      localStorage.removeItem('caloriesnap_preferences');
       localStorage.removeItem('caloriesnap_profile_cache');
       localStorage.removeItem('caloriesnap_onboarding_data');
       localStorage.removeItem('caloriesnap_today_meals');
@@ -1232,6 +1537,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
       localStorage.removeItem('caloriesnap_weight_history');
     } catch { }
     showToast('Signed out successfully.');
+  };
+
+  const deleteAccount = async (): Promise<{ success: boolean; error?: string }> => {
+    if (!isSupabaseConfigured || !userId) {
+      return { success: false, error: 'Please sign in to delete your account.' };
+    }
+    // Remove uploaded profile photos first (Storage files are not deleted by SQL)
+    try {
+      const { data: files } = await supabase.storage.from('avatars').list(userId);
+      if (files && files.length > 0) {
+        await supabase.storage.from('avatars').remove(files.map((f) => `${userId}/${f.name}`));
+      }
+    } catch { }
+
+    const { error } = await supabase.rpc('delete_own_account');
+    if (error) {
+      console.warn('delete_own_account failed:', error.message);
+      return { success: false, error: 'Your account could not be deleted. Please try again later.' };
+    }
+    await signOut();
+    return { success: true };
   };
 
   // Claim Voucher
@@ -1249,7 +1575,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       expiry: '31 Dec 2026',
     };
     setClaimedVouchers((prev) => [claimed, ...prev]);
-    showToast(`🎁 Claimed ${voucher.title}! Code: ${code}`);
+    showToast(`Claimed ${voucher.title}! Code: ${code}`);
 
     if (isSupabaseConfigured && userId) {
       supabase.from('claimed_vouchers').insert({
@@ -1321,7 +1647,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setGroupMembers((prev) =>
       prev.map((m) => (m.name === memberName ? { ...m, nudged: true } : m))
     );
-    showToast(`🔔 Nudged ${memberName} to log dinner!`);
+    showToast(`Nudged ${memberName} to log dinner!`);
   };
 
   return (
@@ -1345,11 +1671,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
         proteinGoal,
         carbsGoal,
         fatGoal,
+        isCustomTarget,
+        calculatedTargets,
+        userGender,
+        setCustomTargets,
+        resetToCalculatedTargets,
         hasCompletedOnboarding,
         setHasCompletedOnboarding,
         setCurrentUser,
         updateProfile,
         signOut,
+        changePassword,
+        deleteAccount,
+        preferences,
+        updatePreferences,
+        avatarUrl,
+        uploadAvatar,
 
         consumedKcal,
         burnedKcal,

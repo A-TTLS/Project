@@ -6,6 +6,18 @@ interface NavbarProps {
   onNavigate: (page: "landing" | "login" | "register") => void;
 }
 
+/** Landing-page sections the middle links jump to (ids are set in LandingPage) */
+const SECTION_LINKS = [
+  { label: "AI Vision", id: "feature-ai-food-recognition" },
+  { label: "Community", id: "feature-peer-accountability" },
+  { label: "Rewards", id: "feature-streak-rewards-perks" },
+];
+
+function scrollToSection(id: string) {
+  if (typeof document === "undefined") return;
+  document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
 export default function Navbar({ currentPage, onNavigate }: NavbarProps) {
   const { width } = useWindowDimensions();
   const isWide = width >= 768;
@@ -42,15 +54,16 @@ export default function Navbar({ currentPage, onNavigate }: NavbarProps) {
                 Home
               </Text>
             </Pressable>
-            <View style={styles.navLink}>
-              <Text style={styles.navLinkText}>AI Vision</Text>
-            </View>
-            <View style={styles.navLink}>
-              <Text style={styles.navLinkText}>Community</Text>
-            </View>
-            <View style={styles.navLink}>
-              <Text style={styles.navLinkText}>Rewards</Text>
-            </View>
+            {SECTION_LINKS.map((link) => (
+              <Pressable
+                key={link.id}
+                accessibilityRole="link"
+                onPress={() => scrollToSection(link.id)}
+                style={({ pressed }: { pressed: boolean }) => [styles.navLink, pressed && styles.pressed]}
+              >
+                <Text style={styles.navLinkText}>{link.label}</Text>
+              </Pressable>
+            ))}
           </View>
         )}
 
@@ -61,7 +74,7 @@ export default function Navbar({ currentPage, onNavigate }: NavbarProps) {
             onPress={() => onNavigate("login")}
             style={({ pressed }: { pressed: boolean }) => [
               styles.signInBtn,
-              isCompact && { paddingVertical: 7, paddingHorizontal: 11 },
+              isCompact && { paddingVertical: 10, paddingHorizontal: 12 },
               currentPage === "login" && styles.btnSelected,
               pressed && styles.pressed,
             ]}
@@ -74,7 +87,7 @@ export default function Navbar({ currentPage, onNavigate }: NavbarProps) {
             onPress={() => onNavigate("register")}
             style={({ pressed }: { pressed: boolean }) => [
               styles.getStartedBtn,
-              isCompact && { paddingVertical: 7, paddingHorizontal: 12 },
+              isCompact && { paddingVertical: 10, paddingHorizontal: 14 },
               currentPage === "register" && styles.btnSelected,
               pressed && styles.pressed,
             ]}

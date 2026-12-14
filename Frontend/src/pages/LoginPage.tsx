@@ -63,8 +63,10 @@ export default function LoginPage({
       if (errText.toLowerCase().includes("email not confirmed")) {
         setMessage({
           type: "error",
-          text: "Email not confirmed. In Supabase Dashboard, go to Authentication > Providers > Email and turn OFF 'Confirm email', or run the confirmation SQL in Supabase.",
+          text: "Please confirm your email first. Check your inbox (and spam folder) for the confirmation link, then sign in again.",
         });
+      } else if (errText.toLowerCase().includes("invalid login credentials")) {
+        setMessage({ type: "error", text: "Incorrect email or password. Please try again." });
       } else {
         setMessage({ type: "error", text: errText });
       }
@@ -104,6 +106,7 @@ export default function LoginPage({
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel="Go back"
             onPress={onGoBack}
             style={({ pressed }: { pressed: boolean }) => [styles.backBtn, pressed && styles.pressed]}
           >
@@ -260,6 +263,9 @@ export default function LoginPage({
 const styles = StyleSheet.create({
   forgotBtn: {
     alignSelf: "flex-end",
+    minHeight: 40,
+    justifyContent: "center",
+    paddingHorizontal: 4,
     cursor: "pointer" as unknown as undefined,
   },
   screen: {
@@ -290,10 +296,12 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.background,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: "#D9D9D9",
     alignItems: "center",
     justifyContent: "center",
     cursor: "pointer" as unknown as undefined,
@@ -400,6 +408,11 @@ const styles = StyleSheet.create({
     fontFamily: fonts.interRegular,
   },
   eyeBtn: {
+    width: 40,
+    height: 40,
+    marginRight: -10,
+    alignItems: "center",
+    justifyContent: "center",
     cursor: "pointer" as unknown as undefined,
   },
   dividerRow: {
@@ -453,6 +466,9 @@ const styles = StyleSheet.create({
     fontFamily: fonts.interRegular,
   },
   switchBtn: {
+    minHeight: 40,
+    justifyContent: "center",
+    paddingHorizontal: 4,
     cursor: "pointer" as unknown as undefined,
   },
   switchLink: {

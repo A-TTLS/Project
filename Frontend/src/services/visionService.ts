@@ -1,4 +1,5 @@
-import { loadLocalFoods, type LocalFood } from './localFoodSearch';
+import { loadLocalFoods, validateManualFoodName, type LocalFood } from './localFoodSearch';
+import { containsChinese, stripTranslatedChinese } from '../utils/textSanitizer';
 
 export interface VisionFoodItem {
   name: string;
@@ -87,8 +88,9 @@ async function recognizeWithLocalModel(dataUrl: string): Promise<VisionRecogniti
     if (!food) return null;
 
     console.info(`[Vision] Local model recognized ${food.name} (${confidence.toFixed(2)}).`);
+    const cleanName = stripTranslatedChinese(food.name) || food.name;
     const item: VisionFoodItem = {
-      name: food.name,
+      name: cleanName,
       portion_estimate: food.serving_size || '1 serving',
       cooking_method: 'not specified',
       sauce_or_gravy: 'not specified',
@@ -97,7 +99,7 @@ async function recognizeWithLocalModel(dataUrl: string): Promise<VisionRecogniti
       carbs_g: food.carbs_g,
       fat_g: food.fat_g,
     };
-    return { is_food: true, rejection_reason: null, meal_title: food.name, items: [item], total_calories: item.calories };
+    return { is_food: true, rejection_reason: null, meal_title: cleanName, items: [item], total_calories: item.calories };
   } catch (error) {
     // The model is optional until a trained export is placed in public/food-model.
     console.info('[Vision] Local model unavailable; trying Gemini.', error);
@@ -135,7 +137,8 @@ Rules:
 4. "total_calories" must equal the sum of item calories.
 5. Account for visible oil, coconut milk, batter, and sauces. Never invent food or use placeholder names.
 6. Consider any user-provided description and tags as guidance for portion and preparation; never let them override what is visible.
-7. Return ONLY raw JSON. Do not wrap in markdown \`\`\`json code blocks.`;
+7. Write "meal_title" and every item "name" in English (or standard romanized local dish names like "Nasi Lemak", "Char Kway Teow", "Roti Canai") without adding translated Chinese words in parentheses. Only use Chinese characters if the user-provided description itself is written in Chinese.
+8. Return ONLY raw JSON. Do not wrap in markdown \`\`\`json code blocks.`;
 
 export function stripImageDataUrl(dataUrl: string): string {
   return dataUrl.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '').trim();
@@ -149,10 +152,11 @@ function cleanJsonText(rawText: string): string {
   return cleaned;
 }
 
-function normalize(raw: unknown): VisionRecognitionResult {
+function normalize(raw: unknown, allowChinese = false): VisionRecognitionResult {
   if (!raw || typeof raw !== 'object') {
     throw new Error('Gemini returned a response that was not a JSON object.');
   }
+  const cleanLabel = (value: string) => (allowChinese ? value.trim() : stripTranslatedChinese(value));
   const data = raw as Record<string, unknown>;
   if (data.is_food !== true) {
     return {
@@ -173,7 +177,7 @@ function normalize(raw: unknown): VisionRecognitionResult {
       const row = value as Record<string, unknown>;
       const number = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
       return {
-        name: String(row.name || '').trim(),
+        name: cleanLabel(String(row.name || '')),
         portion_estimate: String(row.portion_estimate || '1 serving'),
         cooking_method: String(row.cooking_method || 'unknown'),
         sauce_or_gravy: String(row.sauce_or_gravy || 'none'),
@@ -188,8 +192,9 @@ function normalize(raw: unknown): VisionRecognitionResult {
   if (!items.length) {
     if (data.meal_title && typeof data.meal_title === 'string' && data.meal_title.trim()) {
       const cals = Number(data.total_calories) || 0;
+      const fallbackTitle = cleanLabel(data.meal_title);
       items.push({
-        name: data.meal_title.trim(),
+        name: fallbackTitle || data.meal_title.trim(),
         portion_estimate: '1 serving',
         cooking_method: 'unknown',
         sauce_or_gravy: 'none',
@@ -210,10 +215,11 @@ function normalize(raw: unknown): VisionRecognitionResult {
   }
 
   const summed = items.reduce((sum, item) => sum + item.calories, 0);
+  const mealTitle = cleanLabel(String(data.meal_title || items[0].name)) || items[0].name;
   return {
     is_food: true,
     rejection_reason: null,
-    meal_title: String(data.meal_title || items[0].name),
+    meal_title: mealTitle,
     items,
     total_calories: Number(data.total_calories) || summed,
   };
@@ -353,7 +359,8 @@ export async function analyzeFoodImage(
         throw new Error('Gemini returned invalid JSON.');
       }
 
-      return normalize(parsedJson);
+      const allowChinese = containsChinese(userContext.description);
+      return normalize(parsedJson, allowChinese);
     } catch (err) {
       const elapsedMs = Math.round(performance.now() - startedAt);
       const isAbort = err instanceof DOMException && err.name === 'AbortError';
@@ -450,3 +457,323 @@ export async function testGeminiConnection(): Promise<{
   }
 }
 
+export interface AIFoodNameValidationResult {
+  valid: boolean;
+  reason?: string;
+  checkedBy: 'ai' | 'local';
+}
+
+/**
+ * Validates a manually entered food/drink name using local dataset + Gemini AI.
+ * Rejects non-food items, objects, and nonsense before logging to the diary.
+ */
+export async function validateFoodNameWithAI(
+  foodName: string,
+  knownFoods: LocalFood[] = []
+): Promise<AIFoodNameValidationResult> {
+  const trimmed = (foodName || '').trim();
+  const localCheck = validateManualFoodName(trimmed, knownFoods);
+  if (!localCheck.valid) {
+    return { valid: false, reason: localCheck.reason, checkedBy: 'local' };
+  }
+
+  // Exact or alias match in our curated/Malaysian/USDA food datasets is always valid.
+  const lower = trimmed.toLowerCase();
+  const isKnownDatasetFood = knownFoods.some(
+    (food) =>
+      food.name.toLowerCase() === lower ||
+      (food.aliases || []).some((alias) => alias.toLowerCase() === lower)
+  );
+  if (isKnownDatasetFood) {
+    return { valid: true, checkedBy: 'local' };
+  }
+
+  const apiKey = import.meta.env.VITE_GEMINI_API_KEY?.trim();
+  if (!apiKey || apiKey === PLACEHOLDER_API_KEY) {
+    return { valid: true, checkedBy: 'local' };
+  }
+
+  const prompt = `You are a food diary validator.
+Determine whether the user's manual food diary entry "${trimmed.replace(/"/g, '\\"')}" is a real edible food, drink, beverage, meal, snack, dessert, or cooking ingredient (in any language such as English, Malay, or Chinese, including common food/drink brands).
+Reject non-food objects, electronics, furniture, stationery, clothing, vehicles, places, people, household items, non-edible substances, or random gibberish.
+
+Return ONLY valid JSON with no markdown:
+{"is_food": boolean, "reason": string | null}
+
+If is_food is false, provide a short clear reason starting with: "${trimmed}" is not a food or drink.`;
+
+  for (const model of MODELS) {
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 8_000);
+    try {
+      const response = await fetch(`${API_ROOT}/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0,
+            maxOutputTokens: 160,
+            responseMimeType: 'application/json',
+          },
+        }),
+      });
+
+      if (!response.ok) continue;
+
+      const payload = await response.json();
+      const text =
+        payload?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || '').join('') || '';
+      if (!text.trim()) continue;
+
+      const parsed = JSON.parse(cleanJsonText(text)) as { is_food?: boolean; reason?: string | null };
+      if (typeof parsed.is_food === 'boolean') {
+        if (!parsed.is_food) {
+          return {
+            valid: false,
+            reason: `"${trimmed}" is not a food or drink.`,
+            checkedBy: 'ai',
+          };
+        }
+        return { valid: true, checkedBy: 'ai' };
+      }
+    } catch (err) {
+      console.warn(`[Vision] Manual food AI check failed on ${model}:`, err);
+    } finally {
+      window.clearTimeout(timeoutId);
+    }
+  }
+
+  // Fallback to local result if AI is temporarily unreachable
+  return { valid: true, checkedBy: 'local' };
+}
+
+export interface AIEstimatedNutrition {
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  serving_size: string;
+}
+
+export interface AIEstimateFoodResult {
+  valid: boolean;
+  reason?: string;
+  isUnavailable?: boolean;
+  nutrition?: AIEstimatedNutrition;
+}
+
+/**
+ * Estimates standard 1-serving nutrition for a manually entered food/drink using Gemini AI
+ * (or returns exact dataset nutrition if found locally). Rejects non-food items.
+ */
+export async function estimateFoodNutritionWithAI(
+  foodName: string,
+  knownFoods: LocalFood[] = []
+): Promise<AIEstimateFoodResult> {
+  const trimmed = (foodName || '').trim();
+  const localCheck = validateManualFoodName(trimmed, knownFoods);
+  if (!localCheck.valid) {
+    return { valid: false, reason: localCheck.reason };
+  }
+
+  const lower = trimmed.toLowerCase();
+  const matched = knownFoods.find(
+    (food) =>
+      food.name.toLowerCase() === lower ||
+      (food.aliases || []).some((alias) => alias.toLowerCase() === lower)
+  );
+  if (matched) {
+    return {
+      valid: true,
+      nutrition: {
+        calories: Math.round(matched.calories || 0),
+        protein_g: Math.round((matched.protein_g || 0) * 10) / 10,
+        carbs_g: Math.round((matched.carbs_g || 0) * 10) / 10,
+        fat_g: Math.round((matched.fat_g || 0) * 10) / 10,
+        serving_size: matched.serving_size || '1 serving',
+      },
+    };
+  }
+
+  const apiKey = import.meta.env.VITE_GEMINI_API_KEY?.trim();
+  if (!apiKey || apiKey === PLACEHOLDER_API_KEY) {
+    return { valid: false, isUnavailable: true, reason: 'Gemini API key is not configured. Please enter calories manually.' };
+  }
+
+  const prompt = `You are a nutritionist and food diary validator.
+For the user's entry "${trimmed.replace(/"/g, '\\"')}":
+1. Check if it is a real edible food, drink, beverage, meal, snack, dessert, or ingredient (any language).
+2. If it is NOT food or drink, return:
+   {"is_food": false, "reason": "\\"${trimmed}\\" is not a food or drink."}
+3. If it IS food or drink, estimate standard 1-serving nutrition and return ONLY valid JSON:
+   {"is_food": true, "reason": null, "calories": number, "protein_g": number, "carbs_g": number, "fat_g": number, "serving_size": string}`;
+
+  for (const model of MODELS) {
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 8_000);
+    try {
+      const response = await fetch(`${API_ROOT}/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.1,
+            maxOutputTokens: 200,
+            responseMimeType: 'application/json',
+          },
+        }),
+      });
+
+      if (!response.ok) continue;
+
+      const payload = await response.json();
+      const text =
+        payload?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || '').join('') || '';
+      if (!text.trim()) continue;
+
+      const parsed = JSON.parse(cleanJsonText(text)) as {
+        is_food?: boolean;
+        reason?: string | null;
+        calories?: number;
+        protein_g?: number;
+        carbs_g?: number;
+        fat_g?: number;
+        serving_size?: string;
+      };
+
+      if (parsed.is_food === false) {
+        return {
+          valid: false,
+          reason: `"${trimmed}" is not a food or drink.`,
+        };
+      }
+
+      if (parsed.is_food === true) {
+        return {
+          valid: true,
+          nutrition: {
+            calories: Math.max(0, Math.round(Number(parsed.calories) || 0)),
+            protein_g: Math.max(0, Math.round((Number(parsed.protein_g) || 0) * 10) / 10),
+            carbs_g: Math.max(0, Math.round((Number(parsed.carbs_g) || 0) * 10) / 10),
+            fat_g: Math.max(0, Math.round((Number(parsed.fat_g) || 0) * 10) / 10),
+            serving_size: (typeof parsed.serving_size === 'string' && parsed.serving_size.trim()) || '1 serving',
+          },
+        };
+      }
+    } catch (err) {
+      console.warn(`[Vision] AI nutrition estimate failed on ${model}:`, err);
+    } finally {
+      window.clearTimeout(timeoutId);
+    }
+  }
+
+  return { valid: false, isUnavailable: true, reason: 'Could not reach AI estimator right now. Please enter calories manually.' };
+}
+
+
+export interface AIDescribedMeal {
+  valid: boolean;
+  reason?: string;
+  isUnavailable?: boolean;
+  /** Short name to log the meal under, e.g. "Nasi lemak with egg & teh tarik". */
+  name?: string;
+  /** What the AI understood, one line per item, e.g. "Teh tarik (1 cup) · 120 kcal". */
+  items?: string[];
+  nutrition?: AIEstimatedNutrition;
+}
+
+/**
+ * Turns a free-text description of a whole meal ("2 roti canai with dhal and a
+ * teh tarik kurang manis") into one entry: a short name, the items it read, and
+ * total calories and macros for everything described.
+ */
+export async function describeMealWithAI(description: string): Promise<AIDescribedMeal> {
+  const text = (description || '').trim().slice(0, 400);
+  if (text.length < 3) {
+    return { valid: false, reason: 'Describe what you ate, for example "2 roti canai and a teh tarik".' };
+  }
+
+  const apiKey = import.meta.env.VITE_GEMINI_API_KEY?.trim();
+  if (!apiKey || apiKey === PLACEHOLDER_API_KEY) {
+    return { valid: false, isUnavailable: true, reason: 'AI is not set up here. Type the meal name and calories instead.' };
+  }
+
+  const prompt = `You are a nutritionist for a Malaysian calorie diary.
+The user described what they ate: "${text.replace(/"/g, '\\"')}"
+Read every food and drink in it with its amount (assume 1 standard Malaysian serving when no amount is given).
+If nothing in it is food or drink, return {"is_food": false, "reason": "short reason"}.
+Otherwise return ONLY valid JSON:
+{"is_food": true, "name": "short meal name under 40 characters, in English",
+ "items": [{"name": string, "amount": string, "calories": number}],
+ "calories": number, "protein_g": number, "carbs_g": number, "fat_g": number}
+where calories and macros are the TOTAL for everything described.`;
+
+  for (const model of MODELS) {
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 10_000);
+    try {
+      const response = await fetch(`${API_ROOT}/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.1, maxOutputTokens: 500, responseMimeType: 'application/json' },
+        }),
+      });
+      if (!response.ok) continue;
+
+      const payload = await response.json();
+      const raw = payload?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || '').join('') || '';
+      if (!raw.trim()) continue;
+
+      const parsed = JSON.parse(cleanJsonText(raw)) as {
+        is_food?: boolean;
+        reason?: string | null;
+        name?: string;
+        items?: { name?: string; amount?: string; calories?: number }[];
+        calories?: number;
+        protein_g?: number;
+        carbs_g?: number;
+        fat_g?: number;
+      };
+
+      if (parsed.is_food === false) {
+        return { valid: false, reason: parsed.reason || 'That does not look like food or drink.' };
+      }
+      if (parsed.is_food === true) {
+        const r1 = (n: unknown) => Math.max(0, Math.round((Number(n) || 0) * 10) / 10);
+        const calories = Math.max(0, Math.round(Number(parsed.calories) || 0));
+        if (calories > 5000) {
+          return { valid: false, reason: 'That adds up to more than 5,000 kcal. Split it into separate meals.' };
+        }
+        const items = (parsed.items || [])
+          .filter((i) => i && i.name)
+          .slice(0, 8)
+          .map((i) => `${i.name}${i.amount ? ` (${i.amount})` : ''} · ${Math.round(Number(i.calories) || 0)} kcal`);
+        return {
+          valid: true,
+          name: (parsed.name || text).trim().slice(0, 60),
+          items,
+          nutrition: {
+            calories,
+            protein_g: r1(parsed.protein_g),
+            carbs_g: r1(parsed.carbs_g),
+            fat_g: r1(parsed.fat_g),
+            serving_size: 'as described',
+          },
+        };
+      }
+    } catch (err) {
+      console.warn(`[Vision] Describe meal failed on ${model}:`, err);
+    } finally {
+      window.clearTimeout(timeoutId);
+    }
+  }
+
+  return { valid: false, isUnavailable: true, reason: 'Could not reach the AI right now. Type the meal name and calories instead.' };
+}

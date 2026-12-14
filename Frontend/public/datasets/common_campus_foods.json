@@ -1,7 +1,7 @@
 [
   {
     "id": "common_1",
-    "name": "Hawaiian Pizza (夏威夷披萨)",
+    "name": "Hawaiian Pizza",
     "category": "Fast Food",
     "calories": 260,
     "protein_g": 11,
@@ -18,7 +18,7 @@
   },
   {
     "id": "common_2",
-    "name": "Pepperoni Pizza (辣香肠披萨)",
+    "name": "Pepperoni Pizza",
     "category": "Fast Food",
     "calories": 298,
     "protein_g": 13,
@@ -35,7 +35,7 @@
   },
   {
     "id": "common_3",
-    "name": "Coca-Cola / Coke (可口可乐)",
+    "name": "Coca-Cola / Coke",
     "category": "Beverages",
     "calories": 140,
     "protein_g": 0,
@@ -53,7 +53,7 @@
   },
   {
     "id": "common_4",
-    "name": "Coca-Cola Zero Sugar (无糖可乐)",
+    "name": "Coca-Cola Zero Sugar",
     "category": "Beverages",
     "calories": 0,
     "protein_g": 0,
@@ -70,7 +70,7 @@
   },
   {
     "id": "common_5",
-    "name": "Roti Canai (印度煎饼)",
+    "name": "Roti Canai",
     "category": "Malaysian Breakfast",
     "calories": 300,
     "protein_g": 7,
@@ -87,7 +87,7 @@
   },
   {
     "id": "common_6",
-    "name": "Roti Telur (鸡蛋煎饼)",
+    "name": "Roti Telur",
     "category": "Malaysian Breakfast",
     "calories": 356,
     "protein_g": 12,
@@ -103,7 +103,7 @@
   },
   {
     "id": "common_7",
-    "name": "Maggi Goreng (炒快熟面)",
+    "name": "Maggi Goreng",
     "category": "Malaysian Noodles",
     "calories": 480,
     "protein_g": 14,
@@ -120,7 +120,7 @@
   },
   {
     "id": "common_8",
-    "name": "Maggi Goreng Ayam (炸鸡炒快熟面)",
+    "name": "Maggi Goreng Ayam",
     "category": "Malaysian Noodles",
     "calories": 610,
     "protein_g": 26,
@@ -135,7 +135,7 @@
   },
   {
     "id": "common_9",
-    "name": "Karipap / Curry Puff (咖喱角)",
+    "name": "Karipap / Curry Puff",
     "category": "Malaysian Snacks",
     "calories": 130,
     "protein_g": 3,
@@ -152,7 +152,7 @@
   },
   {
     "id": "common_10",
-    "name": "Nasi Lemak (椰浆饭)",
+    "name": "Nasi Lemak",
     "category": "Malaysian Rice",
     "calories": 520,
     "protein_g": 14,
@@ -167,7 +167,7 @@
   },
   {
     "id": "common_11",
-    "name": "Nasi Lemak Ayam Goreng (炸鸡椰浆饭)",
+    "name": "Nasi Lemak Ayam Goreng",
     "category": "Malaysian Rice",
     "calories": 720,
     "protein_g": 28,
@@ -182,7 +182,7 @@
   },
   {
     "id": "common_12",
-    "name": "Nasi Goreng Kampung (家乡炒饭)",
+    "name": "Nasi Goreng Kampung",
     "category": "Malaysian Rice",
     "calories": 560,
     "protein_g": 16,
@@ -199,7 +199,7 @@
   },
   {
     "id": "common_13",
-    "name": "Penang Char Kway Teow (槟城炒粿条)",
+    "name": "Penang Char Kway Teow",
     "category": "Malaysian Noodles",
     "calories": 650,
     "protein_g": 21,
@@ -217,7 +217,7 @@
   },
   {
     "id": "common_14",
-    "name": "Penang Asam Laksa (槟城亚参叻沙)",
+    "name": "Penang Asam Laksa",
     "category": "Malaysian Noodles",
     "calories": 420,
     "protein_g": 20,
@@ -234,7 +234,7 @@
   },
   {
     "id": "common_15",
-    "name": "Hainanese Chicken Rice (海南鸡饭)",
+    "name": "Hainanese Chicken Rice",
     "category": "Chinese Malaysian",
     "calories": 580,
     "protein_g": 28,
@@ -251,7 +251,7 @@
   },
   {
     "id": "common_16",
-    "name": "Roasted Chicken Rice (烧鸡饭)",
+    "name": "Roasted Chicken Rice",
     "category": "Chinese Malaysian",
     "calories": 620,
     "protein_g": 29,
@@ -267,7 +267,7 @@
   },
   {
     "id": "common_17",
-    "name": "Wonton Mee / Wantan Mee (云吞面)",
+    "name": "Wonton Mee / Wantan Mee",
     "category": "Chinese Malaysian",
     "calories": 440,
     "protein_g": 18,
@@ -283,7 +283,7 @@
   },
   {
     "id": "common_18",
-    "name": "Bak Kut Teh (肉骨茶)",
+    "name": "Bak Kut Teh",
     "category": "Chinese Malaysian",
     "calories": 490,
     "protein_g": 32,
@@ -299,7 +299,7 @@
   },
   {
     "id": "common_19",
-    "name": "Pan Mee / Ban Mian Soup (板面汤)",
+    "name": "Pan Mee / Ban Mian Soup",
     "category": "Chinese Malaysian",
     "calories": 430,
     "protein_g": 21,
@@ -316,7 +316,7 @@
   },
   {
     "id": "common_20",
-    "name": "Chilli Pan Mee (辣椒板面)",
+    "name": "Chilli Pan Mee",
     "category": "Chinese Malaysian",
     "calories": 530,
     "protein_g": 22,
@@ -333,7 +333,7 @@
   },
   {
     "id": "common_21",
-    "name": "Yong Tau Foo (酿豆腐)",
+    "name": "Yong Tau Foo",
     "category": "Chinese Malaysian",
     "calories": 340,
     "protein_g": 22,
@@ -349,7 +349,7 @@
   },
   {
     "id": "common_22",
-    "name": "Claypot Chicken Rice (瓦煲鸡饭)",
+    "name": "Claypot Chicken Rice",
     "category": "Chinese Malaysian",
     "calories": 640,
     "protein_g": 28,
@@ -365,7 +365,7 @@
   },
   {
     "id": "common_23",
-    "name": "Economy Rice / Mixed Rice (杂饭)",
+    "name": "Economy Rice / Mixed Rice",
     "category": "Chinese Malaysian",
     "calories": 550,
     "protein_g": 24,
@@ -383,7 +383,7 @@
   },
   {
     "id": "common_24",
-    "name": "Curry Laksa / Curry Mee (咖喱面)",
+    "name": "Curry Laksa / Curry Mee",
     "category": "Malaysian Noodles",
     "calories": 580,
     "protein_g": 22,
@@ -400,7 +400,7 @@
   },
   {
     "id": "common_25",
-    "name": "Mee Goreng Mamak (嘛嘛炒面)",
+    "name": "Mee Goreng Mamak",
     "category": "Malaysian Noodles",
     "calories": 590,
     "protein_g": 19,
@@ -417,7 +417,7 @@
   },
   {
     "id": "common_26",
-    "name": "Chicken Satay 5 Sticks (鸡肉沙爹)",
+    "name": "Chicken Satay 5 Sticks",
     "category": "Malaysian Snacks",
     "calories": 280,
     "protein_g": 22,
@@ -433,7 +433,7 @@
   },
   {
     "id": "common_27",
-    "name": "Siew Mai / Pork Dumpling (烧卖)",
+    "name": "Siew Mai / Pork Dumpling",
     "category": "Dim Sum",
     "calories": 195,
     "protein_g": 11,
@@ -451,7 +451,7 @@
   },
   {
     "id": "common_28",
-    "name": "Har Gow / Shrimp Dumpling (虾饺)",
+    "name": "Har Gow / Shrimp Dumpling",
     "category": "Dim Sum",
     "calories": 160,
     "protein_g": 9,
@@ -469,7 +469,7 @@
   },
   {
     "id": "common_29",
-    "name": "Char Siu Bao (叉烧包)",
+    "name": "Char Siu Bao",
     "category": "Dim Sum",
     "calories": 210,
     "protein_g": 7,
@@ -486,7 +486,7 @@
   },
   {
     "id": "common_30",
-    "name": "Egg Tart (蛋挞)",
+    "name": "Egg Tart",
     "category": "Bakery & Snacks",
     "calories": 180,
     "protein_g": 4,
@@ -501,7 +501,7 @@
   },
   {
     "id": "common_31",
-    "name": "Yangzhou Fried Rice (扬州炒饭)",
+    "name": "Yangzhou Fried Rice",
     "category": "Chinese Cuisine",
     "calories": 520,
     "protein_g": 17,
@@ -518,7 +518,7 @@
   },
   {
     "id": "common_32",
-    "name": "Tomato Egg Stir-Fry with Rice (番茄炒蛋饭)",
+    "name": "Tomato Egg Stir-Fry with Rice",
     "category": "Chinese Cuisine",
     "calories": 470,
     "protein_g": 16,
@@ -534,7 +534,7 @@
   },
   {
     "id": "common_33",
-    "name": "Mapo Tofu with Rice (麻婆豆腐饭)",
+    "name": "Mapo Tofu with Rice",
     "category": "Chinese Cuisine",
     "calories": 510,
     "protein_g": 20,
@@ -550,7 +550,7 @@
   },
   {
     "id": "common_34",
-    "name": "Kung Pao Chicken with Rice (宫保鸡丁饭)",
+    "name": "Kung Pao Chicken with Rice",
     "category": "Chinese Cuisine",
     "calories": 590,
     "protein_g": 29,
@@ -566,7 +566,7 @@
   },
   {
     "id": "common_35",
-    "name": "Beef Noodle Soup (红烧牛肉面)",
+    "name": "Beef Noodle Soup",
     "category": "Chinese Cuisine",
     "calories": 520,
     "protein_g": 28,
@@ -582,7 +582,7 @@
   },
   {
     "id": "common_36",
-    "name": "Boiled Dumplings 8 pcs (水饺)",
+    "name": "Boiled Dumplings 8 pcs",
     "category": "Chinese Cuisine",
     "calories": 360,
     "protein_g": 16,
@@ -599,7 +599,7 @@
   },
   {
     "id": "common_37",
-    "name": "Teh Tarik (拉茶)",
+    "name": "Teh Tarik",
     "category": "Beverages",
     "calories": 140,
     "protein_g": 3,
@@ -616,7 +616,7 @@
   },
   {
     "id": "common_38",
-    "name": "Iced Milo (冰美禄)",
+    "name": "Iced Milo",
     "category": "Beverages",
     "calories": 190,
     "protein_g": 5,
@@ -634,7 +634,7 @@
   },
   {
     "id": "common_39",
-    "name": "Bubble Milk Tea / Boba (珍珠奶茶)",
+    "name": "Bubble Milk Tea / Boba",
     "category": "Beverages",
     "calories": 340,
     "protein_g": 3,
@@ -652,7 +652,7 @@
   },
   {
     "id": "common_40",
-    "name": "Kopi O Kosong (黑咖啡无糖)",
+    "name": "Kopi O Kosong",
     "category": "Beverages",
     "calories": 5,
     "protein_g": 0.3,
@@ -670,7 +670,7 @@
   },
   {
     "id": "common_41",
-    "name": "Iced Americano (冰美式咖啡)",
+    "name": "Iced Americano",
     "category": "Beverages",
     "calories": 10,
     "protein_g": 0.5,
@@ -687,7 +687,7 @@
   },
   {
     "id": "common_42",
-    "name": "Matcha Latte (抹茶拿铁)",
+    "name": "Matcha Latte",
     "category": "Beverages",
     "calories": 190,
     "protein_g": 7,
@@ -703,7 +703,7 @@
   },
   {
     "id": "common_43",
-    "name": "Unsweetened Soy Milk (无糖豆浆)",
+    "name": "Unsweetened Soy Milk",
     "category": "Beverages",
     "calories": 90,
     "protein_g": 8,
@@ -720,7 +720,7 @@
   },
   {
     "id": "common_44",
-    "name": "100Plus Isotonic Drink (100号)",
+    "name": "100Plus Isotonic Drink",
     "category": "Beverages",
     "calories": 85,
     "protein_g": 0,
@@ -736,7 +736,7 @@
   },
   {
     "id": "common_45",
-    "name": "Cheeseburger (芝士汉堡)",
+    "name": "Cheeseburger",
     "category": "Fast Food",
     "calories": 310,
     "protein_g": 16,
@@ -753,7 +753,7 @@
   },
   {
     "id": "common_46",
-    "name": "Fried Chicken Thigh / Ayam Goreng (炸鸡腿)",
+    "name": "Fried Chicken Thigh / Ayam Goreng",
     "category": "Fast Food",
     "calories": 290,
     "protein_g": 21,
@@ -771,7 +771,7 @@
   },
   {
     "id": "common_47",
-    "name": "French Fries Medium (中份薯条)",
+    "name": "French Fries Medium",
     "category": "Fast Food",
     "calories": 340,
     "protein_g": 4,
@@ -788,7 +788,7 @@
   },
   {
     "id": "common_48",
-    "name": "Boiled Egg (水煮蛋)",
+    "name": "Boiled Egg",
     "category": "Breakfast & Protein",
     "calories": 78,
     "protein_g": 6.3,
@@ -805,7 +805,7 @@
   },
   {
     "id": "common_49",
-    "name": "Greek Yogurt Plain (原味希腊酸奶)",
+    "name": "Greek Yogurt Plain",
     "category": "Snacks & Dairy",
     "calories": 100,
     "protein_g": 17,
@@ -822,7 +822,7 @@
   },
   {
     "id": "common_50",
-    "name": "Banana (香蕉)",
+    "name": "Banana",
     "category": "Fruits",
     "calories": 105,
     "protein_g": 1.3,
@@ -838,7 +838,7 @@
   },
   {
     "id": "common_51",
-    "name": "Apple (苹果)",
+    "name": "Apple",
     "category": "Fruits",
     "calories": 95,
     "protein_g": 0.5,
@@ -854,7 +854,7 @@
   },
   {
     "id": "common_52",
-    "name": "Overnight Oats with Chia (奇亚籽隔夜燕麦)",
+    "name": "Overnight Oats with Chia",
     "category": "Breakfast & Protein",
     "calories": 320,
     "protein_g": 13,
@@ -872,7 +872,7 @@
   },
   {
     "id": "common_53",
-    "name": "Grilled Chicken Breast Salad (烤鸡胸肉沙拉)",
+    "name": "Grilled Chicken Breast Salad",
     "category": "Healthy Bowls",
     "calories": 330,
     "protein_g": 36,
@@ -889,7 +889,7 @@
   },
   {
     "id": "common_54",
-    "name": "Steamed White Rice (白米饭)",
+    "name": "Steamed White Rice",
     "category": "Staples",
     "calories": 205,
     "protein_g": 4.2,
@@ -908,7 +908,7 @@
   },
   {
     "id": "common_55",
-    "name": "Watermelon (西瓜)",
+    "name": "Watermelon",
     "category": "Fruits",
     "calories": 46,
     "protein_g": 0.9,
@@ -924,7 +924,7 @@
   },
   {
     "id": "common_56",
-    "name": "Grapes (葡萄 / 提子)",
+    "name": "Grapes",
     "category": "Fruits",
     "calories": 69,
     "protein_g": 0.7,
@@ -942,7 +942,7 @@
   },
   {
     "id": "common_57",
-    "name": "Orange (橙子)",
+    "name": "Orange",
     "category": "Fruits",
     "calories": 62,
     "protein_g": 1.2,
@@ -959,7 +959,7 @@
   },
   {
     "id": "common_58",
-    "name": "Mango (芒果)",
+    "name": "Mango",
     "category": "Fruits",
     "calories": 99,
     "protein_g": 1.4,
@@ -975,7 +975,7 @@
   },
   {
     "id": "common_59",
-    "name": "Papaya (木瓜)",
+    "name": "Papaya",
     "category": "Fruits",
     "calories": 62,
     "protein_g": 0.7,
@@ -991,7 +991,7 @@
   },
   {
     "id": "common_60",
-    "name": "Pineapple (黄梨 / 凤梨)",
+    "name": "Pineapple",
     "category": "Fruits",
     "calories": 82,
     "protein_g": 0.9,
@@ -1009,7 +1009,7 @@
   },
   {
     "id": "common_61",
-    "name": "Dragon Fruit (火龙果)",
+    "name": "Dragon Fruit",
     "category": "Fruits",
     "calories": 60,
     "protein_g": 1.2,
@@ -1026,7 +1026,7 @@
   },
   {
     "id": "common_62",
-    "name": "Guava (番石榴)",
+    "name": "Guava",
     "category": "Fruits",
     "calories": 68,
     "protein_g": 2.6,
@@ -1042,7 +1042,7 @@
   },
   {
     "id": "common_63",
-    "name": "Strawberry (草莓)",
+    "name": "Strawberry",
     "category": "Fruits",
     "calories": 49,
     "protein_g": 1,
@@ -1058,7 +1058,7 @@
   },
   {
     "id": "common_64",
-    "name": "Blueberry (蓝莓)",
+    "name": "Blueberry",
     "category": "Fruits",
     "calories": 84,
     "protein_g": 1.1,
@@ -1074,7 +1074,7 @@
   },
   {
     "id": "common_65",
-    "name": "Kiwi (奇异果 / 猕猴桃)",
+    "name": "Kiwi",
     "category": "Fruits",
     "calories": 42,
     "protein_g": 0.8,
@@ -1091,7 +1091,7 @@
   },
   {
     "id": "common_66",
-    "name": "Pear (梨)",
+    "name": "Pear",
     "category": "Fruits",
     "calories": 101,
     "protein_g": 0.6,
@@ -1107,7 +1107,7 @@
   },
   {
     "id": "common_67",
-    "name": "Avocado (牛油果)",
+    "name": "Avocado",
     "category": "Fruits",
     "calories": 160,
     "protein_g": 2,
@@ -1123,7 +1123,7 @@
   },
   {
     "id": "common_68",
-    "name": "Durian (榴莲)",
+    "name": "Durian",
     "category": "Fruits",
     "calories": 147,
     "protein_g": 1.5,
@@ -1138,7 +1138,7 @@
   },
   {
     "id": "common_69",
-    "name": "Rambutan (红毛丹)",
+    "name": "Rambutan",
     "category": "Fruits",
     "calories": 68,
     "protein_g": 0.9,
@@ -1153,7 +1153,7 @@
   },
   {
     "id": "common_70",
-    "name": "Mangosteen (山竹)",
+    "name": "Mangosteen",
     "category": "Fruits",
     "calories": 73,
     "protein_g": 0.4,
@@ -1169,7 +1169,7 @@
   },
   {
     "id": "common_71",
-    "name": "Lychee (荔枝)",
+    "name": "Lychee",
     "category": "Fruits",
     "calories": 66,
     "protein_g": 0.8,
@@ -1185,7 +1185,7 @@
   },
   {
     "id": "common_72",
-    "name": "Honeydew Melon (蜜瓜)",
+    "name": "Honeydew Melon",
     "category": "Fruits",
     "calories": 64,
     "protein_g": 1,

@@ -248,7 +248,7 @@ export function EditMealModal({ meal, isOpen, onClose, onSave }: EditMealModalPr
               }}
             >
               <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                <Txt s={11} w="700" color={c.mute}>RECALCULATED NUTRITION</Txt>
+                <Txt s={12} w="700" color={c.mute}>Recalculated nutrition</Txt>
                 <Txt s={16} w="800" color="#D97706">
                   {currentKcal} <Txt s={11} color={c.mute}>kcal</Txt>
                 </Txt>

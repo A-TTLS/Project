@@ -1,15 +1,22 @@
 import React, { useState } from 'react';
 import { View, TextInput, Pressable } from 'react-native-web';
 import type { FeedPost, Visibility } from '../services/socialService';
-import { Row, Txt, Avatar, Pill, Card, c } from '../ui';
+import { stripTranslatedChinese } from '../utils/textSanitizer';
+import { Row, Txt, Avatar, Pill, Card, c, Icon } from '../ui';
 
 // Member 5 · One post in the Following or Discover feed (SCRUM-64).
 // Authors also get the "who can see this" switch (SCRUM-27).
 
 const VISIBILITY_LABEL: Record<Visibility, string> = {
-  public: '🌍 Public',
-  circle: '👥 Squad',
-  private: '🔒 Only me',
+  public: 'Public',
+  circle: 'Squad',
+  private: 'Only me',
+};
+
+const VISIBILITY_ICON: Record<Visibility, string> = {
+  public: 'globe',
+  circle: 'users',
+  private: 'lock',
 };
 
 function timeAgo(iso: string): string {
@@ -134,6 +141,7 @@ export default function FeedPostCard({ post, onLike, onComment, onFollow, onVisi
 
   const comments = showAllComments ? post.comments : post.comments.slice(-2);
   const place = [post.location_name || 'Campus spot', timeAgo(post.created_at)].join(' · ');
+  const displayCaption = post.caption ? stripTranslatedChinese(post.caption) : null;
 
   const send = async () => {
     if (!draft.trim()) return;
@@ -164,7 +172,7 @@ export default function FeedPostCard({ post, onLike, onComment, onFollow, onVisi
         </Row>
 
         {post.is_me ? (
-          <Pill onPress={() => setEditingVisibility((v) => !v)}>{VISIBILITY_LABEL[post.visibility]} ▾</Pill>
+          <Pill icon={VISIBILITY_ICON[post.visibility]} onPress={() => setEditingVisibility((v) => !v)}>{VISIBILITY_LABEL[post.visibility]} ▾</Pill>
         ) : (
           <Pill active={!post.is_following} onPress={onFollow}>
             {post.is_following ? 'Following' : '+ Follow'}
@@ -207,7 +215,7 @@ export default function FeedPostCard({ post, onLike, onComment, onFollow, onVisi
         const tags = getFoodTags({
           calories: post.calories,
           protein_g: post.protein_g,
-          caption: post.caption,
+          caption: displayCaption,
           location: post.location_name,
         });
         if (!tags.length) return null;
@@ -237,7 +245,7 @@ export default function FeedPostCard({ post, onLike, onComment, onFollow, onVisi
         <View style={{ width: '100%', height: 200, borderRadius: 16, overflow: 'hidden', backgroundColor: c.block }}>
           <img
             src={post.image_url}
-            alt={post.caption || 'Meal photo'}
+            alt={displayCaption || 'Meal photo'}
             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
           />
         </View>
@@ -245,13 +253,16 @@ export default function FeedPostCard({ post, onLike, onComment, onFollow, onVisi
 
       {/* Likes, streak, caption */}
       <Row style={{ marginTop: 10, justifyContent: 'space-between' }}>
-        <Pressable onPress={onLike} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 } as any}>
-          <Txt s={14}>{post.liked_by_me ? '❤️' : '🤍'}</Txt>
+        <Pressable onPress={onLike} accessibilityLabel={post.liked_by_me ? 'Unlike' : 'Like'} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingRight: 8 } as any}>
+          <Icon name={post.liked_by_me ? 'heartFill' : 'heart'} size={18} color={post.liked_by_me ? '#E05D5D' : c.mute} />
           <Txt s={12} w="600">{post.like_count} {post.like_count === 1 ? 'like' : 'likes'}</Txt>
         </Pressable>
-        <Txt s={12} color={c.mute}>🔥 {post.author_streak}-day streak</Txt>
+        <Row style={{ alignItems: 'center', gap: 4 }}>
+          <Icon name="flame" size={13} color={c.mute} />
+          <Txt s={12} color={c.mute}>{post.author_streak}-day streak</Txt>
+        </Row>
       </Row>
-      {post.caption ? <Txt s={13} style={{ marginVertical: 8 }}>{post.caption}</Txt> : null}
+      {displayCaption ? <Txt s={13} style={{ marginVertical: 8 }}>{displayCaption}</Txt> : null}
 
       {/* Comments */}
       {post.comments.length > 2 && !showAllComments ? (
