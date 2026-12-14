@@ -682,13 +682,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
         .order('logged_at', { ascending: false });
 
       if (meals && meals.length > 0) {
+        const formatPortionMeta = (mult: number) => {
+          if (Math.abs(mult - 0.25) < 0.02) return '1/4';
+          if (Math.abs(mult - 0.33) < 0.02) return '1/3';
+          if (Math.abs(mult - 0.5) < 0.02) return '1/2';
+          if (Math.abs(mult - 1) < 0.02) return '';
+          return `${Math.round(mult * 100) / 100}x`;
+        };
         const mapped: MealItem[] = meals.map((m: any) => {
+          const savedMult = Number(m.portion_multiplier);
+          const portionMultiplier = Number.isFinite(savedMult) && savedMult > 0 ? savedMult : 1;
+          const portionText = formatPortionMeta(portionMultiplier);
           const resolvedPhoto = m.photo_url || m.image_url;
           return {
             id: m.id,
             name: stripTranslatedChinese(m.name) || m.name,
             category: m.category,
-            meta: `${m.category} · Logged`,
+            meta: portionText ? `${m.category} · ${portionText} · Logged` : `${m.category} · Logged`,
             kcal: m.calories,
             protein: Number(m.protein_g) || 0,
             carbs: Number(m.carbs_g) || 0,
@@ -699,6 +709,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             imageUrl: resolvedPhoto,
             photo_url: m.photo_url || null,
             photoUrl: m.photo_url || null,
+            portionMultiplier,
           };
         });
         setTodayMeals(mapped);
@@ -1091,9 +1102,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const logMeal = async (newMeal: Omit<MealItem, 'id' | 'logged'>) => {
     const tempId = `m_${Date.now()}`;
     const cleanMealName = stripTranslatedChinese(newMeal.name) || newMeal.name;
+    const rawPortion = Number(newMeal.portionMultiplier);
+    const normalizedPortion =
+      Number.isFinite(rawPortion) && rawPortion > 0 ? Math.round(rawPortion * 100) / 100 : 1;
     const mealItem: MealItem = {
       ...newMeal,
       name: cleanMealName,
+      portionMultiplier: normalizedPortion,
       imageUrl: newMeal.imageUrl || newMeal.image,
       photo_url: newMeal.photo_url ?? null,
       photoUrl: newMeal.photoUrl ?? newMeal.photo_url ?? null,
@@ -1151,6 +1166,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           protein_g: Number(newMeal.protein) || 0,
           carbs_g: Number(newMeal.carbs) || 0,
           fat_g: Number(newMeal.fat) || 0,
+          portion_multiplier: normalizedPortion,
           image_url: postImage,
           photo_url: newMeal.photo_url ?? null,
           is_public: true,
@@ -1230,7 +1246,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       id: existing.id,
       logged: existing.logged,
     };
-    const updatedMeal = { ...merged, name: stripTranslatedChinese(merged.name) || merged.name };
+    const rawPortion = Number(merged.portionMultiplier);
+    const normalizedPortion =
+      Number.isFinite(rawPortion) && rawPortion > 0 ? Math.round(rawPortion * 100) / 100 : 1;
+    const updatedMeal: MealItem = {
+      ...merged,
+      name: stripTranslatedChinese(merged.name) || merged.name,
+      portionMultiplier: normalizedPortion,
+    };
     setTodayMeals((prev) => {
       const updated = prev.map((meal) => (meal.id === id ? updatedMeal : meal));
       try { localStorage.setItem('caloriesnap_today_meals', JSON.stringify(updated)); } catch { }
@@ -1245,6 +1268,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           protein_g: Number(updatedMeal.protein) || 0,
           carbs_g: Number(updatedMeal.carbs) || 0,
           fat_g: Number(updatedMeal.fat) || 0,
+          portion_multiplier: normalizedPortion,
           image_url: updatedMeal.imageUrl || updatedMeal.image || null,
           photo_url: nextPhotoUrl,
         }).eq('id', id).eq('user_id', userId);
