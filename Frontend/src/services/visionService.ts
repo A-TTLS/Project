@@ -229,9 +229,15 @@ async function requestModel(
   model: string,
   apiKey: string,
   imageData: string,
-  context: { description?: string; tags?: string[] }
+  context: { description?: string; tags?: string[] },
+  externalSignal?: AbortSignal
 ): Promise<{ response: Response; body: string }> {
+  if (externalSignal?.aborted) {
+    throw new DOMException('Analysis cancelled', 'AbortError');
+  }
   const controller = new AbortController();
+  const onExternalAbort = () => controller.abort();
+  externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
   const timeoutId = window.setTimeout(() => controller.abort(), TIMEOUT_MS);
   const userContext = [
     context.description?.trim() && `Description: ${context.description.trim()}`,
@@ -288,19 +294,27 @@ async function requestModel(
     throw error;
   } finally {
     window.clearTimeout(timeoutId);
+    externalSignal?.removeEventListener('abort', onExternalAbort);
   }
 }
 
 export async function analyzeFoodImage(
   base64Image: string,
-  userContext: { description?: string; tags?: string[] } = {}
+  userContext: { description?: string; tags?: string[] } = {},
+  signal?: AbortSignal
 ): Promise<VisionRecognitionResult> {
+  if (signal?.aborted) {
+    throw new DOMException('Analysis cancelled', 'AbortError');
+  }
   const imageData = stripImageDataUrl(base64Image);
   if (!imageData || imageData.length < 100) {
     throw new Error('The captured photo was invalid or empty. Please retake it.');
   }
 
   const localResult = await recognizeWithLocalModel(base64Image);
+  if (signal?.aborted) {
+    throw new DOMException('Analysis cancelled', 'AbortError');
+  }
   if (localResult) return localResult;
 
   const apiKey = import.meta.env.VITE_GEMINI_API_KEY?.trim();
@@ -311,10 +325,13 @@ export async function analyzeFoodImage(
   let lastError: Error | null = null;
 
   for (let i = 0; i < MODELS.length; i++) {
+    if (signal?.aborted) {
+      throw new DOMException('Analysis cancelled', 'AbortError');
+    }
     const model = MODELS[i];
     const startedAt = performance.now();
     try {
-      const { response, body } = await requestModel(model, apiKey, imageData, userContext);
+      const { response, body } = await requestModel(model, apiKey, imageData, userContext, signal);
       const elapsedMs = Math.round(performance.now() - startedAt);
 
       if (!response.ok) {
@@ -362,6 +379,10 @@ export async function analyzeFoodImage(
       const allowChinese = containsChinese(userContext.description);
       return normalize(parsedJson, allowChinese);
     } catch (err) {
+      if (signal?.aborted) {
+        console.log(`[Vision] Request to ${model} cancelled by user.`);
+        throw new DOMException('Analysis cancelled', 'AbortError');
+      }
       const elapsedMs = Math.round(performance.now() - startedAt);
       const isAbort = err instanceof DOMException && err.name === 'AbortError';
       const errMsg = isAbort

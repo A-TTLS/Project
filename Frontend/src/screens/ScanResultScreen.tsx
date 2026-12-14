@@ -372,7 +372,7 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
 
   return (
     <Screen hideTabBar onSelectTab={onNavigate}>
-      <View style={{ marginHorizontal: -20, marginTop: -36, position: 'relative', height: 260, overflow: 'hidden', backgroundColor: '#1a202c' }}>
+      <View style={{ marginHorizontal: -20, marginTop: -36, position: 'relative', height: 260, overflow: 'hidden', backgroundColor: '#2B2B29' }}>
         {(capturedMeal?.image || editingMeal?.imageUrl || editingMeal?.image) ? (
           <Image
             accessibilityIgnoresInvertColors
@@ -397,15 +397,19 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
               }
             }}
             style={({ pressed }: { pressed: boolean }) => ({
-              width: 44,
-              height: 44,
+              width: 40,
+              height: 40,
+              borderRadius: 20,
+              backgroundColor: 'rgba(255, 255, 255, 0.92)',
+              borderWidth: 1,
+              borderColor: c.line,
               alignItems: 'center',
               justifyContent: 'center',
               transform: [{ scale: pressed ? 0.92 : 1 }],
               cursor: 'pointer' as const,
             })}
           >
-            <BackArrowIcon color="#FDE68A" />
+            <BackArrowIcon color={c.ink} size={18} />
           </Pressable>
           <Pill bg={c.yellow}>{editingMeal ? 'Edit meal' : 'Photo captured'}</Pill>
           <Pressable
@@ -413,15 +417,19 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
             accessibilityLabel="Retake photo"
             onPress={() => onNavigate('Scan')}
             style={({ pressed }: { pressed: boolean }) => ({
-              width: 44,
-              height: 44,
+              width: 40,
+              height: 40,
+              borderRadius: 20,
+              backgroundColor: 'rgba(38, 38, 36, 0.65)',
+              borderWidth: 1,
+              borderColor: 'rgba(255, 255, 255, 0.28)',
               alignItems: 'center',
               justifyContent: 'center',
               transform: [{ scale: pressed ? 0.92 : 1 }],
               cursor: 'pointer' as const,
             })}
           >
-            <RetakeCameraIcon />
+            <RetakeCameraIcon frameColor="#FFFFFF" arrowColor={c.yellow} size={20} />
           </Pressable>
         </Row>
       </View>

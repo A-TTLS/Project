@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { View, Pressable, ActivityIndicator } from 'react-native-web';
 import { useApp, type CapturedMeal } from '../context/AppContext';
 import { Row, Txt, Pill, Icon, c } from '../ui';
-import { BackArrowIcon, FlipCameraIcon, GalleryFoodIcon } from '../components/CameraIcons';
+import { BackArrowIcon, FlipCameraIcon, GalleryFoodIcon, RetakeCameraIcon } from '../components/CameraIcons';
 import {
   analyzeFoodImage,
   stripImageDataUrl,
@@ -112,6 +112,7 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
   const streamRef = useRef<MediaStream | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const progressTimerRef = useRef<number | null>(null);
+  const analysisAbortRef = useRef<AbortController | null>(null);
 
   const stopStream = () => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -167,6 +168,8 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
     void startCamera();
     return () => {
       cancelled = true;
+      analysisAbortRef.current?.abort();
+      analysisAbortRef.current = null;
       stopStream();
       if (progressTimerRef.current !== null) {
         window.clearInterval(progressTimerRef.current);
@@ -179,6 +182,19 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
     setCapturedMeal(toCapturedMeal(result, dataUrl, blob));
     stopStream();
     onNavigate('Scan Result');
+  };
+
+  const handleCancelAnalysis = () => {
+    analysisAbortRef.current?.abort();
+    analysisAbortRef.current = null;
+    if (progressTimerRef.current !== null) {
+      window.clearInterval(progressTimerRef.current);
+      progressTimerRef.current = null;
+    }
+    setIsProcessing(false);
+    setProgress(0);
+    setScanError(null);
+    showToast('Analysis cancelled');
   };
 
   const runRecognition = async (
@@ -194,6 +210,10 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
       return;
     }
 
+    analysisAbortRef.current?.abort();
+    const controller = new AbortController();
+    analysisAbortRef.current = controller;
+
     setScanError(null);
     setIsProcessing(true);
     setProgress(0);
@@ -208,13 +228,16 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
     }, 100);
 
     try {
-      const result = await analyzeFoodImage(imageDataUrl, context);
+      const result = await analyzeFoodImage(imageDataUrl, context, controller.signal);
+      if (controller.signal.aborted) return;
       if (progressTimerRef.current !== null) {
         window.clearInterval(progressTimerRef.current);
         progressTimerRef.current = null;
       }
       setProgress(100);
       await new Promise((resolve) => window.setTimeout(resolve, 350));
+      if (controller.signal.aborted) return;
+      analysisAbortRef.current = null;
       setIsProcessing(false);
       publishRecognition(result, imageDataUrl, imageBlob);
     } catch (error) {
@@ -222,6 +245,10 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
         window.clearInterval(progressTimerRef.current);
         progressTimerRef.current = null;
       }
+      if (controller.signal.aborted) {
+        return;
+      }
+      analysisAbortRef.current = null;
       console.error('[Scan] Analysis failed:', error);
       const message = error instanceof Error ? error.message : 'Food recognition failed.';
       setScanError(message);
@@ -334,7 +361,7 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
     borderRadius: 14,
     border: '1px solid #D9D9D9',
     backgroundColor: '#F7F6F2',
-    color: '#1F2A44',
+    color: '#262624',
     fontSize: 16,
     outline: 'none',
   };
@@ -344,7 +371,7 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
       className={capturedImageUrl
         ? 'min-h-[100dvh] w-full overflow-y-auto overscroll-y-contain flex flex-col justify-between pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]'
         : 'fixed inset-0 h-[100dvh] w-full overflow-hidden overscroll-none select-none flex flex-col justify-between pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]'}
-      style={{ backgroundColor: '#1E293B' }}
+      style={{ backgroundColor: '#F3F2EE' }}
     >
       {/* Hidden file input for Photo Library / Gallery (no capture attribute so it opens the gallery/picker) */}
       <input
@@ -359,19 +386,26 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Back"
-          onPress={() => { stopStream(); onNavigate('Home'); }}
+          onPress={() => {
+            analysisAbortRef.current?.abort();
+            analysisAbortRef.current = null;
+            stopStream();
+            onNavigate('Home');
+          }}
           style={({ pressed }: { pressed: boolean }) => ({
-            width: 44,
-            height: 44,
+            width: 40,
+            height: 40,
+            borderRadius: 20,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: 'transparent',
-            transform: [{ scale: pressed ? 0.9 : 1 }],
-            filter: 'drop-shadow(0 1px 3px rgba(0, 0, 0, 0.7))',
+            backgroundColor: '#FFFFFF',
+            borderWidth: 1,
+            borderColor: c.line,
+            transform: [{ scale: pressed ? 0.92 : 1 }],
             cursor: 'pointer' as const,
           })}
         >
-          <BackArrowIcon />
+          <BackArrowIcon color={c.ink} size={18} />
         </Pressable>
         <View style={{ alignItems: 'center', gap: 6 }}>
           <Pill bg={c.yellow}>{capturedImageUrl ? 'Review your photo' : 'AI Vision Meal Scanner'}</Pill>
@@ -389,17 +423,17 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
           style={({ pressed }: { pressed: boolean }) => ({
             width: 44,
             height: 44,
-            borderRadius: 12,
+            borderRadius: 14,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: flashOn ? '#FDE68A' : 'rgba(250, 248, 242, 0.14)',
+            backgroundColor: flashOn ? c.yellow : '#FFFFFF',
             borderWidth: 1.5,
-            borderColor: flashOn ? '#FDE68A' : 'rgba(250, 248, 242, 0.72)',
+            borderColor: flashOn ? '#E5C64B' : '#DFDDD6',
             transform: [{ scale: pressed ? 0.94 : 1 }],
             cursor: 'pointer' as const,
           })}
         >
-          <FlashIcon color={flashOn ? '#1E293B' : '#FAF8F2'} />
+          <FlashIcon color="#262624" />
         </Pressable>
         )}
       </Row>
@@ -416,8 +450,9 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
           marginTop: 8,
           marginBottom: 8,
           borderRadius: 28,
-          backgroundColor: '#0F172A',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
+          backgroundColor: !cameraActive && !capturedImageUrl ? '#E8E7E2' : '#2B2B29',
+          border: '1.5px solid #DFDDD6',
+          boxShadow: '0 6px 20px rgba(0, 0, 0, 0.06)',
           touchAction: 'none',
         }}
       >
@@ -433,7 +468,7 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
             width: '100%',
             height: '100%',
             objectFit: 'cover',
-            backgroundColor: '#18181B',
+            backgroundColor: '#2B2B29',
             visibility: capturedImageUrl ? 'hidden' : 'visible',
           }}
         />
@@ -462,15 +497,15 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
               height: 40,
               paddingHorizontal: 16,
               borderRadius: 999,
-              backgroundColor: 'rgba(15, 23, 42, 0.62)',
+              backgroundColor: 'rgba(38, 38, 36, 0.74)',
               backdropFilter: 'blur(8px)' as any,
               WebkitBackdropFilter: 'blur(8px)' as any,
               borderWidth: 1,
-              borderColor: 'rgba(255, 255, 255, 0.22)',
+              borderColor: 'rgba(255, 255, 255, 0.24)',
               cursor: 'pointer' as const,
             }}
           >
-            <Icon name="rotate" size={16} color="#FFFFFF" />
+            <RetakeCameraIcon frameColor="#FFFFFF" arrowColor={c.yellow} size={18} />
             <Txt s={13} w="700" color="#FFFFFF">Retake</Txt>
           </Pressable>
         )}
@@ -489,7 +524,7 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
                 borderRadius: 24,
                 borderWidth: 1.5,
                 borderStyle: 'dashed',
-                borderColor: 'rgba(255, 255, 255, 0.45)',
+                borderColor: 'rgba(255, 255, 255, 0.5)',
               }}
             />
             <View
@@ -504,7 +539,7 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
                 height: 32,
                 paddingHorizontal: 14,
                 borderRadius: 999,
-                backgroundColor: 'rgba(15, 23, 42, 0.6)',
+                backgroundColor: 'rgba(38, 38, 36, 0.72)',
                 backdropFilter: 'blur(8px)' as any,
               }}
             >
@@ -524,18 +559,18 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
                 borderRadius: 36,
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: 'rgba(253, 230, 138, 0.12)',
-                borderWidth: 1,
-                borderColor: 'rgba(253, 230, 138, 0.35)',
+                backgroundColor: c.yellow,
+                borderWidth: 1.5,
+                borderColor: '#E5C64B',
                 marginBottom: 16,
               }}
             >
-              <Icon name="camera" size={30} color={c.yellow} />
+              <Icon name="camera" size={30} color="#262624" />
             </View>
-            <Txt s={17} w="800" color="#fff" style={{ textAlign: 'center' }}>
+            <Txt s={17} w="800" color="#262624" style={{ textAlign: 'center' }}>
               Camera is off
             </Txt>
-            <Txt s={13} color="#CBD5E1" style={{ marginTop: 6, textAlign: 'center', lineHeight: 19 }}>
+            <Txt s={13} color="#6E6E6A" style={{ marginTop: 6, textAlign: 'center', lineHeight: 19 }}>
               {cameraError || 'Allow camera access in your browser, or pick a meal photo instead.'}
             </Txt>
             <Pressable
@@ -550,11 +585,13 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
                 paddingHorizontal: 20,
                 borderRadius: 999,
                 backgroundColor: c.yellow,
+                borderWidth: 1.5,
+                borderColor: '#E5C64B',
                 cursor: 'pointer' as const,
               }}
             >
-              <Icon name="plus" size={16} color={c.ink} />
-              <Txt s={14} w="800">Choose a photo</Txt>
+              <Icon name="plus" size={16} color="#262624" />
+              <Txt s={14} w="800" color="#262624">Choose a photo</Txt>
             </Pressable>
           </View>
         )}
@@ -564,7 +601,7 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
             style={{
               position: 'absolute',
               inset: 0,
-              backgroundColor: 'rgba(15, 23, 42, 0.78)',
+              backgroundColor: 'rgba(34, 34, 32, 0.78)',
               alignItems: 'center',
               justifyContent: 'center',
               zIndex: 14,
@@ -599,6 +636,29 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
               />
             </View>
             <ActivityIndicator color={c.yellow} size="small" style={{ marginTop: 14 }} />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Cancel analysis"
+              onPress={handleCancelAnalysis}
+              style={({ pressed }: { pressed: boolean }) => ({
+                marginTop: 22,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                height: 40,
+                paddingHorizontal: 22,
+                borderRadius: 999,
+                backgroundColor: 'rgba(255, 255, 255, 0.16)',
+                borderWidth: 1.5,
+                borderColor: 'rgba(255, 255, 255, 0.45)',
+                transform: [{ scale: pressed ? 0.95 : 1 }],
+                cursor: 'pointer' as const,
+              })}
+            >
+              <Icon name="close" size={14} color="#FFFFFF" />
+              <Txt s={13} w="700" color="#FFFFFF">Cancel</Txt>
+            </Pressable>
           </View>
         )}
       </div>
@@ -698,11 +758,11 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
 
       {!capturedImageUrl && (
       <View style={{ alignItems: 'center', paddingHorizontal: 20, minHeight: 24 }}>
-        <Txt s={20} w="800" color="#fff">
+        <Txt s={20} w="800" color="#262624">
           Good food. Great focus.
         </Txt>
         {cameraActive ? (
-          <Txt s={13} color="#cbd5e1" style={{ marginTop: 4, textAlign: 'center' }}>
+          <Txt s={13} color="#6E6E6A" style={{ marginTop: 4, textAlign: 'center' }}>
             Tap the shutter when your plate looks good.
           </Txt>
         ) : null}
@@ -754,8 +814,21 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
               cursor: 'pointer' as const,
             })}
           >
-            <FlipCameraIcon />
-            <Txt s={11} color="#FAF8F2" style={{ marginTop: 5 }}>Flip</Txt>
+            <View
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: 16,
+                backgroundColor: '#FFFFFF',
+                borderWidth: 1.5,
+                borderColor: '#DFDDD6',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <FlipCameraIcon frameColor="#262624" arrowColor="#CA8A04" />
+            </View>
+            <Txt s={11} w="600" color="#52524E" style={{ marginTop: 6 }}>Flip</Txt>
           </Pressable>
 
           <Pressable
@@ -765,12 +838,13 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
             disabled={isProcessing || !cameraActive}
             style={({ pressed }: { pressed: boolean }) => [
               {
-                opacity: cameraActive ? 1 : 0.4,
-                width: 80,
-                height: 80,
-                borderRadius: 40,
+                opacity: cameraActive ? 1 : 0.45,
+                width: 82,
+                height: 82,
+                borderRadius: 41,
                 borderWidth: 4,
-                borderColor: '#FAF8F2',
+                borderColor: '#3F3F3C',
+                backgroundColor: '#FFFFFF',
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: 'pointer' as const,
@@ -779,7 +853,16 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
               },
             ]}
           >
-            <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: c.yellow }} />
+            <View
+              style={{
+                width: 64,
+                height: 64,
+                borderRadius: 32,
+                backgroundColor: c.yellow,
+                borderWidth: 1.5,
+                borderColor: '#E5C64B',
+              }}
+            />
           </Pressable>
 
           <Pressable
@@ -795,8 +878,21 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
               cursor: 'pointer' as const,
             })}
           >
-            <GalleryFoodIcon />
-            <Txt s={11} color="#FAF8F2" style={{ marginTop: 5 }}>Gallery</Txt>
+            <View
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: 16,
+                backgroundColor: '#FFFFFF',
+                borderWidth: 1.5,
+                borderColor: '#DFDDD6',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <GalleryFoodIcon frameColor="#262624" accentColor="#F4BE19" size={26} />
+            </View>
+            <Txt s={11} w="600" color="#52524E" style={{ marginTop: 6 }}>Gallery</Txt>
           </Pressable>
         </Row>
       )}
