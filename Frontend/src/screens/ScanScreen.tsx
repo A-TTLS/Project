@@ -112,6 +112,7 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
   const streamRef = useRef<MediaStream | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const progressTimerRef = useRef<number | null>(null);
+  const analysisAbortRef = useRef<AbortController | null>(null);
 
   const stopStream = () => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -167,6 +168,8 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
     void startCamera();
     return () => {
       cancelled = true;
+      analysisAbortRef.current?.abort();
+      analysisAbortRef.current = null;
       stopStream();
       if (progressTimerRef.current !== null) {
         window.clearInterval(progressTimerRef.current);
@@ -179,6 +182,19 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
     setCapturedMeal(toCapturedMeal(result, dataUrl, blob));
     stopStream();
     onNavigate('Scan Result');
+  };
+
+  const handleCancelAnalysis = () => {
+    analysisAbortRef.current?.abort();
+    analysisAbortRef.current = null;
+    if (progressTimerRef.current !== null) {
+      window.clearInterval(progressTimerRef.current);
+      progressTimerRef.current = null;
+    }
+    setIsProcessing(false);
+    setProgress(0);
+    setScanError(null);
+    showToast('Analysis cancelled');
   };
 
   const runRecognition = async (
@@ -194,6 +210,10 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
       return;
     }
 
+    analysisAbortRef.current?.abort();
+    const controller = new AbortController();
+    analysisAbortRef.current = controller;
+
     setScanError(null);
     setIsProcessing(true);
     setProgress(0);
@@ -208,13 +228,16 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
     }, 100);
 
     try {
-      const result = await analyzeFoodImage(imageDataUrl, context);
+      const result = await analyzeFoodImage(imageDataUrl, context, controller.signal);
+      if (controller.signal.aborted) return;
       if (progressTimerRef.current !== null) {
         window.clearInterval(progressTimerRef.current);
         progressTimerRef.current = null;
       }
       setProgress(100);
       await new Promise((resolve) => window.setTimeout(resolve, 350));
+      if (controller.signal.aborted) return;
+      analysisAbortRef.current = null;
       setIsProcessing(false);
       publishRecognition(result, imageDataUrl, imageBlob);
     } catch (error) {
@@ -222,6 +245,10 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
         window.clearInterval(progressTimerRef.current);
         progressTimerRef.current = null;
       }
+      if (controller.signal.aborted) {
+        return;
+      }
+      analysisAbortRef.current = null;
       console.error('[Scan] Analysis failed:', error);
       const message = error instanceof Error ? error.message : 'Food recognition failed.';
       setScanError(message);
@@ -359,7 +386,12 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Back"
-          onPress={() => { stopStream(); onNavigate('Home'); }}
+          onPress={() => {
+            analysisAbortRef.current?.abort();
+            analysisAbortRef.current = null;
+            stopStream();
+            onNavigate('Home');
+          }}
           style={({ pressed }: { pressed: boolean }) => ({
             width: 40,
             height: 40,
@@ -604,6 +636,29 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
               />
             </View>
             <ActivityIndicator color={c.yellow} size="small" style={{ marginTop: 14 }} />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Cancel analysis"
+              onPress={handleCancelAnalysis}
+              style={({ pressed }: { pressed: boolean }) => ({
+                marginTop: 22,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                height: 40,
+                paddingHorizontal: 22,
+                borderRadius: 999,
+                backgroundColor: 'rgba(255, 255, 255, 0.16)',
+                borderWidth: 1.5,
+                borderColor: 'rgba(255, 255, 255, 0.45)',
+                transform: [{ scale: pressed ? 0.95 : 1 }],
+                cursor: 'pointer' as const,
+              })}
+            >
+              <Icon name="close" size={14} color="#FFFFFF" />
+              <Txt s={13} w="700" color="#FFFFFF">Cancel</Txt>
+            </Pressable>
           </View>
         )}
       </div>
