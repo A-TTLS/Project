@@ -126,7 +126,12 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
   const choices: NutritionChoice[] = useMemo(() => {
     const items = visionResult?.is_food ? visionResult.items : [];
     if (editingMeal && !items.length) {
-      const savedMultiplier = editingMeal.portionMultiplier || 1;
+      const rawSavedMult = Number(editingMeal.portionMultiplier) || 1;
+      const matchedIdx = getInitialPortionIndex(rawSavedMult);
+      const savedMultiplier =
+        Math.abs(PORTIONS[matchedIdx].mult - rawSavedMult) < 0.02
+          ? PORTIONS[matchedIdx].mult
+          : rawSavedMult;
       return [{ key: 'plate', name: editingMeal.name, portion_estimate: 'Saved portion', cooking_method: 'Previously logged', sauce_or_gravy: 'Not specified',
         calories: editingMeal.kcal / savedMultiplier, protein_g: editingMeal.protein / savedMultiplier, carbs_g: editingMeal.carbs / savedMultiplier, fat_g: editingMeal.fat / savedMultiplier }];
     }
@@ -153,7 +158,21 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
     setPortionIndex(initialIdx);
     setMealName(editingMeal?.name || visionResult?.meal_title || capturedMeal?.name || '');
     if (editingMeal) setCategory(editingMeal.category);
-  }, [capturedMeal, visionResult?.meal_title, editingMeal]);
+
+    const firstChoice = choices[0];
+    if (firstChoice) {
+      const itemKcal = Number(firstChoice.calories) || 0;
+      const itemProtein = Number(firstChoice.protein_g) || 0;
+      const itemCarbs = Number(firstChoice.carbs_g) || 0;
+      const itemFat = Number(firstChoice.fat_g) || 0;
+      setBaseKcal(itemKcal);
+      setBaseProtein(itemProtein);
+      setBaseCarbs(itemCarbs);
+      setBaseFat(itemFat);
+      const mult = PORTIONS[initialIdx]?.mult ?? 1;
+      setCalorieInput(String(Math.round(itemKcal * mult)));
+    }
+  }, [capturedMeal, visionResult?.meal_title, editingMeal, choices]);
 
   useEffect(() => {
     if (!activeItem) return;
@@ -167,9 +186,10 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
     setBaseCarbs(itemCarbs);
     setBaseFat(itemFat);
 
-    const mult = PORTIONS[portionIndex]?.mult ?? 1;
+    const effectiveIdx = selectedItemIndex === 0 ? getInitialPortionIndex(editingMeal?.portionMultiplier) : portionIndex;
+    const mult = PORTIONS[effectiveIdx]?.mult ?? 1;
     setCalorieInput(String(Math.round(itemKcal * mult)));
-  }, [selectedItemIndex, activeItem?.key]);
+  }, [selectedItemIndex, activeItem?.key, editingMeal?.id, capturedMeal]);
 
   const handleSelectPortion = (index: number) => {
     setPortionIndex(index);
@@ -283,17 +303,19 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
       showToast(error instanceof Error ? error.message : 'Photo upload failed. The meal will still be logged.');
     }
 
+    const portionLabel = PORTIONS[portionIndex]?.label ?? '1x';
+    const savedPortionMultiplier = Math.round(currentMult * 100) / 100;
     const mealFields = {
       name: mealName || activeItem.name,
       category,
-      meta: `${category} · Logged`,
+      meta: portionLabel !== '1x' ? `${category} · ${portionLabel} · Logged` : `${category} · Logged`,
       kcal: currentKcal,
       protein: currentProtein,
       carbs: currentCarbs,
       fat: currentFat,
       image: finalImageUrl,
       imageUrl: finalImageUrl,
-      portionMultiplier: currentMult,
+      portionMultiplier: savedPortionMultiplier,
     };
     if (editingMeal) await updateMeal(editingMeal.id, mealFields);
     else await logMeal(mealFields);
@@ -365,8 +387,15 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
         <Row style={{ position: 'absolute', top: 36, left: 20, right: 20, justifyContent: 'space-between', alignItems: 'center' }}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Back to scanner"
-            onPress={() => onNavigate('Scan')}
+            accessibilityLabel={editingMeal ? 'Back to home' : 'Back to scanner'}
+            onPress={() => {
+              if (editingMeal) {
+                setEditingMeal(null);
+                onNavigate('Home');
+              } else {
+                onNavigate('Scan');
+              }
+            }}
             style={({ pressed }: { pressed: boolean }) => ({
               width: 44,
               height: 44,
@@ -617,12 +646,21 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
           </View>
         </Row>
 
-        <Txt s={15} w="800" color={c.ink} style={{ marginBottom: 4 }}>
+        <Txt s={15} w="800" color={c.ink} style={{ marginBottom: 8 }}>
           {aiSuggestion.title}
         </Txt>
-        <Txt s={12} color="#334155" style={{ lineHeight: 18 }}>
-          {aiSuggestion.message}
-        </Txt>
+        <View style={{ gap: 5 }}>
+          {aiSuggestion.points.map((point, idx) => (
+            <Row key={idx} style={{ alignItems: 'flex-start', gap: 7 }}>
+              <Txt s={13} w="800" color={activePalette.badgeColor} style={{ lineHeight: 18 }}>
+                •
+              </Txt>
+              <Txt s={12} color="#334155" style={{ flex: 1, lineHeight: 18 }}>
+                {point}
+              </Txt>
+            </Row>
+          ))}
+        </View>
 
         <HealthinessScale healthiness={aiSuggestion.healthiness} />
 
