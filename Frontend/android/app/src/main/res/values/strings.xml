@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">CalorieSnap</string>
+    <string name="title_activity_main">CalorieSnap</string>
+    <string name="package_name">com.attls.caloriesnap</string>
+    <string name="custom_url_scheme">com.attls.caloriesnap</string>
+    <string name="background_notification_title">Measuring your health and fitness data.</string>    <string name="background_notification_description">The app is running in the background.</string>    <string name="privacy_policy_url">https://docs.google.com/document/d/e/2PACX-1vRWbQJm_Gbxm4uuPFVME9-zRa_Wz2fq601D0j58lS3EO3USffHQx5hxmRBvSJIU0qzUIujIpmvyCNnN/pub</string>
+</resources>

@@ -19,6 +19,7 @@ import {
   Icon,
   c,
 } from '../ui';
+import { useAutoSteps } from '../hooks/useAutoSteps';
 
 interface HomeScreenProps {
   onNavigate: (screen: string) => void;
@@ -372,6 +373,9 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
     setCapturedMeal,
     showToast,
   } = useApp();
+
+  // Member 5 · Android app: keep today's steps in sync with Health Connect (no-op in browser/iPhone)
+  useAutoSteps(stepsCount, addSteps);
 
   const [workoutLabel, setWorkoutLabel] = useState<string>(contextWorkoutLabel || 'Afternoon strength');
 
