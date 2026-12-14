@@ -2,7 +2,7 @@
  * mealImageUpload.ts
  * ------------------
  * Reusable hook + helper for uploading meal photos to Supabase Storage
- * bucket: "meals-snap"  (or "meal-snaps" as fallback)
+ * bucket: "meal_photos"  (or "meal-photos" as fallback)
  *
  * Usage in any component:
  *   const { pickAndUpload, imageUrl, isUploading, uploadError, reset } = useMealImageUpload();
@@ -30,8 +30,8 @@ export async function uploadMealImage(file: File | Blob, userId?: string): Promi
   const timestamp = Date.now();
   const filePath = `${userPrefix}/${timestamp}.jpg`;
 
-  // 1. Try uploading to "meals-snap" bucket
-  let bucketName = 'meals-snap';
+  // 1. Try uploading to "meal_photos" bucket
+  let bucketName = 'meal_photos';
   let { data, error } = await supabase.storage
     .from(bucketName)
     .upload(filePath, file, {
@@ -40,9 +40,9 @@ export async function uploadMealImage(file: File | Blob, userId?: string): Promi
       contentType: file.type || 'image/jpeg',
     });
 
-  // Fallback to "meal-snaps" if "meals-snap" doesn't exist
+  // Fallback to "meal-photos" if "meal_photos" doesn't exist
   if (error && (error.message.includes('not found') || (error as any).statusCode === 404)) {
-    bucketName = 'meal-snaps';
+    bucketName = 'meal-photos';
     const retry = await supabase.storage
       .from(bucketName)
       .upload(filePath, file, {
@@ -132,5 +132,3 @@ export function useMealImageUpload() {
 
   return { pickAndUpload, imageUrl, isUploading, uploadError, reset, uploadImage: uploadMealImage };
 }
-
-
