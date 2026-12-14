@@ -418,6 +418,89 @@ const vectorIcons: Record<string, VectorDef> = {
       </>
     ),
   },
+  // Activity pictograms for the workout routines (24px grid, same 2px round stroke as the rest)
+  walk: {
+    stroke: true,
+    path: (
+      <>
+        <circle cx="13" cy="4" r="2" />
+        <path d="M12.6 7.2 10.6 13.4" />
+        <path d="M10.6 13.4 8 21" />
+        <path d="M10.6 13.4 13.6 16.4 14.2 21" />
+        <path d="M12.1 8.8 8.6 11.4" />
+        <path d="M12.1 8.8 15.2 11.6" />
+      </>
+    ),
+  },
+  run: {
+    stroke: true,
+    path: (
+      <>
+        <circle cx="15.5" cy="4" r="2" />
+        <path d="M14.4 7.3 11.2 12.8" />
+        <path d="M11.2 12.8 14.8 15.4 13.4 21" />
+        <path d="M11.2 12.8 8.2 16 4.4 15.6" />
+        <path d="M13.4 9 9.6 8.8 7.4 11.4" />
+        <path d="M13.4 9 16.4 11.6 19.6 10.6" />
+      </>
+    ),
+  },
+  jump: {
+    stroke: true,
+    path: (
+      <>
+        <circle cx="12" cy="4.2" r="2" />
+        <path d="M12 7.4V14" />
+        <path d="M12 9.2 6.6 5.4" />
+        <path d="M12 9.2 17.4 5.4" />
+        <path d="M12 14 7.4 21" />
+        <path d="M12 14 16.6 21" />
+        <path d="M3 13.5h2" />
+        <path d="M19 13.5h2" />
+      </>
+    ),
+  },
+  barbell: {
+    stroke: true,
+    path: (
+      <>
+        <path d="M6.5 6.5v11" />
+        <path d="M17.5 6.5v11" />
+        <path d="M3.5 9v6" />
+        <path d="M20.5 9v6" />
+        <path d="M6.5 12h11" />
+        <path d="M1.5 12h2" />
+        <path d="M20.5 12h2" />
+      </>
+    ),
+  },
+  badminton: {
+    stroke: true,
+    path: (
+      <>
+        <ellipse cx="8.2" cy="9.4" rx="4.2" ry="5.4" transform="rotate(-40 8.2 9.4)" />
+        <path d="M11.2 13.2 18.6 20.6" />
+        <path d="M16.9 21.9l3.1-3.1" />
+        <circle cx="18.2" cy="8.4" r="1.3" />
+        <path d="M17.4 7.4 15.6 3.4" />
+        <path d="M18.2 7.1V2.8" />
+        <path d="M19 7.4 20.8 3.4" />
+      </>
+    ),
+  },
+  stretch: {
+    stroke: true,
+    path: (
+      <>
+        <circle cx="12" cy="6.6" r="1.9" />
+        <path d="M12 9.4V15.2" />
+        <path d="M12 10.2 7.4 4.6" />
+        <path d="M12 10.2 16.6 4.6" />
+        <path d="M12 15.2V21.6" />
+        <path d="M12 15.2 15.6 16.8 12.6 18.8" />
+      </>
+    ),
+  },
   footprints: {
     stroke: true,
     path: (

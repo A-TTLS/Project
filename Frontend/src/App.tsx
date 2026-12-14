@@ -12,6 +12,7 @@ import ScanResultScreen from './screens/ScanResultScreen';
 import SocialScreen from './screens/SocialScreen';
 import TrendScreen from './screens/TrendScreen';
 import ProfileScreen from './screens/ProfileScreen';
+import WorkoutScreen from './screens/WorkoutScreen';
 import RewardsScreen from './screens/RewardsScreen';
 import PasswordResetPage from './pages/PasswordResetPage';
 import { Txt, c } from './ui';
@@ -27,7 +28,7 @@ const OPENED_FROM_RESET_LINK =
 const APP_SCREENS = new Set([
   'Home', 'Social', 'Social · Following', 'Social · Discover', 'Social · Groups',
   'Scan', 'Scan Result', 'Trend', 'Trend · Analytics', 'Trend · Calendar',
-  'Profile', 'Rewards', 'Profile Setup',
+  'Profile', 'Rewards', 'Profile Setup', 'Workouts', 'Workouts · Log',
 ]);
 
 // Sign-in and onboarding screens. Moving between these and the app replaces the history
@@ -172,6 +173,10 @@ function AppContent() {
         );
       case 'Rewards':
         return <RewardsScreen onNavigate={setCurrentScreen} />;
+      case 'Workouts':
+        return <WorkoutScreen onNavigate={setCurrentScreen} />;
+      case 'Workouts · Log':
+        return <WorkoutScreen onNavigate={setCurrentScreen} openLog />;
 
       // Onboarding & Auth Flow
       case 'Landing Page':
