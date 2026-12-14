@@ -218,8 +218,8 @@ export default function TrendScreen({
 
 
 
-          {/* WEEKLY REVIEW: a finished week, not tied to the range switch */}
-          <WeeklyReview />
+          {/* REVIEW: the last finished week / month / 6 months, following the range switch */}
+          <WeeklyReview range={range} />
         </>
       )}
 
