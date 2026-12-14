@@ -258,6 +258,75 @@
   0%, 100% { opacity: 0.25; transform: scale(0.6); }
   50% { opacity: 1; transform: scale(1.1); }
 }
+
+/* Camera action icons: Reverse/Flip camera & Retake photo */
+@keyframes cs-camera-flip-arrows {
+  0%, 28%   { transform: rotate(0deg) scale(1); }
+  45%       { transform: rotate(95deg) scale(0.92); }
+  62%, 100% { transform: rotate(180deg) scale(1); }
+}
+@keyframes cs-camera-frame-sway {
+  0%, 28%, 62%, 100% { transform: scaleX(1); }
+  45%                { transform: scaleX(0.9); }
+}
+@keyframes cs-retake-spin {
+  0%, 30%   { transform: rotate(0deg); }
+  68%, 100% { transform: rotate(360deg); }
+}
+@keyframes cs-retake-lens-pulse {
+  0%, 100% { transform: scale(1); opacity: 0.85; }
+  50%      { transform: scale(1.22); opacity: 1; }
+}
+.cs-camera-flip-arrows {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  animation: cs-camera-flip-arrows 2.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.cs-camera-frame-sway {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  animation: cs-camera-frame-sway 2.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.cs-retake-spin {
+  transform-box: view-box;
+  transform-origin: 12px 13.8px;
+  animation: cs-retake-spin 2.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.cs-retake-lens-pulse {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  animation: cs-retake-lens-pulse 2.2s ease-in-out infinite;
+}
+
+/* Gallery photo frame icon: shining sun inside the frame */
+@keyframes cs-sun-pulse {
+  0%, 100% { transform: scale(0.95); }
+  50%      { transform: scale(1.08); }
+}
+@keyframes cs-sun-glow {
+  0%, 100% { transform: scale(0.9); opacity: 0.22; }
+  50%      { transform: scale(1.45); opacity: 0.68; }
+}
+@keyframes cs-sun-rays {
+  0%   { transform: rotate(0deg) scale(0.88); opacity: 0.35; }
+  50%  { transform: rotate(30deg) scale(1.1); opacity: 0.95; }
+  100% { transform: rotate(60deg) scale(0.88); opacity: 0.35; }
+}
+.cs-sun-pulse {
+  transform-box: view-box;
+  transform-origin: 16.7px 8.2px;
+  animation: cs-sun-pulse 2.2s ease-in-out infinite;
+}
+.cs-sun-glow {
+  transform-box: view-box;
+  transform-origin: 16.7px 8.2px;
+  animation: cs-sun-glow 2.2s ease-in-out infinite;
+}
+.cs-sun-rays {
+  transform-box: view-box;
+  transform-origin: 16.7px 8.2px;
+  animation: cs-sun-rays 3.2s ease-in-out infinite;
+}
 @keyframes cs-flame {
   0%, 100% { transform: scale(1, 1) rotate(0deg); }
   25% { transform: scale(0.96, 1.06) rotate(-3deg); }
@@ -382,7 +451,14 @@ button:not(:disabled):active {
 
 @media (prefers-reduced-motion: reduce) {
   .cs-overlay,
-  .cs-overlay > * {
+  .cs-overlay > *,
+  .cs-camera-flip-arrows,
+  .cs-camera-frame-sway,
+  .cs-retake-spin,
+  .cs-retake-lens-pulse,
+  .cs-sun-pulse,
+  .cs-sun-glow,
+  .cs-sun-rays {
     animation: none !important;
   }
   [tabindex="0"],
