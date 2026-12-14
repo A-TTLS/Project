@@ -2,12 +2,13 @@ import React, { useState } from 'react';
 import { View, Pressable, TextInput, ScrollView } from 'react-native-web';
 import { type MealItem } from '../context/AppContext';
 import { Row, Txt, Btn, Icon, ModalOverlay, c } from '../ui';
+import { PastFoodLogPhotoSaver } from './PastFoodLogPhotoSaver';
 
 interface EditMealModalProps {
-  meal: MealItem;
+  meal: MealItem & { photoUrl?: string | null; photo_url?: string | null; createdAt?: string; created_at?: string };
   isOpen: boolean;
   onClose: () => void;
-  onSave: (updatedFields: Partial<MealItem>) => Promise<boolean | void>;
+  onSave: (updatedFields: Partial<MealItem> & { photo_url?: string | null; photoUrl?: string | null }) => Promise<boolean | void>;
 }
 
 export function EditMealModal({ meal, isOpen, onClose, onSave }: EditMealModalProps) {
@@ -23,8 +24,10 @@ export function EditMealModal({ meal, isOpen, onClose, onSave }: EditMealModalPr
   const [name, setName] = useState<string>(meal.name);
   const [category, setCategory] = useState<'Breakfast' | 'Lunch' | 'Dinner' | 'Snacks'>(meal.category);
   const [multiplier, setMultiplier] = useState<number>(initialMultiplier);
-  const [customServing, setCustomServing] = useState<string>('1 portion');
-  const [time, setTime] = useState<string>(meal.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+  const [time, setTime] = useState<string>(
+    meal.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  );
+  const [photoUrl, setPhotoUrl] = useState<string | null>(meal.photo_url ?? meal.photoUrl ?? null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Live recalculated macros based on current multiplier
@@ -51,6 +54,8 @@ export function EditMealModal({ meal, isOpen, onClose, onSave }: EditMealModalPr
         carbs: currentCarbs,
         fat: currentFat,
         time,
+        photo_url: photoUrl,
+        photoUrl: photoUrl,
         meta: `${category} · ${multiplier !== 1 ? `${multiplier}x ` : ''}Logged`,
       });
       onClose();
@@ -235,6 +240,17 @@ export function EditMealModal({ meal, isOpen, onClose, onSave }: EditMealModalPr
                 }}
               />
             </View>
+
+            {/* Save Photo for Past Food Log */}
+            <PastFoodLogPhotoSaver
+              logId={String(meal.id)}
+              foodName={name.trim() || meal.name}
+              loggedAt={meal.createdAt || meal.created_at || time}
+              existingPhotoUrl={photoUrl}
+              onPhotoSaved={({ photoUrl: savedUrl }) => {
+                setPhotoUrl(savedUrl);
+              }}
+            />
 
             {/* Real-time Recalculated Nutrition Summary Card */}
             <View
