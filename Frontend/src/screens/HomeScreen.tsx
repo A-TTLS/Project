@@ -867,6 +867,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
       fat: finalFat,
       image: resolvedImg,
       imageUrl: resolvedImg,
+      portionMultiplier: Math.round((portionMultiplier || 1) * 100) / 100,
     });
 
     setRecentMeals((prev) => {
@@ -1556,9 +1557,9 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                         onPress={() => {
                           setEditingMeal(meal);
                           if (typeof setCapturedMeal === 'function') {
-                            setCapturedMeal(meal);
+                            setCapturedMeal(null);
                           }
-                          onNavigate('Scan');
+                          onNavigate('Scan Result');
                         }}
                         style={{
                           width: 36,

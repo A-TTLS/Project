@@ -31,6 +31,8 @@ export interface AiHealthSuggestion {
   tone: AdviceTone;
   badge: string;
   title: string;
+  points: string[];
+  /** Kept for backwards compatibility / summary text */
   message: string;
   healthiness: MealHealthiness;
   statsSummary: string;
@@ -162,6 +164,175 @@ const HEALTHY_FAT_KEYWORDS = [
   'boiled egg',
 ];
 
+interface FoodBenefitRule {
+  keywords: string[];
+  kind: 'benefit' | 'caution';
+  text: string;
+}
+
+const FOOD_INSIGHT_RULES: FoodBenefitRule[] = [
+  {
+    keywords: ['tuna'],
+    kind: 'benefit',
+    text: 'Tuna is rich in lean protein and heart-healthy omega-3 fats, great for muscle recovery and brain health.',
+  },
+  {
+    keywords: ['salmon', 'mackerel', 'sardine'],
+    kind: 'benefit',
+    text: 'Oily fish provides high-quality protein and omega-3 healthy fats that support heart and brain health.',
+  },
+  {
+    keywords: ['fish', 'ikan'],
+    kind: 'benefit',
+    text: 'Fish offers easily digestible lean protein with beneficial fatty acids.',
+  },
+  {
+    keywords: ['wholemeal', 'whole grain', 'whole wheat', 'multigrain'],
+    kind: 'benefit',
+    text: 'Whole-grain bread adds dietary fiber for steady energy and longer fullness.',
+  },
+  {
+    keywords: ['bread', 'toast', 'sandwich', 'wrap', 'bun'],
+    kind: 'benefit',
+    text: 'Bread provides quick, steady carbohydrates for energy (pairing with protein keeps you fuller longer).',
+  },
+  {
+    keywords: ['chicken breast', 'grilled chicken', 'poached chicken', 'steamed chicken'],
+    kind: 'benefit',
+    text: 'Lean chicken delivers high protein with low saturated fat to support muscle maintenance.',
+  },
+  {
+    keywords: ['egg', 'telur', 'omelet'],
+    kind: 'benefit',
+    text: 'Eggs provide complete protein plus essential nutrients like vitamin B12 and choline.',
+  },
+  {
+    keywords: ['oat', 'chia', 'quinoa', 'brown rice'],
+    kind: 'benefit',
+    text: 'Whole grains and seeds are high in soluble fiber, helping stabilize blood sugar and digestion.',
+  },
+  {
+    keywords: ['yogurt'],
+    kind: 'benefit',
+    text: 'Yogurt supplies gut-friendly probiotics, calcium, and satisfying protein.',
+  },
+  {
+    keywords: ['avocado', 'almond', 'walnut', 'nuts'],
+    kind: 'benefit',
+    text: 'Contains healthy unsaturated fats and fiber that support heart health and satiety.',
+  },
+  {
+    keywords: ['salad', 'broccoli', 'spinach', 'veggie', 'vegetable', 'sayur', 'yong tau foo'],
+    kind: 'benefit',
+    text: 'Vegetables add essential vitamins, minerals, and fiber with very few calories.',
+  },
+  {
+    keywords: ['tofu', 'tempeh', 'soy', 'edamame'],
+    kind: 'benefit',
+    text: 'Plant-based soy protein is cholesterol-free and gentle on heart health.',
+  },
+  {
+    keywords: ['banana', 'apple', 'berry', 'blueberry', 'strawberry', 'papaya', 'guava', 'watermelon', 'orange', 'kiwi', 'pear', 'mango', 'fruit'],
+    kind: 'benefit',
+    text: 'Fresh fruit provides natural vitamins, antioxidants, and hydration.',
+  },
+  {
+    keywords: ['steamed', 'boiled', 'poached', 'clear soup', 'soup'],
+    kind: 'benefit',
+    text: 'Light cooking method keeps added oil and excess calories low.',
+  },
+  {
+    keywords: ['deep-fried', 'deep fried', 'ayam goreng', 'fried chicken', 'fries', 'nugget', 'wings', 'tempura', 'battered'],
+    kind: 'caution',
+    text: 'Deep-frying absorbs extra cooking oil, raising calories and unhealthy fats.',
+  },
+  {
+    keywords: ['nasi lemak', 'santan', 'coconut milk', 'curry', 'kari', 'rendang', 'laksa'],
+    kind: 'caution',
+    text: 'Coconut milk and rich gravy add saturated fat and extra calories.',
+  },
+  {
+    keywords: ['char kway teow', 'mee goreng', 'maggi goreng', 'nasi goreng', 'fried rice', 'goreng'],
+    kind: 'caution',
+    text: 'Stir-frying with oil and sauces increases fat and sodium content.',
+  },
+  {
+    keywords: ['roti canai', 'roti telur', 'murtabak', 'karipap', 'curry puff', 'pastry'],
+    kind: 'caution',
+    text: 'Refined flour cooked with oil/ghee is calorie-dense and lower in protein.',
+  },
+  {
+    keywords: ['pizza', 'burger', 'cheese', 'sausage', 'bacon', 'fast food'],
+    kind: 'caution',
+    text: 'Processed meats, cheese, and refined carbs are high in saturated fat and sodium.',
+  },
+  {
+    keywords: ['bubble tea', 'boba', 'milk tea', 'teh tarik', 'soda', 'cola', 'coke', 'cake', 'donut', 'ice cream', 'dessert', 'syrup'],
+    kind: 'caution',
+    text: 'High in added sugar, which spikes blood sugar without keeping you full for long.',
+  },
+  {
+    keywords: ['mayo', 'mayonnaise', 'creamy', 'butter'],
+    kind: 'caution',
+    text: 'Creamy dressings or butter add extra fat — lighter spreads keep calories lower.',
+  },
+];
+
+/**
+ * Extracts up to 2 concrete food-specific benefit / caution bullet points
+ * for the given meal, falling back to macro-specific insights when needed.
+ */
+function getFoodSpecificPoints(meal: MealNutritionInput, healthiness: MealHealthiness): string[] {
+  const text = `${meal.name || ''} ${meal.cookingMethod || ''} ${meal.sauceOrGravy || ''}`.toLowerCase();
+  const benefits: string[] = [];
+  const cautions: string[] = [];
+
+  for (const rule of FOOD_INSIGHT_RULES) {
+    if (rule.keywords.some((kw) => text.includes(kw))) {
+      if (rule.kind === 'benefit') {
+        if (!benefits.includes(rule.text)) benefits.push(rule.text);
+      } else {
+        if (!cautions.includes(rule.text)) cautions.push(rule.text);
+      }
+    }
+  }
+
+  const picked: string[] = [];
+  if (healthiness.level === 'healthy') {
+    picked.push(...benefits.slice(0, 2));
+    if (picked.length < 2 && cautions.length > 0) picked.push(cautions[0]);
+  } else if (healthiness.level === 'unhealthy') {
+    picked.push(...cautions.slice(0, 2));
+    if (picked.length < 2 && benefits.length > 0) picked.push(benefits[0]);
+  } else {
+    if (benefits.length > 0) picked.push(benefits[0]);
+    if (cautions.length > 0) picked.push(cautions[0]);
+    if (picked.length < 2 && benefits.length > 1) picked.push(benefits[1]);
+  }
+
+  // Add a macro-specific point if fewer than 2 food rules matched
+  const kcal = Math.round(Number(meal.kcal) || 0);
+  const protein = Math.round(Number(meal.protein) || 0);
+  const fat = Math.round(Number(meal.fat) || 0);
+  const carbs = Math.round(Number(meal.carbs) || 0);
+
+  if (picked.length < 2) {
+    if (protein >= 20) {
+      picked.push(`High protein (${protein}g) helps keep you full and supports muscle health.`);
+    } else if (fat >= 22) {
+      picked.push(`High fat content (${fat}g in ${kcal} kcal) makes this meal heavier on oil and calories.`);
+    } else if (kcal > 0 && kcal <= 450 && fat <= 12) {
+      picked.push(`Light calorie load (${kcal} kcal) with low fat (${fat}g) and balanced macros (${protein}g P · ${carbs}g C).`);
+    } else if (kcal >= 700) {
+      picked.push(`Large calorie load (${kcal} kcal) — consider scaling the portion if you want a lighter meal.`);
+    } else {
+      picked.push(`Provides ${kcal} kcal (${protein}g protein · ${carbs}g carbs · ${fat}g fat).`);
+    }
+  }
+
+  return picked.slice(0, 2);
+}
+
 /**
  * Evaluates a meal's healthiness on a 1–10 scale based on calories, macros,
  * cooking method, sauces/gravy, and food keywords.
@@ -186,7 +357,6 @@ export function evaluateMealHealthiness(meal: MealNutritionInput): MealHealthine
 
   let score = 6.5;
 
-  // Deductions for oiliness, frying, heavy fat, sugar, and excessive calories
   if (hasOilyKeyword) score -= 2.2;
   if (veryHighFatLoad) {
     score -= 2.0;
@@ -202,7 +372,6 @@ export function evaluateMealHealthiness(meal: MealNutritionInput): MealHealthine
   else if (kcal >= 720) score -= 1.0;
   else if (kcal > 0 && kcal <= 520 && !hasSugaryKeyword && !hasOilyKeyword) score += 0.6;
 
-  // Bonuses for healthy preparation, whole foods, and solid protein ratio
   if (hasHealthyKeyword) score += 1.6;
   if (protein >= 25 || (kcal >= 150 && proteinCalRatio >= 0.25)) {
     score += 1.0;
@@ -210,7 +379,6 @@ export function evaluateMealHealthiness(meal: MealNutritionInput): MealHealthine
     score += 0.5;
   }
 
-  // Clamp cleanly into 1..10
   const finalScore = Math.max(1, Math.min(10, Math.round(score)));
 
   if (finalScore >= 8) {
@@ -297,7 +465,6 @@ export async function fetchRecentMealsForAdvice(
       fat: Number(row.fat_g) || 0,
     }));
 
-    // Include any unsynced local todayMeals not already in dbMeals
     const extraLocal: MealNutritionInput[] = (todayMeals || [])
       .filter((m) => !dbIds.has(m.id))
       .map((m) => ({
@@ -315,12 +482,11 @@ export async function fetchRecentMealsForAdvice(
 }
 
 /**
- * Generates personalized AI health advice based on:
- * 1. Weight trend (rising weight + lower target weight)
- * 2. New/infrequent logger (< 3 recent meals)
- * 3. Recent oily/unhealthy eating streak
- * 4. Consistent healthy eating streak + occasional cheat meal
- * 5. Consistent healthy eating streak + healthy meal
+ * Generates specific, point-form AI health suggestions combining:
+ * - Concrete food benefits/cautions for the exact meal (e.g., Tuna Bread -> omega-3 & lean protein)
+ * - Weight trend (rising weight + lower target weight)
+ * - New/infrequent logger (< 3 recent meals)
+ * - Recent oily eating pattern vs consistent healthy streak + cheat meal approval
  */
 export function generateAiHealthSuggestion(params: {
   currentMeal: MealNutritionInput;
@@ -332,7 +498,8 @@ export function generateAiHealthSuggestion(params: {
 }): AiHealthSuggestion {
   const { currentMeal, recentMeals, weightHistory, currentWeight, targetWeight, bmi } = params;
   const healthiness = evaluateMealHealthiness(currentMeal);
-
+  const foodName = (currentMeal.name || 'This meal').trim();
+  const foodPoints = getFoodSpecificPoints(currentMeal, healthiness);
   const bmiNote = bmi > 0 ? ` (BMI ${bmi.toFixed(1)})` : '';
 
   // Check weight trend from chronological weight history
@@ -370,136 +537,185 @@ export function generateAiHealthSuggestion(params: {
     ((healthyRecentCount >= 3 && healthyRecentCount / totalRecent >= 0.6) ||
       (healthyRecentCount >= 2 && oilyRecentCount === 0));
 
+  const build = (
+    tone: AdviceTone,
+    badge: string,
+    title: string,
+    points: string[],
+    statsSummary: string
+  ): AiHealthSuggestion => ({
+    tone,
+    badge,
+    title,
+    points,
+    message: points.join(' '),
+    healthiness,
+    statsSummary,
+  });
+
   // 1. Priority: Weight is rising AND target weight is lower
   if (isWeightRising && wantsLowerWeight) {
-    const oilyExtra = frequentlyOily
-      ? ` You have also logged oily/high-fat foods in ${oilyRecentCount} of your last ${totalRecent} meals.`
-      : '';
+    const weightPoint = `Your weight is rising (${weightStart.toFixed(1)} → ${weightLatest.toFixed(1)} kg${bmiNote}) while your target is ${targetWeight.toFixed(1)} kg.`;
     if (healthiness.isOily || healthiness.level === 'unhealthy') {
-      return {
-        tone: 'warning',
-        badge: 'Weight & Health Alert',
-        title: 'Must eat less oily food for your health condition',
-        message: `Your logged weight has risen (${weightStart.toFixed(1)} kg → ${weightLatest.toFixed(1)} kg${bmiNote}) while your target weight is lower (${targetWeight.toFixed(1)} kg).${oilyExtra} Eating oily or high-fat meals right now will further raise your BMI and affect your health condition — consider a smaller portion (1/2) or switching to a steamed, grilled, or soup-based meal.`,
-        healthiness,
-        statsSummary: `Weight rising (${weightStart.toFixed(1)} → ${weightLatest.toFixed(1)} kg) · Target ${targetWeight.toFixed(1)} kg`,
-      };
+      const points = [
+        weightPoint,
+        ...foodPoints,
+        'Must eat less oily and high-fat food right now to protect your BMI and health condition.',
+        'Tip: Try a 1/2 portion above or switch to steamed, grilled, or clear-soup dishes.',
+      ];
+      return build(
+        'warning',
+        'Weight & Health Alert',
+        `Cut back on oily food — ${foodName} is heavy (${healthiness.score}/10)`,
+        points,
+        `Weight rising (${weightStart.toFixed(1)} → ${weightLatest.toFixed(1)} kg) · Target ${targetWeight.toFixed(1)} kg`
+      );
     }
-    return {
-      tone: 'moderate',
-      badge: 'Weight Trend Watch',
-      title: 'Weight is rising — keep avoiding oily food',
-      message: `Your weight has been trending upward (${weightStart.toFixed(1)} kg → ${weightLatest.toFixed(1)} kg${bmiNote}) while your target is ${targetWeight.toFixed(1)} kg.${oilyExtra} Choosing a lighter meal like this (${healthiness.score}/10) is a smart move — continue cutting down on oily and fried foods to protect your BMI and health condition.`,
-      healthiness,
-      statsSummary: `Weight rising (${weightStart.toFixed(1)} → ${weightLatest.toFixed(1)} kg) · Target ${targetWeight.toFixed(1)} kg`,
-    };
+    const points = [
+      `${foodName} is a good lighter choice (${healthiness.score}/10).`,
+      ...foodPoints,
+      `${weightPoint} Keep avoiding oily and deep-fried foods to stay on track.`,
+    ];
+    return build(
+      'moderate',
+      'Weight Trend Watch',
+      `${foodName} fits your goal — keep avoiding oily food`,
+      points,
+      `Weight rising (${weightStart.toFixed(1)} → ${weightLatest.toFixed(1)} kg) · Target ${targetWeight.toFixed(1)} kg`
+    );
   }
 
-  // 2. New user or seldom logs food (not enough history for habit interpretation)
+  // 2. New user or seldom logs food (< 3 recent meals)
   if (totalRecent < 3) {
     if (healthiness.level === 'healthy') {
-      return {
-        tone: 'healthy',
-        badge: 'AI Food Check',
-        title: 'This food is healthy',
-        message: `This meal scores ${healthiness.score}/10 — a healthy, balanced choice (${currentMeal.kcal} kcal, ${currentMeal.protein}g protein, ${currentMeal.fat}g fat). Log more meals over the next few days so I can give you deeper personalized trend advice.`,
-        healthiness,
-        statsSummary: 'New / light log history · Based on this meal',
-      };
+      return build(
+        'healthy',
+        'AI Food Check',
+        `${foodName} is healthy (${healthiness.score}/10)`,
+        [
+          ...foodPoints,
+          'Log a few more meals so I can personalize trend and BMI advice for you.',
+        ],
+        'New / light log history · Based on this meal'
+      );
     }
     if (healthiness.level === 'moderate') {
-      return {
-        tone: 'moderate',
-        badge: 'AI Food Check',
-        title: 'Moderately healthy choice',
-        message: `This meal scores ${healthiness.score}/10 (${currentMeal.kcal} kcal, ${currentMeal.fat}g fat) — fairly balanced${healthiness.isOily ? ', though a bit oily' : ''}. Pairing it with extra vegetables or watching heavy gravy helps. Log more meals to unlock personalized pattern advice.`,
-        healthiness,
-        statsSummary: 'New / light log history · Based on this meal',
-      };
+      return build(
+        'moderate',
+        'AI Food Check',
+        `${foodName} is moderately healthy (${healthiness.score}/10)`,
+        [
+          ...foodPoints,
+          'Pair with extra vegetables or lighter sauces to make it even more balanced.',
+          'Log a few more meals to unlock personalized habit insights.',
+        ],
+        'New / light log history · Based on this meal'
+      );
     }
-    return {
-      tone: 'warning',
-      badge: 'AI Food Check',
-      title: 'This food is not that healthy',
-      message: `This meal scores ${healthiness.score}/10 — it is relatively ${healthiness.isOily ? 'oily/high-fat' : 'calorie-dense'} (${currentMeal.kcal} kcal, ${currentMeal.fat}g fat) and not that healthy for everyday eating. Consider trimming the portion or balancing your next meal with lean protein and veggies.`,
-      healthiness,
-      statsSummary: 'New / light log history · Based on this meal',
-    };
+    return build(
+      'warning',
+      'AI Food Check',
+      `${foodName} is not that healthy (${healthiness.score}/10)`,
+      [
+        ...foodPoints,
+        'Best kept as an occasional choice or enjoyed in a smaller portion.',
+        'Log more meals over time to unlock personalized pattern advice.',
+      ],
+      'New / light log history · Based on this meal'
+    );
   }
 
   // 3. Recently always eats oily / high-fat food
   if (frequentlyOily) {
     if (healthiness.isOily || healthiness.level === 'unhealthy') {
-      return {
-        tone: 'warning',
-        badge: 'Oily Intake Warning',
-        title: 'Frequent oily food can affect your BMI & health',
-        message: `${oilyRecentCount} of your last ${totalRecent} logged meals were oily or high-fat${bmiNote}. Regularly eating oily food can increase your BMI, strain heart health, and affect your overall health condition. Try choosing steamed, grilled, or clear-soup dishes for your next few meals — or select a smaller portion below.`,
-        healthiness,
-        statsSummary: `${oilyRecentCount}/${totalRecent} recent meals oily or indulgent`,
-      };
+      return build(
+        'warning',
+        'Oily Intake Warning',
+        `Too many oily meals recently — watch your BMI`,
+        [
+          ...foodPoints,
+          `${oilyRecentCount} of your last ${totalRecent} meals were oily or high-fat${bmiNote}.`,
+          'Frequent oily food can raise your BMI, cholesterol, and affect your health condition.',
+          'Tip: Choose steamed, grilled, or vegetable-rich meals next (or scale portion to 1/2).',
+        ],
+        `${oilyRecentCount}/${totalRecent} recent meals oily or indulgent`
+      );
     }
-    return {
-      tone: 'healthy',
-      badge: 'Good Balance Reset',
-      title: 'Nice lighter swap after recent oily meals',
-      message: `You had ${oilyRecentCount} oily or high-fat meals out of your last ${totalRecent} logs${bmiNote}. Picking a cleaner option like this (${healthiness.score}/10) helps offset that pattern and protects your BMI and health condition — keep it up!`,
-      healthiness,
-      statsSummary: `${oilyRecentCount}/${totalRecent} recent meals oily · Lighter choice`,
-    };
+    return build(
+      'healthy',
+      'Smart Lighter Swap',
+      `${foodName} is a healthy reset (${healthiness.score}/10)`,
+      [
+        ...foodPoints,
+        `Great balance after ${oilyRecentCount} oily meals in your last ${totalRecent} logs${bmiNote}.`,
+        'More clean choices like this help protect your BMI and overall health condition.',
+      ],
+      `${oilyRecentCount}/${totalRecent} recent meals oily · Lighter choice`
+    );
   }
 
   // 4. Usually eats healthy, and now having a cheat meal once in a while
   if (consistentlyHealthy && (healthiness.isCheatMeal || healthiness.isOily)) {
-    return {
-      tone: 'cheat',
-      badge: 'Cheat Meal Approved',
-      title: 'It’s good to have a cheat meal once in a while!',
-      message: `You've been eating very consistently (${healthyRecentCount} of your last ${totalRecent} meals were healthy${bmiNote}). Enjoying a treat or cheat meal once in a while is completely healthy and helps keep your diet sustainable long-term — savour it guilt-free and get back to balanced meals next!`,
-      healthiness,
-      statsSummary: `${healthyRecentCount}/${totalRecent} recent meals healthy · Occasional treat`,
-    };
+    return build(
+      'cheat',
+      'Cheat Meal Approved',
+      `Enjoy your ${foodName} — cheat meals are okay once in a while!`,
+      [
+        `You've eaten very well lately (${healthyRecentCount} of your last ${totalRecent} meals were healthy${bmiNote}).`,
+        'Having a cheat meal once in a while is good for balance and keeps healthy habits sustainable.',
+        ...foodPoints.slice(0, 1),
+      ],
+      `${healthyRecentCount}/${totalRecent} recent meals healthy · Occasional treat`
+    );
   }
 
   // 5. Consistently eats healthy and this meal is healthy/moderate too
   if (consistentlyHealthy) {
-    return {
-      tone: 'healthy',
-      badge: 'Healthy Streak',
-      title: 'Great consistency — your healthy habit is paying off',
-      message: `${healthyRecentCount} of your last ${totalRecent} meals were healthy, and this meal (${healthiness.score}/10) keeps your momentum going${bmiNote}. Staying consistent like this supports a healthy BMI and steady energy levels.`,
-      healthiness,
-      statsSummary: `${healthyRecentCount}/${totalRecent} recent meals healthy`,
-    };
+    return build(
+      'healthy',
+      'Healthy Streak',
+      `${foodName} is healthy (${healthiness.score}/10) — great streak!`,
+      [
+        ...foodPoints,
+        `${healthyRecentCount} of your last ${totalRecent} meals were healthy${bmiNote} — great for your BMI and steady energy.`,
+      ],
+      `${healthyRecentCount}/${totalRecent} recent meals healthy`
+    );
   }
 
   // 6. Balanced / mixed recent history
   if (healthiness.level === 'healthy') {
-    return {
-      tone: 'healthy',
-      badge: 'AI Nutrition Tip',
-      title: 'Healthy meal choice',
-      message: `This meal scores ${healthiness.score}/10 (${currentMeal.kcal} kcal, ${currentMeal.protein}g protein) — a solid, nutritious pick that supports your daily target${bmiNote}.`,
-      healthiness,
-      statsSummary: `Last ${totalRecent} meals: ${healthyRecentCount} healthy · ${oilyRecentCount} oily`,
-    };
+    return build(
+      'healthy',
+      'AI Nutrition Tip',
+      `${foodName} is a healthy choice (${healthiness.score}/10)`,
+      [
+        ...foodPoints,
+        `Supports your daily target nicely${bmiNote}.`,
+      ],
+      `Last ${totalRecent} meals: ${healthyRecentCount} healthy · ${oilyRecentCount} oily`
+    );
   }
   if (healthiness.level === 'moderate') {
-    return {
-      tone: 'moderate',
-      badge: 'AI Nutrition Tip',
-      title: 'Balanced enough — watch oil & portion size',
-      message: `This meal scores ${healthiness.score}/10 (${currentMeal.kcal} kcal, ${currentMeal.fat}g fat). It fits fine into a balanced day${bmiNote} — just keep an eye on sauces or fried sides if you want to stay lighter.`,
-      healthiness,
-      statsSummary: `Last ${totalRecent} meals: ${healthyRecentCount} healthy · ${oilyRecentCount} oily`,
-    };
+    return build(
+      'moderate',
+      'AI Nutrition Tip',
+      `${foodName} is moderately balanced (${healthiness.score}/10)`,
+      [
+        ...foodPoints,
+        `Fits fine into your day${bmiNote} — keep sauces and fried sides light.`,
+      ],
+      `Last ${totalRecent} meals: ${healthyRecentCount} healthy · ${oilyRecentCount} oily`
+    );
   }
-  return {
-    tone: 'warning',
-    badge: 'AI Nutrition Tip',
-    title: 'Higher in oil / calories — enjoy mindfully',
-    message: `This meal scores ${healthiness.score}/10 (${currentMeal.kcal} kcal, ${currentMeal.fat}g fat) and is not that healthy for frequent eating${bmiNote}. Try balancing the rest of today with a lighter, vegetable-rich meal or adjusting the portion above.`,
-    healthiness,
-    statsSummary: `Last ${totalRecent} meals: ${healthyRecentCount} healthy · ${oilyRecentCount} oily`,
-  };
+  return build(
+    'warning',
+    'AI Nutrition Tip',
+    `${foodName} is not that healthy (${healthiness.score}/10)`,
+    [
+      ...foodPoints,
+      `Try balancing your next meal with lean protein and veggies, or use a smaller portion${bmiNote}.`,
+    ],
+    `Last ${totalRecent} meals: ${healthyRecentCount} healthy · ${oilyRecentCount} oily`
+  );
 }
