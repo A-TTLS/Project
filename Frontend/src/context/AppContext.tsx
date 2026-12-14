@@ -159,7 +159,8 @@ interface AppContextType {
   addWater: (amount?: number) => void;
   addSteps: (amount?: number) => Promise<void>;
   logWeight: (weightKg: number, note?: string) => Promise<any>;
-  logWorkout: (minutes: number, kcalBurned: number, label?: string) => Promise<void>;
+  /** Adds to today's totals and saves the session on its own (workout_sessions). */
+  logWorkout: (minutes: number, kcalBurned: number, label?: string, intensity?: 'Light' | 'Moderate' | 'Hard') => Promise<void>;
   logMeal: (meal: Omit<MealItem, 'id' | 'logged'>) => Promise<void>;
   updateMeal: (id: string, updatedFields: Partial<Omit<MealItem, 'id' | 'logged'>>) => Promise<any>;
   deleteMeal: (id: string) => Promise<void>;
@@ -1051,14 +1052,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   // Log Workout Action
-  const logWorkout = async (minutes: number, kcalBurned: number, label = 'Afternoon strength') => {
+  const logWorkout = async (
+    minutes: number,
+    kcalBurned: number,
+    label = 'Workout',
+    intensity?: 'Light' | 'Moderate' | 'Hard',
+  ) => {
     const cleanMins = Math.max(0, Math.round(minutes));
     const cleanKcal = Math.max(0, Math.round(kcalBurned));
     if (cleanMins <= 0 && cleanKcal <= 0) return;
 
     const newWorkoutMins = workoutMins + cleanMins;
     const newBurnedKcal = burnedKcal + cleanKcal;
-    const cleanLabel = label.trim() || 'Afternoon strength';
+    const cleanLabel = label.trim() || 'Workout';
 
     setWorkoutMins(newWorkoutMins);
     setBurnedKcal(newBurnedKcal);
@@ -1094,6 +1100,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
         );
       } catch (err) {
         console.warn('Failed to persist workout to Supabase:', err);
+      }
+      // Each session on its own, so history can show every workout of the day
+      // (database/member3_workout_sessions.sql). Without that table this just fails quietly.
+      try {
+        const { error } = await supabase.from('workout_sessions').insert({
+          user_id: userId,
+          session_date: getLocalYYYYMMDD(),
+          label: cleanLabel.slice(0, 60),
+          minutes: cleanMins,
+          kcal: cleanKcal,
+          intensity: intensity ?? null,
+        });
+        if (error) console.warn('Workout session not saved:', error.message);
+      } catch (err) {
+        console.warn('Workout session not saved:', err);
       }
     }
   };

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Pressable, TextInput, ScrollView, Image, useWindowDimensions } from 'react-native-web';
 import { useApp, type MealItem, type WeightLogItem } from '../context/AppContext';
+import { estimateWorkoutCalories, workoutTypesFor } from '../services/workoutRoutines';
 import WeekStrip from '../components/WeekStrip';
 import { loadLocalFoods, searchLocalFoods, resolveFoodImageUrl, validateManualFoodName, LocalFood } from '../services/localFoodSearch';
 import { describeMealWithAI, estimateFoodNutritionWithAI, validateFoodNameWithAI } from '../services/visionService';
@@ -28,49 +29,12 @@ import { useAutoSteps } from '../hooks/useAutoSteps';
 import QuickRelog from '../components/QuickRelog';
 import { TargetsModal } from '../components/TargetsModal';
 import { useQuickRelog } from '../hooks/useQuickRelog';
-import { AnimatedScaleIcon } from '../components/AnimatedIcons';
+import { AnimatedScaleIcon, AnimatedWorkoutIcon } from '../components/AnimatedIcons';
 
 interface HomeScreenProps {
   onNavigate: (screen: string) => void;
 }
 
-const QUICK_WORKOUT_TYPES = [
-  'Afternoon strength',
-  'Push up',
-  'Cycling',
-  'Pilates',
-  'Campus walk',
-  'Running',
-];
-
-/**
- * Estimates kcal burned from minutes + workout type + current weight (kg).
- * Formula: kcal = MET * weightKg * (minutes / 60)
- */
-function estimateWorkoutCalories(minutes: number, workoutType: string, weightKg = 55): number {
-  const mins = Math.max(0, Number(minutes) || 0);
-  if (mins <= 0) return 0;
-
-  const label = (workoutType || '').toLowerCase();
-  const safeWeight = Number(weightKg) > 0 ? Number(weightKg) : 55;
-
-  let met = 4.0;
-  if (label.includes('push') || label.includes('strength') || label.includes('gym') || label.includes('weight')) {
-    met = 4.5;
-  } else if (label.includes('cycl') || label.includes('bike') || label.includes('spin')) {
-    met = 6.8;
-  } else if (label.includes('pilates') || label.includes('yoga') || label.includes('stretch')) {
-    met = 3.2;
-  } else if (label.includes('run') || label.includes('jog') || label.includes('hiit') || label.includes('cardio')) {
-    met = 8.0;
-  } else if (label.includes('walk') || label.includes('stroll')) {
-    met = 3.5;
-  } else if (label.includes('badminton') || label.includes('futsal') || label.includes('sport') || label.includes('swim')) {
-    met = 7.0;
-  }
-
-  return Math.max(1, Math.round(met * safeWeight * (mins / 60)));
-}
 
 function sanitizeDecimalInput(val: string): string {
   const cleaned = val.replace(/[^0-9.]/g, '');
@@ -303,65 +267,6 @@ function buildRealWeightSparkline(logs: WeightLogItem[], width = 120, height = 4
   }, '');
 }
 
-/**
- * Animated Athlete Lifting Dumbbells SVG for Workout Card
- */
-function AnimatedWorkoutIcon({ active }: { active: boolean }) {
-  const dur = active ? '0.85s' : '1.45s';
-  return (
-    <View
-      style={{
-        width: 34,
-        height: 34,
-        borderRadius: 12,
-        backgroundColor: '#FFFFFF',
-        borderWidth: 1,
-        borderColor: '#FECDD3',
-        alignItems: 'center',
-        justifyContent: 'center',
-        flexShrink: 0,
-      }}
-    >
-      <svg
-        width="26"
-        height="26"
-        viewBox="0 0 28 28"
-        fill="none"
-        style={{ overflow: 'visible' }}
-      >
-        <g className="cs-workout-spark" style={{ animationDuration: dur }}>
-          <line x1="14" y1="1.8" x2="14" y2="4" stroke="#E11D48" strokeWidth="1.5" strokeLinecap="round" />
-          <line x1="10.2" y1="3.2" x2="11.5" y2="4.9" stroke="#FB7185" strokeWidth="1.4" strokeLinecap="round" />
-          <line x1="17.8" y1="3.2" x2="16.5" y2="4.9" stroke="#FB7185" strokeWidth="1.4" strokeLinecap="round" />
-        </g>
-
-        <g className="cs-workout-torso" style={{ animationDuration: dur }}>
-          <circle cx="14" cy="14" r="2.3" fill="#7F1D1D" />
-          <path d="M10.2 18.2 C10.2 16.5, 17.8 16.5, 17.8 18.2 L17.1 24.5 L10.9 24.5 Z" fill="#9F1239" />
-          <path d="M10.4 18 L6.2 15.5" stroke="#9F1239" strokeWidth="2.1" strokeLinecap="round" />
-          <path d="M17.6 18 L21.8 15.5" stroke="#9F1239" strokeWidth="2.1" strokeLinecap="round" />
-        </g>
-
-        <g className="cs-workout-arm" style={{ transformOrigin: '6.2px 15.5px', animationDuration: dur }}>
-          <line x1="6.2" y1="15.5" x2="6.2" y2="9.5" stroke="#7F1D1D" strokeWidth="2.1" strokeLinecap="round" />
-        </g>
-        <g className="cs-workout-arm" style={{ transformOrigin: '21.8px 15.5px', animationDuration: dur }}>
-          <line x1="21.8" y1="15.5" x2="21.8" y2="9.5" stroke="#7F1D1D" strokeWidth="2.1" strokeLinecap="round" />
-        </g>
-
-        <g className="cs-workout-lift" style={{ animationDuration: dur }}>
-          <line x1="2.9" y1="9.5" x2="9.5" y2="9.5" stroke="#5C362C" strokeWidth="1.8" strokeLinecap="round" />
-          <rect x="2.1" y="7.1" width="1.9" height="4.8" rx="0.8" fill="#E11D48" />
-          <rect x="8.4" y="7.1" width="1.9" height="4.8" rx="0.8" fill="#E11D48" />
-          <line x1="18.5" y1="9.5" x2="25.1" y2="9.5" stroke="#5C362C" strokeWidth="1.8" strokeLinecap="round" />
-          <rect x="17.7" y="7.1" width="1.9" height="4.8" rx="0.8" fill="#E11D48" />
-          <rect x="24" y="7.1" width="1.9" height="4.8" rx="0.8" fill="#E11D48" />
-        </g>
-      </svg>
-    </View>
-  );
-}
-
 export default function HomeScreen({ onNavigate }: HomeScreenProps) {
   const { width } = useWindowDimensions();
   const isCompactPhone = width < 380;
@@ -410,7 +315,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
   // Member 5 · SCRUM-16: shared by the "Log again" row and the ☆ on each logged meal
   const quick = useQuickRelog(todayMeals as any);
 
-  const [workoutLabel, setWorkoutLabel] = useState<string>(contextWorkoutLabel || 'Afternoon strength');
+  const [workoutLabel, setWorkoutLabel] = useState<string>(contextWorkoutLabel || 'Workout');
 
   useEffect(() => {
     if (contextWorkoutLabel) {
@@ -427,14 +332,6 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
   const [showStepsModal, setShowStepsModal] = useState(false);
   const [stepsInput, setStepsInput] = useState('1500');
 
-  // Workout Modal State
-  const [showWorkoutModal, setShowWorkoutModal] = useState(false);
-  const [workoutInputMins, setWorkoutInputMins] = useState('30');
-  const [workoutInputKcal, setWorkoutInputKcal] = useState(() =>
-    String(estimateWorkoutCalories(30, 'Afternoon strength', currentWeight))
-  );
-  const [workoutInputLabel, setWorkoutInputLabel] = useState('Afternoon strength');
-  const [kcalManuallyEdited, setKcalManuallyEdited] = useState(false);
 
   const handleOpenWeightModal = () => {
     setWeightInputKg(currentWeight ? Number(currentWeight).toFixed(1) : '');
@@ -462,49 +359,6 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
     setShowStepsModal(false);
   };
 
-  const handleOpenWorkoutModal = () => {
-    const defaultMins = 30;
-    const defaultLabel = 'Afternoon strength';
-    setKcalManuallyEdited(false);
-    setWorkoutInputLabel(defaultLabel);
-    setWorkoutInputMins(String(defaultMins));
-    setWorkoutInputKcal(String(estimateWorkoutCalories(defaultMins, defaultLabel, currentWeight)));
-    setShowWorkoutModal(true);
-  };
-
-  const handleWorkoutMinutesChange = (val: string) => {
-    setWorkoutInputMins(val);
-    if (!kcalManuallyEdited) {
-      const mins = Math.max(0, parseInt(val, 10) || 0);
-      setWorkoutInputKcal(String(estimateWorkoutCalories(mins, workoutInputLabel, currentWeight)));
-    }
-  };
-
-  const handleWorkoutLabelChange = (val: string) => {
-    setWorkoutInputLabel(val);
-    if (!kcalManuallyEdited) {
-      const mins = Math.max(0, parseInt(workoutInputMins, 10) || 0);
-      setWorkoutInputKcal(String(estimateWorkoutCalories(mins, val, currentWeight)));
-    }
-  };
-
-  const handleSaveWorkout = async () => {
-    const mins = Math.max(0, parseInt(workoutInputMins, 10) || 0);
-    const label = workoutInputLabel.trim() || 'Campus workout';
-    const kcal = kcalManuallyEdited
-      ? Math.max(0, parseInt(workoutInputKcal, 10) || 0)
-      : estimateWorkoutCalories(mins, label, currentWeight);
-
-    if (mins <= 0 && kcal <= 0) {
-      showToast('Enter workout minutes or calories burned');
-      return;
-    }
-
-    setWorkoutLabel(label);
-    await logWorkout(mins, kcal, label);
-    setKcalManuallyEdited(false);
-    setShowWorkoutModal(false);
-  };
 
   // Quick Add Meal Modal State
   const [showAddMealModal, setShowAddMealModal] = useState(false);
@@ -662,6 +516,11 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
     setShowSuggestions(false);
   };
 
+  // +15m / +30m log today's workout again, or your most recent one, never a placeholder name
+  const quickWorkoutLabel =
+    (Number(workoutMins) > 0 && workoutLabel && workoutLabel !== 'Afternoon strength' ? workoutLabel : null) ??
+    workoutTypesFor([]).mine[0] ??
+    'Workout';
   const displayWorkoutMins = Math.max(0, Number(workoutMins) || 0);
   const displayBurnedKcal = Math.max(0, Number(burnedKcal) || 0);
 
@@ -909,7 +768,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
     <Screen
       tab="Home"
       onSelectTab={onNavigate}
-      hideTabBar={showAddMealModal || showWorkoutModal || showWeightModal || showStepsModal || showTargetsModal || !!mealToDelete || !!modalMeal}
+      hideTabBar={showAddMealModal || showWeightModal || showStepsModal || showTargetsModal || !!mealToDelete || !!modalMeal}
     >
       {/* Top Header */}
       <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
@@ -1285,12 +1144,22 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                 borderColor: '#F6C8BC',
               }}
             >
-              <View>
+              {/* Tapping the top of the tile opens the Workouts page (routines, steps, history) */}
+              <Pressable
+                onPress={() => onNavigate('Workouts')}
+                accessibilityRole="button"
+                accessibilityLabel="Open workouts: routines and history"
+                style={{ cursor: 'pointer' as any }}
+              >
                 {/* Header */}
                 <Row style={{ alignItems: 'center', gap: 8, minWidth: 0 }}>
                   <AnimatedWorkoutIcon active={displayWorkoutMins > 0 || safeBurned > 0} />
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Txt s={14} w="800" color="#5C362C">Workout</Txt>
+                    <Row style={{ alignItems: 'center', gap: 4 }}>
+                      <Txt s={14} w="800" color="#5C362C">Workout</Txt>
+                      <Icon name="arrow" size={12} color="#7C4A3D" />
+                    </Row>
+                    {/* Same "Goal" line as the other tiles; kcal burned is in the round badge below. */}
                     <Txt s={11} w="600" color="#7C4A3D" numberOfLines={1}>Goal 30 mins</Txt>
                   </View>
                 </Row>
@@ -1303,7 +1172,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                       <Txt s={11} color="#7C4A3D">mins</Txt>
                     </Txt>
                     <Txt s={11} color="#7C4A3D" w="600" style={{ marginTop: 2, lineHeight: 15 }} numberOfLines={2}>
-                      {workoutLabel || 'Afternoon strength'}
+                      {displayWorkoutMins > 0 ? workoutLabel || 'Workout' : 'No session yet'}
                     </Txt>
                   </View>
 
@@ -1352,7 +1221,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                     }}
                   />
                 </View>
-              </View>
+              </Pressable>
 
               {/* Action Buttons — matched to StepCounterCard */}
               <View style={{ gap: 6 }}>
@@ -1360,7 +1229,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                   <Pressable
                     onPress={async () => {
                       const mins = 15;
-                      const label = workoutLabel || 'Afternoon strength';
+                      const label = quickWorkoutLabel;
                       const kcal = estimateWorkoutCalories(mins, label, currentWeight);
                       await logWorkout(mins, kcal, label);
                     }}
@@ -1383,7 +1252,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                   <Pressable
                     onPress={async () => {
                       const mins = 30;
-                      const label = workoutLabel || 'Afternoon strength';
+                      const label = quickWorkoutLabel;
                       const kcal = estimateWorkoutCalories(mins, label, currentWeight);
                       await logWorkout(mins, kcal, label);
                     }}
@@ -1406,7 +1275,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
                 </Row>
 
                 <Pressable
-                  onPress={handleOpenWorkoutModal}
+                  onPress={() => onNavigate('Workouts · Log')}
                   style={{
                     width: '100%',
                     minHeight: 38,
@@ -1727,104 +1596,6 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
       )}
 
       {/* Quick Log Workout Modal */}
-      {showWorkoutModal && (
-        <ModalOverlay visible>
-          <View style={{ width: '100%', maxWidth: 400, backgroundColor: c.card, borderRadius: 24, padding: 22, gap: 12 }}>
-            <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-              <Txt s={18} w="800">Log Workout</Txt>
-              <Pressable onPress={() => setShowWorkoutModal(false)} accessibilityLabel="Close" style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', marginRight: -8 }}>
-                <Icon name="close" size={20} color={c.mute} />
-              </Pressable>
-            </Row>
-
-            <Row style={{ flexWrap: 'wrap', gap: 6 }}>
-              {QUICK_WORKOUT_TYPES.map((type) => {
-                const selected = workoutInputLabel === type;
-                return (
-                  <Pressable
-                    key={type}
-                    onPress={() => handleWorkoutLabelChange(type)}
-                    style={{
-                      paddingHorizontal: 10,
-                      paddingVertical: 6,
-                      borderRadius: 999,
-                      backgroundColor: selected ? c.yellow : '#F1F5F9',
-                    }}
-                  >
-                    <Txt s={11} w={selected ? '800' : '600'}>{type}</Txt>
-                  </Pressable>
-                );
-              })}
-            </Row>
-
-            <View style={{ gap: 6 }}>
-              <Txt s={12} color={c.mute}>Workout Type</Txt>
-              <TextInput
-                value={workoutInputLabel}
-                onChangeText={handleWorkoutLabelChange}
-                placeholder="e.g. Afternoon strength"
-                placeholderTextColor="#94A3B8"
-                style={{
-                  borderWidth: 1,
-                  borderColor: c.line,
-                  borderRadius: 12,
-                  padding: 10,
-                  fontSize: 14,
-                  color: '#1E293B',
-                }}
-              />
-            </View>
-
-            <Row style={{ gap: 10 }}>
-              <View style={{ flex: 1, gap: 6 }}>
-                <Txt s={12} color={c.mute}>Duration (mins)</Txt>
-                <TextInput
-                  value={workoutInputMins}
-                  onChangeText={handleWorkoutMinutesChange}
-                  inputMode="numeric"
-                  placeholder="e.g. 30"
-                  placeholderTextColor="#94A3B8"
-                  style={{
-                    borderWidth: 1,
-                    borderColor: c.line,
-                    borderRadius: 12,
-                    padding: 10,
-                    fontSize: 14,
-                    color: '#1E293B',
-                  }}
-                />
-              </View>
-
-              <View style={{ flex: 1, gap: 6 }}>
-                <Txt s={12} color={c.mute}>Calories Burned</Txt>
-                <TextInput
-                  value={workoutInputKcal}
-                  onChangeText={(val: string) => {
-                    setKcalManuallyEdited(true);
-                    setWorkoutInputKcal(val);
-                  }}
-                  inputMode="numeric"
-                  placeholder="e.g. 150"
-                  placeholderTextColor="#94A3B8"
-                  style={{
-                    borderWidth: 1,
-                    borderColor: c.line,
-                    borderRadius: 12,
-                    padding: 10,
-                    fontSize: 14,
-                    color: '#1E293B',
-                  }}
-                />
-              </View>
-            </Row>
-
-            <Btn bg={c.yellow} onPress={handleSaveWorkout} style={{ marginTop: 4 }}>
-              Save Workout
-            </Btn>
-          </View>
-        </ModalOverlay>
-      )}
-
       {/* Manual Add Meal Modal */}
       {showAddMealModal && (
         <ModalOverlay visible>

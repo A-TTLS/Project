@@ -777,3 +777,87 @@ where calories and macros are the TOTAL for everything described.`;
 
   return { valid: false, isUnavailable: true, reason: 'Could not reach the AI right now. Type the meal name and calories instead.' };
 }
+
+export interface AIDescribedWorkout {
+  valid: boolean;
+  reason?: string;
+  isUnavailable?: boolean;
+  /** Short workout name, e.g. "Futsal" or "Gym: legs". */
+  label?: string;
+  minutes?: number;
+  intensity?: 'Light' | 'Moderate' | 'Hard';
+  /** Energy cost (MET) of this workout at the effort described. Calories are worked out from it in the app. */
+  met?: number;
+}
+
+/**
+ * Reads a free-text workout ("1 hour futsal, played hard", "leg day, about 40 min")
+ * into a name, duration, intensity and MET. The app turns MET into calories with
+ * the user's own weight, so the maths stays the same as everywhere else.
+ */
+export async function describeWorkoutWithAI(description: string): Promise<AIDescribedWorkout> {
+  const text = (description || '').trim().slice(0, 300);
+  if (text.length < 3) {
+    return { valid: false, reason: 'Describe the workout, for example "1 hour futsal, quite intense".' };
+  }
+
+  const apiKey = import.meta.env.VITE_GEMINI_API_KEY?.trim();
+  if (!apiKey || apiKey === PLACEHOLDER_API_KEY) {
+    return { valid: false, isUnavailable: true, reason: 'AI is not set up here. Pick the type and minutes yourself.' };
+  }
+
+  const prompt = `You are a fitness coach. The user described a workout: "${text.replace(/"/g, '\\"')}"
+If it is not physical activity, return {"is_workout": false, "reason": "short reason"}.
+Otherwise return ONLY valid JSON:
+{"is_workout": true, "label": "short name under 30 characters, in English",
+ "minutes": number (use what they said; if no time is given, a typical session length),
+ "intensity": "Light" | "Moderate" | "Hard" (from words like easy, chill, intense, sweaty, pace or sets),
+ "met": number (Compendium of Physical Activities MET for this activity at that intensity)}`;
+
+  for (const model of MODELS) {
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 10_000);
+    try {
+      const response = await fetch(`${API_ROOT}/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.1, maxOutputTokens: 200, responseMimeType: 'application/json' },
+        }),
+      });
+      if (!response.ok) continue;
+      const payload = await response.json();
+      const raw = payload?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || '').join('') || '';
+      if (!raw.trim()) continue;
+
+      const parsed = JSON.parse(cleanJsonText(raw)) as {
+        is_workout?: boolean;
+        reason?: string | null;
+        label?: string;
+        minutes?: number;
+        intensity?: string;
+        met?: number;
+      };
+      if (parsed.is_workout === false) {
+        return { valid: false, reason: parsed.reason || 'That does not look like a workout.' };
+      }
+      if (parsed.is_workout === true) {
+        const intensity = (['Light', 'Moderate', 'Hard'] as const).find((i) => i === parsed.intensity) ?? 'Moderate';
+        return {
+          valid: true,
+          label: (parsed.label || text).trim().slice(0, 30),
+          minutes: Math.min(240, Math.max(5, Math.round(Number(parsed.minutes) || 30))),
+          intensity,
+          met: Math.min(16, Math.max(1.5, Number(parsed.met) || 4)),
+        };
+      }
+    } catch (err) {
+      console.warn(`[Vision] Describe workout failed on ${model}:`, err);
+    } finally {
+      window.clearTimeout(timeoutId);
+    }
+  }
+  return { valid: false, isUnavailable: true, reason: 'Could not reach the AI right now. Pick the type and minutes yourself.' };
+}
