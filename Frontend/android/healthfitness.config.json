@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "STEPS": "Read"
+  },
+  "disableBackgroundJobs": true,
+  "disableReadHealthDataHistory": true,
+  "privacyPolicyUrl": "https://docs.google.com/document/d/e/2PACX-1vRWbQJm_Gbxm4uuPFVME9-zRa_Wz2fq601D0j58lS3EO3USffHQx5hxmRBvSJIU0qzUIujIpmvyCNnN/pub"
+}

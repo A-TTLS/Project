@@ -23,6 +23,7 @@ import {
   c,
   ModalOverlay,
 } from '../ui';
+import { useAutoSteps } from '../hooks/useAutoSteps';
 import QuickRelog from '../components/QuickRelog';
 import { TargetsModal } from '../components/TargetsModal';
 import { useQuickRelog } from '../hooks/useQuickRelog';
@@ -399,6 +400,8 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
     preferences,
   } = useApp();
 
+  // Member 5 · Android app: keep today's steps in sync with Health Connect (no-op in browser/iPhone)
+  useAutoSteps(stepsCount, addSteps);
   // SCRUM-73: open the targets editor straight from the calorie card
   const [showTargetsModal, setShowTargetsModal] = useState(false);
 
