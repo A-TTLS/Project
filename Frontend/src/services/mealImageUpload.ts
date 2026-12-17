@@ -1,134 +1,144 @@
-/**
- * mealImageUpload.ts
- * ------------------
- * Reusable hook + helper for uploading meal photos to Supabase Storage
- * bucket: "meal_photos"  (or "meal-photos" as fallback)
- *
- * Usage in any component:
- *   const { pickAndUpload, imageUrl, isUploading, uploadError, reset } = useMealImageUpload();
- */
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { supabase } from './supabaseClient';
 
-import { useState, useRef } from 'react';
-import { supabase, isSupabaseConfigured } from './supabaseClient';
+const MEAL_PHOTO_BUCKET = 'meal_photos';
 
-// ─── Types ───────────────────────────────────────────────────────────────────
-
-export interface UploadResult {
-  publicUrl: string;
-  path: string;
-}
-
-// ─── Core upload function (can be called standalone) ─────────────────────────
-
-export async function uploadMealImage(file: File | Blob, userId?: string): Promise<UploadResult> {
-  if (!isSupabaseConfigured) {
-    throw new Error('Supabase is not configured. Check your .env file.');
+function getExtensionFromFile(file: File): string {
+  const namePart = file.name.split('.').pop()?.toLowerCase();
+  if (namePart && /^[a-z0-9]+$/.test(namePart)) {
+    return namePart === 'jpeg' ? 'jpg' : namePart;
   }
 
-  // Determine user folder prefix & unique filename: ${userId}/${Date.now()}.jpg
-  const userPrefix = userId || (await supabase.auth.getUser()).data.user?.id || 'guest';
-  const timestamp = Date.now();
-  const filePath = `${userPrefix}/${timestamp}.jpg`;
+  const mimeMap: Record<string, string> = {
+    'image/jpeg': 'jpg',
+    'image/jpg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+    'image/gif': 'gif',
+    'image/heic': 'heic',
+    'image/heif': 'heif',
+  };
 
-  // 1. Try uploading to "meal_photos" bucket
-  let bucketName = 'meal_photos';
-  let { data, error } = await supabase.storage
-    .from(bucketName)
+  return mimeMap[file.type.toLowerCase()] || 'jpg';
+}
+
+export async function uploadMealImage(
+  file: File,
+  userId?: string
+): Promise<{ publicUrl: string; path: string }> {
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  const resolvedUserId = userId || user?.id;
+
+  if (authError || !resolvedUserId) {
+    throw new Error('You must be signed in to upload a meal photo.');
+  }
+
+  const ext = getExtensionFromFile(file);
+  const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const filePath = `${resolvedUserId}/${uniqueSuffix}.${ext}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from(MEAL_PHOTO_BUCKET)
     .upload(filePath, file, {
       cacheControl: '3600',
-      upsert: true,
-      contentType: file.type || 'image/jpeg',
+      contentType: file.type || `image/${ext === 'jpg' ? 'jpeg' : ext}`,
+      upsert: false,
     });
 
-  // Fallback to "meal-photos" if "meal_photos" doesn't exist
-  if (error && (error.message.includes('not found') || (error as any).statusCode === 404)) {
-    bucketName = 'meal-photos';
-    const retry = await supabase.storage
-      .from(bucketName)
-      .upload(filePath, file, {
-        cacheControl: '3600',
-        upsert: true,
-        contentType: file.type || 'image/jpeg',
-      });
-    data = retry.data;
-    error = retry.error;
+  if (uploadError) {
+    throw new Error(`Upload failed: ${uploadError.message}`);
   }
 
-  if (error) {
-    throw new Error(`Upload failed: ${error.message}`);
+  const { data } = supabase.storage
+    .from(MEAL_PHOTO_BUCKET)
+    .getPublicUrl(filePath);
+
+  if (!data?.publicUrl) {
+    throw new Error('Failed to retrieve public URL for uploaded meal photo.');
   }
 
-  // 2. Get the permanent public URL
-  const { data: urlData } = supabase.storage
-    .from(bucketName)
-    .getPublicUrl(data!.path);
-
-  if (!urlData?.publicUrl) {
-    throw new Error('Could not retrieve public URL after upload.');
-  }
-
-  return { publicUrl: urlData.publicUrl, path: data!.path };
+  return {
+    publicUrl: data.publicUrl,
+    path: filePath,
+  };
 }
-
-// ─── React hook ──────────────────────────────────────────────────────────────
 
 export function useMealImageUpload() {
   const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [imagePath, setImagePath] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
-  // Hidden <input type="file"> reference — triggered programmatically
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const callbackRef = useRef<((url: string, path: string) => void) | null>(null);
 
-  /**
-   * Open the native file / camera picker, then upload on selection.
-   * Pass onUploaded callback to receive the public URL immediately.
-   */
-  const pickAndUpload = (onUploaded?: (url: string, file?: File) => void) => {
-    // Create a hidden input if it doesn't exist yet
-    if (!fileInputRef.current) {
-      const input = document.createElement('input');
-      input.type = 'file';
+  useEffect(() => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.style.display = 'none';
 
-      // Mobile: show camera AND gallery option
-      input.accept = 'image/*';
-      input.capture = 'environment'; // 'environment' = rear camera
+    const handleChange = async (event: Event) => {
+      const target = event.target as HTMLInputElement;
+      const selectedFile = target.files?.[0];
+      target.value = '';
 
-      input.style.display = 'none';
-      document.body.appendChild(input);
-      fileInputRef.current = input;
-    }
-
-    const input = fileInputRef.current;
-    input.value = '';
-
-    input.onchange = async (e) => {
-      const file = (e.target as HTMLInputElement).files?.[0];
-      if (!file) return;
+      if (!selectedFile) return;
 
       setIsUploading(true);
       setUploadError(null);
-      setImageUrl(null);
 
       try {
-        const { publicUrl } = await uploadMealImage(file);
-        setImageUrl(publicUrl);
-        onUploaded?.(publicUrl, file);
+        const result = await uploadMealImage(selectedFile);
+        setImageUrl(result.publicUrl);
+        setImagePath(result.path);
+        callbackRef.current?.(result.publicUrl, result.path);
       } catch (err: any) {
-        setUploadError(err.message ?? 'Upload failed.');
+        setUploadError(err?.message ?? 'Image upload failed.');
       } finally {
         setIsUploading(false);
       }
     };
 
-    input.click();
-  };
+    input.addEventListener('change', handleChange);
+    document.body.appendChild(input);
+    fileInputRef.current = input;
 
-  const reset = () => {
+    return () => {
+      input.removeEventListener('change', handleChange);
+      if (input.parentNode) {
+        input.parentNode.removeChild(input);
+      }
+      fileInputRef.current = null;
+    };
+  }, []);
+
+  const pickAndUpload = useCallback(
+    (onUploaded?: (url: string, path: string) => void) => {
+      setUploadError(null);
+      callbackRef.current = onUploaded ?? null;
+      fileInputRef.current?.click();
+    },
+    []
+  );
+
+  const resetUpload = useCallback(() => {
     setImageUrl(null);
+    setImagePath(null);
     setUploadError(null);
-    setIsUploading(false);
-  };
+  }, []);
 
-  return { pickAndUpload, imageUrl, isUploading, uploadError, reset, uploadImage: uploadMealImage };
+  return {
+    pickAndUpload,
+    uploadMealImage,
+    imageUrl,
+    imagePath,
+    isUploading,
+    uploadError,
+    resetUpload,
+  };
 }
