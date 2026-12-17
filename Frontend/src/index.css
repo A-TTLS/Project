@@ -461,10 +461,231 @@ button:not(:disabled):active {
   .cs-sun-rays {
     animation: none !important;
   }
+  .scan-blob,
+  .scan-enter,
+  .scan-border-spin,
+  .scan-line-sweep,
+  .scan-corner-breathe,
+  .scan-shutter-glow,
+  .scan-shutter-ripple,
+  .scan-shimmer,
+  .scan-confetti,
+  .scan-spark-burst,
+  .scan-sparkle-spin,
+  .scan-chip-pulse,
+  .scan-chip-pop,
+  .scan-dots-pulse,
+  .scan-hint-fade,
+  .scan-flash-overlay {
+    animation: none !important;
+    transition: none !important;
+  }
   [tabindex="0"],
   button {
     transition: none;
   }
+}
+
+/* ─── Scanner Screen Design System Tokens & 60fps GPU Animations ─── */
+:root {
+  --scan-bg-top: #F5F3EE;
+  --scan-bg-bottom: #FFF8E1;
+  --scan-yellow-start: #FFE98A;
+  --scan-yellow-end: #FFD84D;
+  --scan-navy: #1B2340;
+  --scan-muted: #6B7280;
+  --scan-protein-start: #E8FBEF;
+  --scan-protein-end: #C9F2D9;
+  --scan-protein-ink: #15803D;
+  --scan-carbs-start: #FFF3C4;
+  --scan-carbs-end: #FFD84D;
+  --scan-carbs-ink: #A16207;
+  --scan-fats-start: #FDE1D8;
+  --scan-fats-end: #FFB4A2;
+  --scan-fats-ink: #B42318;
+  --scan-info-start: #E6F6FF;
+  --scan-info-end: #BDE6FF;
+  --scan-info-ink: #0E6B9A;
+  --scan-magic-start: #F7EEFF;
+  --scan-magic-end: #E3CCFF;
+  --scan-magic-ink: #6B21A8;
+  --scan-glass-bg: rgba(255, 255, 255, 0.65);
+  --scan-glass-border: rgba(255, 255, 255, 0.85);
+  --scan-yellow-shadow: 0 8px 24px rgba(255, 216, 77, 0.35);
+}
+
+/* Staggered spring entrance */
+@keyframes scan-enter {
+  0%   { opacity: 0; transform: translateY(14px) scale(0.98); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.scan-enter {
+  animation: scan-enter 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Slow drifting pastel ambient blobs (20s loop, GPU transform only) */
+@keyframes scan-blob-drift-a {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  33%      { transform: translate3d(18px, 14px, 0) scale(1.06); }
+  66%      { transform: translate3d(-12px, 22px, 0) scale(0.96); }
+}
+@keyframes scan-blob-drift-b {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  33%      { transform: translate3d(-20px, -14px, 0) scale(1.05); }
+  66%      { transform: translate3d(14px, -18px, 0) scale(0.95); }
+}
+@keyframes scan-blob-drift-c {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50%      { transform: translate3d(16px, -16px, 0) scale(1.08); }
+}
+.scan-blob-a { animation: scan-blob-drift-a 20s ease-in-out infinite; }
+.scan-blob-b { animation: scan-blob-drift-b 22s ease-in-out infinite; }
+.scan-blob-c { animation: scan-blob-drift-c 19s ease-in-out infinite; }
+
+/* Slowly rotating pastel viewport gradient border (yellow -> mint -> lavender) */
+@keyframes scan-border-spin {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to   { transform: translate(-50%, -50%) rotate(360deg); }
+}
+.scan-border-spin {
+  animation: scan-border-spin 10s linear infinite;
+}
+
+/* Plate frame gentle breathing (scale 1 -> 1.03, 2s loop) */
+@keyframes scan-corner-breathe {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.03); }
+}
+.scan-corner-breathe {
+  animation: scan-corner-breathe 2s ease-in-out infinite;
+}
+
+/* Scanning laser line sweeping up and down every 2.5s */
+@keyframes scan-line-sweep {
+  0%, 100% { transform: translateY(0%); opacity: 0.72; }
+  50%      { transform: translateY(100%); opacity: 1; }
+}
+.scan-line-sweep {
+  animation: scan-line-sweep 2.5s ease-in-out infinite;
+}
+
+/* Shutter idle pulsing yellow glow ring (scale 1 -> 1.15) */
+@keyframes scan-shutter-glow {
+  0%   { transform: scale(1); opacity: 0.6; }
+  70%  { transform: scale(1.16); opacity: 0; }
+  100% { transform: scale(1.16); opacity: 0; }
+}
+.scan-shutter-glow {
+  animation: scan-shutter-glow 2s ease-out infinite;
+}
+
+/* Shutter press ripple expanding outward */
+@keyframes scan-shutter-ripple {
+  0%   { transform: scale(0.95); opacity: 0.85; }
+  100% { transform: scale(1.55); opacity: 0; }
+}
+.scan-shutter-ripple {
+  animation: scan-shutter-ripple 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Quick 100ms white camera flash */
+@keyframes scan-flash-overlay {
+  0%   { opacity: 0.92; }
+  100% { opacity: 0; }
+}
+.scan-flash-overlay {
+  animation: scan-flash-overlay 0.14s ease-out forwards;
+}
+
+/* Frozen photo shimmer overlay while analysing */
+@keyframes scan-shimmer {
+  0%   { transform: translateX(-120%) skewX(-18deg); }
+  100% { transform: translateX(220%) skewX(-18deg); }
+}
+.scan-shimmer {
+  animation: scan-shimmer 1.8s ease-in-out infinite;
+}
+
+/* Floating confetti dots while analysing */
+@keyframes scan-confetti-float {
+  0%   { transform: translate3d(0, 12px, 0) scale(0.75); opacity: 0; }
+  25%  { opacity: 0.95; }
+  75%  { opacity: 0.85; }
+  100% { transform: translate3d(0, -34px, 0) scale(1.1); opacity: 0; }
+}
+.scan-confetti {
+  animation: scan-confetti-float 2.6s ease-in-out infinite;
+}
+
+/* Flash button spark burst when toggled ON */
+@keyframes scan-spark-burst {
+  0%   { transform: scale(0.4); opacity: 1; }
+  100% { transform: scale(1.55); opacity: 0; }
+}
+.scan-spark-burst {
+  animation: scan-spark-burst 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Header sparkle rotation */
+@keyframes scan-sparkle-spin {
+  0%   { transform: rotate(0deg) scale(1); }
+  50%  { transform: rotate(180deg) scale(1.12); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+.scan-sparkle-spin {
+  animation: scan-sparkle-spin 2.2s linear infinite;
+}
+
+/* Nutrient chips soft pulse while waiting & spring pop on result */
+@keyframes scan-chip-pulse {
+  0%, 100% { transform: scale(1); opacity: 0.92; }
+  50%      { transform: scale(1.03); opacity: 1; }
+}
+.scan-chip-pulse {
+  animation: scan-chip-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes scan-chip-pop {
+  0%   { transform: scale(0.78) translateY(6px); opacity: 0.3; }
+  65%  { transform: scale(1.09) translateY(-2px); opacity: 1; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+.scan-chip-pop {
+  animation: scan-chip-pop 0.44s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Animated analysing dots */
+@keyframes scan-dots-pulse {
+  0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+  40%           { opacity: 1; transform: translateY(-2px); }
+}
+.scan-dots-pulse {
+  display: inline-block;
+  animation: scan-dots-pulse 1.2s ease-in-out infinite;
+}
+
+/* Hint chip cross-fade */
+@keyframes scan-hint-fade {
+  0%   { opacity: 0; transform: translateY(4px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.scan-hint-fade {
+  animation: scan-hint-fade 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Focus gradient text */
+.scan-focus-gradient {
+  background: linear-gradient(90deg, #EAB308 0%, #F97316 55%, #E11D48 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Glass pill helper */
+.scan-glass {
+  background: var(--scan-glass-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 }
 
 /* With viewport-fit=cover the page reaches under the notch; keep content clear of it. */
