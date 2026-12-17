@@ -82,16 +82,52 @@ ON CONFLICT (name) DO UPDATE SET
   serving_size = EXCLUDED.serving_size;
 
 -- ============================================================================
--- 2. EXPANDED VOUCHERS CATALOG
+-- 2. EXPANDED VOUCHERS CATALOG (Fat-Loss-Friendly Partner Brands)
 -- ============================================================================
+-- Remove old generic placeholder vouchers and Tealive upsize voucher
+DELETE FROM public.vouchers
+WHERE brand IN ('Campus Cafe', 'Healthy Bowls', 'Green Grocer')
+   OR (brand = 'Tealive' AND (title ILIKE '%Free Upsize%' OR title ILIKE '%Unsweetened Tea%'));
+
+-- Update existing Subway voucher if present
+UPDATE public.vouchers
+SET title = 'RM4 Off Any 6-Inch Sub Set (Chicken Teriyaki, Tuna, Roasted Chicken, Turkey Breast, Egg Mayo & Veggie Delite)',
+    discount_label = 'RM4 Off',
+    points_cost = 250,
+    terms = 'Valid on any 6-inch Sub Set: Chicken Teriyaki, Tuna, Roasted Chicken, Turkey Breast, Egg Mayo, or Veggie Delite.'
+WHERE brand = 'Subway';
+
 INSERT INTO public.vouchers (brand, title, discount_label, points_cost, terms, color_hex, is_active)
 VALUES
-  ('Salad Atelier', 'RM5 Off Salad Atelier', 'RM5 Off', 500, 'Valid at all campus and mall outlets. Min spend RM15.', '#DDF0D3', true),
-  ('Boost Juice', '15% Off Boost Juice', '15% Off', 650, 'Valid for all Original sized smoothies and crushes.', '#D8EDF8', true),
-  ('Tealive', 'Tealive Free Upsize', 'Free Upsize', 300, 'Upgrade from Regular to Large on any signature milk tea.', '#FFEFA0', true),
-  ('Subway', 'Subway 20% Off 6-inch Healthy Meal', '20% Off', 800, 'Valid with purchase of any 6-inch sub and 1 bottle water.', '#DDF0D3', true),
-  ('FamilyMart', 'RM3 Off FamilyMart Oden Bowl', 'RM3 Off', 450, 'Valid for any Oden bowl with minimum 4 skewers.', '#FDE2D2', true),
-  ('Zus Coffee', 'RM2 Off Zus Clean Brew', 'RM2 Off', 350, 'Valid for Americano, Cold Brew, or Cham Espresso.', '#E0E7FF', true)
+  -- Coffee
+  ('Starbucks', 'RM5 Off Americano / Cold Brew', 'RM5 Off', 300, 'Valid for Tall or Grande Americano and Cold Brew.', '#E0F2FE', true),
+  ('The Coffee Bean & Tea Leaf', 'RM4 Off Unsweetened Brewed Coffee / Tea', 'RM4 Off', 250, 'Valid for brewed coffee or unsweetened tea.', '#E0E7FF', true),
+  ('ZUS Coffee', 'RM2 Off ZUS Clean Brew (Americano / Cold Brew)', 'RM2 Off', 200, 'Valid for Americano, Cold Brew, or Cham Espresso.', '#E0E7FF', true),
+  -- Drinks
+  ('Boost Juice', '15% Off Boost Juice Low-Sugar Smoothie', '15% Off', 400, 'Valid for Original sized low-sugar smoothies and crushes.', '#D8EDF8', true),
+  ('CHAGEE', 'RM3 Off Fresh Milk Tea (Zero Sugar / Less Sweet)', 'RM3 Off', 250, 'Valid for zero-sugar or less-sweet tea selections.', '#FFEFA0', true),
+  -- Salad & Bowls
+  ('Salad Atelier', 'RM5 Off Salad Atelier Nourish Bowl', 'RM5 Off', 350, 'Valid at all outlets. Min spend RM15.', '#DDF0D3', true),
+  ('The Fish Bowl', 'RM5 Off Custom Poke Bowl', 'RM5 Off', 350, 'Valid on any regular or large poke bowl.', '#DDF0D3', true),
+  ('La Juiceria Superfoods', 'RM6 Off Cold-Pressed Juice & Superfood Bowl', 'RM6 Off', 400, 'Valid on superfood bowls and cold-pressed juices.', '#DDF0D3', true),
+  ('Subway', 'RM4 Off Any 6-Inch Sub Set (Chicken Teriyaki, Tuna, Roasted Chicken, Turkey Breast, Egg Mayo & Veggie Delite)', 'RM4 Off', 250, 'Valid on any 6-inch Sub Set: Chicken Teriyaki, Tuna, Roasted Chicken, Turkey Breast, Egg Mayo, or Veggie Delite.', '#DDF0D3', true),
+  ('GrabFood', 'RM5 Off Healthy Meals Delivery', 'RM5 Off', 350, 'Valid on curated healthy & low-calorie restaurants.', '#DDF0D3', true),
+  -- Quick Meals
+  ('FamilyMart', 'RM3 Off Steamed Chicken Breast / Salmon Onigiri', 'RM3 Off', 200, 'Valid for steamed chicken breast or salmon onigiri.', '#FDE2D2', true),
+  ('CU Mart', 'RM3 Off Grilled Chicken Salad / Protein Bento', 'RM3 Off', 200, 'Valid for grilled chicken salad or protein bento.', '#FDE2D2', true),
+  -- Bread
+  ('Tedboy Bakery', 'RM4 Off Wholemeal Artisan Loaf', 'RM4 Off', 250, 'Valid on wholemeal or seeded loaves.', '#FEF3C7', true),
+  ('Lavender Bakery', 'RM4 Off Multigrain & High-Fiber Bread', 'RM4 Off', 250, 'Valid on multigrain and wholemeal bread items.', '#FEF3C7', true),
+  ('Verbena', 'RM4 Off Wholemeal & Multi-Grain Bread', 'RM4 Off', 250, 'Valid on wholemeal and multi-grain loaves.', '#FEF3C7', true),
+  ('Verrona', 'RM4 Off Low-Sugar European / Sourdough Bread', 'RM4 Off', 250, 'Valid on low-sugar European and sourdough bread.', '#FEF3C7', true),
+  -- Nuts & Snacks
+  ('Signature Market', 'RM5 Off Roasted Pistachios, Walnuts & Mixed Nuts', 'RM5 Off', 300, 'Valid on roasted unsalted nut packs.', '#FCE7F3', true),
+  ('Signature Market', 'RM4 Off Low-GI Granola & Trail Mix', 'RM4 Off', 250, 'Valid on low-GI granola and trail mix packs.', '#FCE7F3', true),
+  ('llaollao', 'RM4 Off Natural Frozen Yogurt with Fresh Fruits', 'RM4 Off', 250, 'Valid on Petitllao or Small tub with fresh fruit toppings.', '#FCE7F3', true),
+  -- Fruits & Groceries
+  ('Jaya Grocer', 'RM10 Off Fresh Fruits, Produce & Lean Protein', 'RM10 Off', 600, 'Valid on fresh fruits, vegetables, and lean protein. Min spend RM50.', '#DCFCE7', true),
+  ('Village Grocer', 'RM8 Off Fresh Fruits, Organic Greens & Healthy Groceries', 'RM8 Off', 500, 'Valid on fresh fruits, organic greens, and healthy groceries.', '#DCFCE7', true),
+  ('MBG Fruit Shop', 'RM5 Off Fresh Cut Fruits & Berry Pack', 'RM5 Off', 300, 'Valid on fresh cut fruit boxes and berry packs.', '#DCFCE7', true)
 ON CONFLICT DO NOTHING;
 
 -- ============================================================================

@@ -1,12 +1,12 @@
 import React, { useState, type ReactNode } from 'react';
-import { View, TextInput } from 'react-native-web';
+import { View, TextInput, Pressable } from 'react-native-web';
 import { useApp, type SocialPost } from '../context/AppContext';
 import { useSocial } from '../hooks/useSocial';
 import type { FeedFilter, FeedTab, Visibility } from '../services/socialService';
 import FeedPostCard, { getFoodTags } from './FeedPostCard';
 import { stripTranslatedChinese } from '../utils/textSanitizer';
 import { ExportCardModal } from './ExportCardModal';
-import { Title, Row, Txt, Ring, Post, IconBox, Pill, Card, Btn, c } from '../ui';
+import { Title, Row, Txt, Ring, Post, IconBox, Pill, Card, Btn, Icon, c } from '../ui';
 
 // Member 5 · Social → Following and Discover tabs (SCRUM-61).
 // Signed in: real posts from Supabase. Signed out: the original demo feed.
@@ -215,24 +215,90 @@ function ShareCard({
 
   if (!open) {
     return (
-      <Card bg={c.yellow} style={{ marginBottom: 16 }}>
-        <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-          <View style={{ flex: 1, marginRight: 8 }}>
-            <Txt w="800">Share today's progress</Txt>
-            <Txt s={11} color={c.mute}>Let your squad cheer you on or export to other apps.</Txt>
-          </View>
-          <Row style={{ gap: 6 }}>
-            <Pill bg={c.card} icon="share" onPress={onExportExternal}>Export to apps</Pill>
-            <Pill bg={c.card} onPress={() => setOpen(true)}>Share card</Pill>
+      <Card
+        bg={c.yellow}
+        style={{
+          width: '94%',
+          alignSelf: 'center',
+          marginBottom: 16,
+          paddingVertical: 14,
+          paddingHorizontal: 16,
+        }}
+      >
+        <Row style={{ justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+          <Row style={{ alignItems: 'center', gap: 8, flexShrink: 0 }}>
+            <View
+              style={{
+                width: 30,
+                height: 30,
+                borderRadius: 10,
+                backgroundColor: '#DDF0D3',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Icon name="share" size={15} color="#166534" />
+            </View>
+            <Txt s={14} w="800">Share Today's Progress</Txt>
           </Row>
+          <Txt
+            s={11}
+            color={c.mute}
+            style={{ flex: 1, textAlign: 'right' }}
+            numberOfLines={2}
+          >
+            Let your squad cheer you on
+          </Txt>
+        </Row>
+
+        <Row style={{ gap: 10, marginTop: 14 }}>
+          <Pressable
+            onPress={onExportExternal}
+            style={({ pressed }: { pressed: boolean }) => ({
+              flex: 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              backgroundColor: c.card,
+              paddingVertical: 9,
+              paddingHorizontal: 12,
+              borderRadius: 999,
+              opacity: pressed ? 0.78 : 1,
+              cursor: 'pointer' as any,
+            })}
+          >
+            <Icon name="share" size={14} color={c.ink} />
+            <Txt s={12} w="700" color={c.ink}>Export</Txt>
+          </Pressable>
+
+          <Pressable
+            onPress={() => setOpen(true)}
+            style={({ pressed }: { pressed: boolean }) => ({
+              flex: 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              backgroundColor: c.card,
+              paddingVertical: 9,
+              paddingHorizontal: 12,
+              borderRadius: 999,
+              opacity: pressed ? 0.78 : 1,
+              cursor: 'pointer' as any,
+            })}
+          >
+            <Txt s={12} w="700" color={c.ink}>Share</Txt>
+            <Icon name="arrow" size={14} color={c.ink} />
+          </Pressable>
         </Row>
       </Card>
     );
   }
 
   return (
-    <Card bg={c.yellow} style={{ marginBottom: 16 }}>
-      <Txt w="800" style={{ marginBottom: 8 }}>Share today's progress</Txt>
+    <Card bg={c.yellow} style={{ width: '94%', alignSelf: 'center', marginBottom: 16 }}>
+      <Txt w="800" style={{ marginBottom: 8 }}>Share Today's Progress</Txt>
       <TextInput
         value={caption}
         onChangeText={setCaption}
