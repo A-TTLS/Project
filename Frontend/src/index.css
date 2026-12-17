@@ -18,6 +18,7 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow-x: hidden;
+    overscroll-behavior-y: none;
     max-width: 100vw;
   }
 
@@ -461,10 +462,467 @@ button:not(:disabled):active {
   .cs-sun-rays {
     animation: none !important;
   }
+  .scan-blob,
+  .scan-enter,
+  .scan-border-spin,
+  .scan-line-sweep,
+  .scan-corner-breathe,
+  .scan-shutter-glow,
+  .scan-shutter-ripple,
+  .scan-shimmer,
+  .scan-confetti,
+  .scan-spark-burst,
+  .scan-sparkle-spin,
+  .scan-dots-pulse,
+  .scan-hint-fade,
+  .scan-flash-overlay,
+  .scan-sheet-enter,
+  .scan-tag-pop,
+  .scan-btn-shimmer,
+  .scan-nofood-shake,
+  .scan-wobble,
+  .result-check-pop,
+  .result-points-fly,
+  .result-seg-pop,
+  .result-tooltip-pop,
+  .meal-card-enter,
+  .meal-star-pop,
+  .meal-star-sparkle,
+  .meal-sheet-backdrop,
+  .meal-sheet-panel,
+  .result-slide-pill,
+  .result-macro-bar-fill,
+  .result-toggle-knob,
+  .result-photo-hint,
+  .result-photo-arrow {
+    animation: none !important;
+    transition: none !important;
+  }
   [tabindex="0"],
   button {
     transition: none;
   }
+}
+
+/* ─── Scanner Screen Design System Tokens & 60fps GPU Animations ─── */
+:root {
+  --scan-bg-top: #F5F3EE;
+  --scan-bg-bottom: #FFF8E1;
+  --scan-yellow-start: #FFE98A;
+  --scan-yellow-end: #FFD84D;
+  --scan-navy: #1B2340;
+  --scan-muted: #6B7280;
+  --scan-protein-start: #E8FBEF;
+  --scan-protein-end: #C9F2D9;
+  --scan-protein-ink: #15803D;
+  --scan-carbs-start: #FFF3C4;
+  --scan-carbs-end: #FFD84D;
+  --scan-carbs-ink: #A16207;
+  --scan-fats-start: #FDE1D8;
+  --scan-fats-end: #FFB4A2;
+  --scan-fats-ink: #B42318;
+  --scan-info-start: #E6F6FF;
+  --scan-info-end: #BDE6FF;
+  --scan-info-ink: #0E6B9A;
+  --scan-magic-start: #F7EEFF;
+  --scan-magic-end: #E3CCFF;
+  --scan-magic-ink: #6B21A8;
+  --scan-glass-bg: rgba(255, 255, 255, 0.65);
+  --scan-glass-border: rgba(255, 255, 255, 0.85);
+  --scan-yellow-shadow: 0 8px 24px rgba(255, 216, 77, 0.35);
+}
+
+/* Staggered spring entrance */
+@keyframes scan-enter {
+  0%   { opacity: 0; transform: translateY(14px) scale(0.98); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.scan-enter {
+  animation: scan-enter 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Slow drifting pastel ambient blobs (20s loop, GPU transform only) */
+@keyframes scan-blob-drift-a {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  33%      { transform: translate3d(18px, 14px, 0) scale(1.06); }
+  66%      { transform: translate3d(-12px, 22px, 0) scale(0.96); }
+}
+@keyframes scan-blob-drift-b {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  33%      { transform: translate3d(-20px, -14px, 0) scale(1.05); }
+  66%      { transform: translate3d(14px, -18px, 0) scale(0.95); }
+}
+@keyframes scan-blob-drift-c {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50%      { transform: translate3d(16px, -16px, 0) scale(1.08); }
+}
+.scan-blob-a { animation: scan-blob-drift-a 20s ease-in-out infinite; }
+.scan-blob-b { animation: scan-blob-drift-b 22s ease-in-out infinite; }
+.scan-blob-c { animation: scan-blob-drift-c 19s ease-in-out infinite; }
+
+/* Slowly rotating pastel viewport gradient border (yellow -> mint -> lavender) */
+@keyframes scan-border-spin {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to   { transform: translate(-50%, -50%) rotate(360deg); }
+}
+.scan-border-spin {
+  animation: scan-border-spin 10s linear infinite;
+}
+
+/* Plate frame gentle breathing (scale 1 -> 1.03, 2s loop) */
+@keyframes scan-corner-breathe {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.03); }
+}
+.scan-corner-breathe {
+  animation: scan-corner-breathe 2s ease-in-out infinite;
+}
+
+/* Scanning laser line sweeping up and down every 2.5s */
+@keyframes scan-line-sweep {
+  0%, 100% { transform: translateY(0%); opacity: 0.72; }
+  50%      { transform: translateY(100%); opacity: 1; }
+}
+.scan-line-sweep {
+  animation: scan-line-sweep 2.5s ease-in-out infinite;
+}
+
+/* Shutter idle pulsing yellow glow ring (scale 1 -> 1.15) */
+@keyframes scan-shutter-glow {
+  0%   { transform: scale(1); opacity: 0.6; }
+  70%  { transform: scale(1.16); opacity: 0; }
+  100% { transform: scale(1.16); opacity: 0; }
+}
+.scan-shutter-glow {
+  animation: scan-shutter-glow 2s ease-out infinite;
+}
+
+/* Shutter press ripple expanding outward */
+@keyframes scan-shutter-ripple {
+  0%   { transform: scale(0.95); opacity: 0.85; }
+  100% { transform: scale(1.55); opacity: 0; }
+}
+.scan-shutter-ripple {
+  animation: scan-shutter-ripple 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Quick 100ms white camera flash */
+@keyframes scan-flash-overlay {
+  0%   { opacity: 0.92; }
+  100% { opacity: 0; }
+}
+.scan-flash-overlay {
+  animation: scan-flash-overlay 0.14s ease-out forwards;
+}
+
+/* Frozen photo shimmer overlay while analysing */
+@keyframes scan-shimmer {
+  0%   { transform: translateX(-120%) skewX(-18deg); }
+  100% { transform: translateX(220%) skewX(-18deg); }
+}
+.scan-shimmer {
+  animation: scan-shimmer 1.8s ease-in-out infinite;
+}
+
+/* Floating confetti dots while analysing */
+@keyframes scan-confetti-float {
+  0%   { transform: translate3d(0, 12px, 0) scale(0.75); opacity: 0; }
+  25%  { opacity: 0.95; }
+  75%  { opacity: 0.85; }
+  100% { transform: translate3d(0, -34px, 0) scale(1.1); opacity: 0; }
+}
+.scan-confetti {
+  animation: scan-confetti-float 2.6s ease-in-out infinite;
+}
+
+/* Flash button spark burst when toggled ON */
+@keyframes scan-spark-burst {
+  0%   { transform: scale(0.4); opacity: 1; }
+  100% { transform: scale(1.55); opacity: 0; }
+}
+.scan-spark-burst {
+  animation: scan-spark-burst 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Header sparkle rotation */
+@keyframes scan-sparkle-spin {
+  0%   { transform: rotate(0deg) scale(1); }
+  50%  { transform: rotate(180deg) scale(1.12); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+.scan-sparkle-spin {
+  animation: scan-sparkle-spin 2.2s linear infinite;
+}
+
+/* Bottom sheet spring slide-up entrance */
+@keyframes scan-sheet-enter {
+  0%   { opacity: 0; transform: translateY(28px); }
+  70%  { opacity: 1; transform: translateY(-3px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.scan-sheet-enter {
+  animation: scan-sheet-enter 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Selected portion/cooking chip pop animation */
+@keyframes scan-tag-pop {
+  0%   { transform: scale(0.9); }
+  60%  { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+.scan-tag-pop {
+  animation: scan-tag-pop 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Primary yellow button light shimmer every 3s */
+@keyframes scan-btn-shimmer {
+  0%, 62% { transform: translateX(-140%) skewX(-18deg); opacity: 0; }
+  70%     { opacity: 0.7; }
+  94%     { transform: translateX(260%) skewX(-18deg); opacity: 0.7; }
+  100%    { transform: translateX(260%) skewX(-18deg); opacity: 0; }
+}
+.scan-btn-shimmer {
+  animation: scan-btn-shimmer 3s ease-in-out infinite;
+}
+
+/* No-food photo single quick shake */
+@keyframes scan-nofood-shake {
+  0%, 100% { transform: translateX(0); }
+  20%      { transform: translateX(-7px) rotate(-1deg); }
+  45%      { transform: translateX(6px) rotate(1deg); }
+  70%      { transform: translateX(-4px) rotate(-0.5deg); }
+  88%      { transform: translateX(2px); }
+}
+.scan-nofood-shake {
+  animation: scan-nofood-shake 0.52s cubic-bezier(0.36, 0.07, 0.19, 0.97) 0.12s both;
+}
+
+/* Gentle looping wobble for plate-with-magnifier icon */
+@keyframes scan-wobble {
+  0%, 100% { transform: rotate(-5deg) scale(1); }
+  50%      { transform: rotate(6deg) scale(1.04); }
+}
+.scan-wobble {
+  transform-origin: center;
+  animation: scan-wobble 2.4s ease-in-out infinite;
+}
+
+/* Review screen detail input with yellow glow on focus */
+.scan-detail-input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 48px;
+  padding: 0 16px;
+  border-radius: 20px;
+  border: 1.5px solid rgba(27, 35, 64, 0.12);
+  background-color: var(--scan-bg-top);
+  color: var(--scan-navy);
+  font-size: 15px;
+  outline: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.scan-detail-input:focus {
+  border-color: var(--scan-yellow-end);
+  box-shadow: 0 0 0 3px rgba(255, 216, 77, 0.35);
+}
+
+/* Animated analysing dots */
+@keyframes scan-dots-pulse {
+  0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+  40%           { opacity: 1; transform: translateY(-2px); }
+}
+.scan-dots-pulse {
+  display: inline-block;
+  animation: scan-dots-pulse 1.2s ease-in-out infinite;
+}
+
+/* Hint chip cross-fade */
+@keyframes scan-hint-fade {
+  0%   { opacity: 0; transform: translateY(4px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.scan-hint-fade {
+  animation: scan-hint-fade 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Focus gradient text */
+.scan-focus-gradient {
+  background: linear-gradient(90deg, #EAB308 0%, #F97316 55%, #E11D48 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Glass pill helper */
+.scan-glass {
+  background: var(--scan-glass-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+/* Swipeable photo header helpers */
+.result-photo-header {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  overscroll-behavior-y: none;
+}
+
+.result-photo-img {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
+.result-photo-hint {
+  transition: opacity 0.35s ease;
+}
+
+.result-photo-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform;
+}
+
+/* ─── Meal Result & Logged Meal Card Shared Styles & GPU-Only Animations ─── */
+
+/* Keep the editable calorie readout large on touch/mobile screens */
+.result-kcal-input {
+  font-size: 38px !important;
+  line-height: 1.05 !important;
+  -moz-appearance: textfield;
+}
+.result-kcal-input::-webkit-outer-spin-button,
+.result-kcal-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Horizontal snap scroller without visible scrollbars */
+.result-hscroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+}
+.result-hscroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Check icon pop-in on "Photo captured" pill */
+@keyframes result-check-pop {
+  0%   { opacity: 0; transform: scale(0.35) rotate(-18deg); }
+  65%  { opacity: 1; transform: scale(1.18) rotate(4deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+.result-check-pop {
+  animation: result-check-pop 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+}
+
+/* Sliding highlight pill for meal tabs & portion selector (transform only) */
+.result-slide-pill {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+/* Animated macro goal progress bar fill (transform only) */
+.result-macro-bar-fill {
+  transform-origin: left center;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+/* Custom mint toggle switch knob (transform only) */
+.result-toggle-knob {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+/* 10-segment healthiness bar sequential pop-in (transform + opacity only) */
+@keyframes result-seg-pop {
+  0%   { opacity: 0.2; transform: scaleY(0.35) scaleX(0.85); }
+  70%  { opacity: 1; transform: scaleY(1.14) scaleX(1.02); }
+  100% { opacity: 1; transform: scaleY(1) scaleX(1); }
+}
+.result-seg-pop {
+  transform-origin: center bottom;
+  animation: result-seg-pop 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Truncated food label glass tooltip pop */
+@keyframes result-tooltip-pop {
+  0%   { opacity: 0; transform: translateY(6px) scale(0.95); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.result-tooltip-pop {
+  animation: result-tooltip-pop 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* "+50" SnapPoints fly-up celebration on Log Meal success */
+@keyframes result-points-fly {
+  0%   { opacity: 0; transform: translate3d(-50%, 8px, 0) scale(0.75); }
+  22%  { opacity: 1; transform: translate3d(-50%, -18px, 0) scale(1.08); }
+  75%  { opacity: 1; transform: translate3d(-50%, -44px, 0) scale(1); }
+  100% { opacity: 0; transform: translate3d(-50%, -68px, 0) scale(0.92); }
+}
+.result-points-fly {
+  animation: result-points-fly 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Logged today card staggered fade & slide up */
+@keyframes meal-card-enter {
+  0%   { opacity: 0; transform: translateY(14px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.meal-card-enter {
+  animation: meal-card-enter 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Logged meal card press scale to 0.98 */
+.meal-card-press {
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.meal-card-press:active {
+  transform: scale(0.98);
+}
+
+/* Favourite star pop + sparkle burst */
+@keyframes meal-star-pop {
+  0%   { transform: scale(0.65); }
+  55%  { transform: scale(1.26); }
+  100% { transform: scale(1); }
+}
+.meal-star-pop {
+  animation: meal-star-pop 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes meal-star-sparkle {
+  0%   { opacity: 1; transform: translate3d(0, 0, 0) scale(0.5); }
+  100% { opacity: 0; transform: translate3d(var(--sp-x, 12px), var(--sp-y, -12px), 0) scale(1.15); }
+}
+.meal-star-sparkle {
+  animation: meal-star-sparkle 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* In-app delete confirmation bottom sheet */
+@keyframes meal-sheet-backdrop {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.meal-sheet-backdrop {
+  animation: meal-sheet-backdrop 0.2s ease both;
+}
+
+@keyframes meal-sheet-panel {
+  0%   { opacity: 0; transform: translateY(100%); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.meal-sheet-panel {
+  animation: meal-sheet-panel 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* With viewport-fit=cover the page reaches under the notch; keep content clear of it. */
