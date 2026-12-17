@@ -10,7 +10,7 @@ import { StepCounterCard } from '../components/StepCounterCard';
 import { PortionWheelPicker } from '../components/PortionWheelPicker';
 import { DeleteConfirmModal } from '../components/DeleteConfirmModal';
 import { EditMealModal } from '../components/EditMealModal';
-import { HealthinessScale } from '../components/HealthinessScale';
+import { LoggedMealCard } from '../components/LoggedMealCard';
 import {
   Screen,
   Row,
@@ -1338,120 +1338,28 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
         )}
 
         {todayMeals && todayMeals.length > 0 ? (
-          <View style={{ gap: 10 }}>
+          <View style={{ gap: 12, width: '100%', minWidth: 0 }}>
             {todayMeals.map((meal: any, idx: number) => (
-              <Card key={meal.id || idx} style={{ padding: 14 }}>
-                <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Row style={{ alignItems: 'center', gap: 12, flex: 1 }}>
-                    <View
-                      style={{
-                        width: 44,
-                        height: 44,
-                        borderRadius: 14,
-                        backgroundColor:
-                          meal.category === 'Breakfast'
-                            ? '#FFEFA0'
-                            : meal.category === 'Lunch'
-                              ? '#DDF0D3'
-                              : meal.category === 'Dinner'
-                                ? '#D8EDF8'
-                                : '#FBDAD6',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0,
-                      }}
-                    >
-                      {(() => {
-                        const rawUri = meal.photo_url || meal.photoUrl || meal.imageUrl || meal.image;
-                        const hasPhoto = Boolean(rawUri) && !String(rawUri).startsWith('data:image/svg+xml');
-                        return hasPhoto ? (
-                          <Image
-                            source={{ uri: rawUri }}
-                            style={{ width: 44, height: 44, borderRadius: 14, objectFit: 'cover' as const }}
-                          />
-                        ) : (
-                          <Txt s={22} style={{ textAlign: 'center', lineHeight: 26 }}>
-                            {getMealEmoji(meal.name, meal.category)}
-                          </Txt>
-                        );
-                      })()}
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Txt w="700">{meal.name}</Txt>
-                      <Txt s={11} color={c.mute}>
-                        {meal.meta || meal.category} · P: {meal.protein ?? 0}g · C: {meal.carbs ?? 0}g · F: {meal.fat ?? 0}g
-                      </Txt>
-                      <HealthinessScale
-                        compact
-                        meal={{
-                          name: meal.name,
-                          kcal: Number(meal.kcal) || 0,
-                          protein: Number(meal.protein) || 0,
-                          carbs: Number(meal.carbs) || 0,
-                          fat: Number(meal.fat) || 0,
-                        }}
-                      />
-                    </View>
-                  </Row>
-
-                  <Row style={{ alignItems: 'center', gap: 6 }}>
-                    <Txt s={15} w="800">{meal.kcal} <Txt s={11} color={c.mute}>kcal</Txt></Txt>
-                    <Pressable
-                      accessibilityLabel={quick.isFavourite(meal.name) ? `Remove ${meal.name} from favourites` : `Add ${meal.name} to favourites`}
-                      onPress={async () => {
-                        const res = await quick.toggleFavourite({
-                          name: meal.name,
-                          category: meal.category,
-                          kcal: Number(meal.kcal) || 0,
-                          protein: Number(meal.protein) || 0,
-                          carbs: Number(meal.carbs) || 0,
-                          fat: Number(meal.fat) || 0,
-                        });
-                        showToast(res.message);
-                      }}
-                      style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: '#FFF7D6', cursor: 'pointer' }}
-                    >
-                      <Icon name={quick.isFavourite(meal.name) ? 'starFill' : 'star'} size={16} color={quick.isFavourite(meal.name) ? '#E0A100' : c.mute} />
-                    </Pressable>
-                    {typeof updateMeal === 'function' && (
-                      <Pressable
-                        accessibilityLabel={`Edit ${meal.name}`}
-                        onPress={() => {
-                          setModalMeal(meal);
-                        }}
-                        style={{
-                          width: 36,
-                          height: 36,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          borderRadius: 10,
-                          backgroundColor: '#F3F4F6',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <Icon name="edit" size={15} color={c.ink} />
-                      </Pressable>
-                    )}
-                    {typeof deleteMeal === 'function' && meal.id && (
-                      <Pressable
-                        accessibilityLabel={`Delete ${meal.name}`}
-                        onPress={() => setMealToDelete(meal)}
-                        style={{
-                          width: 36,
-                          height: 36,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          borderRadius: 10,
-                          backgroundColor: '#FEE2E2',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <Icon name="trash" size={15} color="#DC2626" />
-                      </Pressable>
-                    )}
-                  </Row>
-                </Row>
-              </Card>
+              <LoggedMealCard
+                key={meal.id || idx}
+                meal={meal}
+                index={idx}
+                emoji={getMealEmoji(meal.name, meal.category)}
+                isFavourite={quick.isFavourite(meal.name)}
+                onToggleFavourite={async () => {
+                  const res = await quick.toggleFavourite({
+                    name: meal.name,
+                    category: meal.category,
+                    kcal: Number(meal.kcal) || 0,
+                    protein: Number(meal.protein) || 0,
+                    carbs: Number(meal.carbs) || 0,
+                    fat: Number(meal.fat) || 0,
+                  });
+                  showToast(res.message);
+                }}
+                onEdit={typeof updateMeal === 'function' ? () => setModalMeal(meal) : undefined}
+                onDelete={typeof deleteMeal === 'function' && meal.id ? () => setMealToDelete(meal) : undefined}
+              />
             ))}
           </View>
         ) : (

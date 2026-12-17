@@ -1,11 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Pressable, ActivityIndicator } from 'react-native-web';
 import { useApp, type CapturedMeal } from '../context/AppContext';
-import { Txt, Icon, c } from '../ui';
+import { Txt, Icon } from '../ui';
 import { FlipCameraIcon, GalleryFoodIcon, RetakeCameraIcon } from '../components/CameraIcons';
 import { ScannerHeader } from '../components/scanner/ScannerHeader';
 import { PlateFrame } from '../components/scanner/PlateFrame';
-import { NutrientChips, type DetectedMacros } from '../components/scanner/NutrientChips';
 import { ShutterButton } from '../components/scanner/ShutterButton';
 import {
   analyzeFoodImage,
@@ -22,26 +21,59 @@ interface Snapshot {
   blob: Blob;
 }
 
+type TagCategory = 'rice' | 'sauce' | 'cookMint' | 'cookSky';
+
 const MAX_DIMENSION = 512;
 const JPEG_QUALITY = 0.75;
-const TAGS = [
-  'Half rice',
-  'Less rice',
-  'Extra rice',
-  'Less oil / gravy',
-  'Extra sambal / sauce',
-  'Deep-fried',
-  'Steamed / Soup',
+
+const TAG_ITEMS: { label: string; category: TagCategory }[] = [
+  { label: 'Half rice', category: 'rice' },
+  { label: 'Less rice', category: 'rice' },
+  { label: 'Extra rice', category: 'rice' },
+  { label: 'Less oil / gravy', category: 'sauce' },
+  { label: 'Extra sambal / sauce', category: 'sauce' },
+  { label: 'Deep-fried', category: 'cookMint' },
+  { label: 'Steamed / Soup', category: 'cookSky' },
 ];
 
+const TAG_THEME: Record<
+  TagCategory,
+  { gradient: string; ink: string; border: string; activeBorder: string }
+> = {
+  rice: {
+    gradient: 'linear-gradient(135deg, var(--scan-carbs-start) 0%, var(--scan-carbs-end) 100%)',
+    ink: 'var(--scan-carbs-ink)',
+    border: 'rgba(161, 98, 7, 0.25)',
+    activeBorder: 'var(--scan-carbs-end)',
+  },
+  sauce: {
+    gradient: 'linear-gradient(135deg, var(--scan-fats-start) 0%, var(--scan-fats-end) 100%)',
+    ink: 'var(--scan-fats-ink)',
+    border: 'rgba(180, 35, 24, 0.22)',
+    activeBorder: 'var(--scan-fats-end)',
+  },
+  cookMint: {
+    gradient: 'linear-gradient(135deg, var(--scan-protein-start) 0%, var(--scan-protein-end) 100%)',
+    ink: 'var(--scan-protein-ink)',
+    border: 'rgba(21, 128, 61, 0.22)',
+    activeBorder: 'var(--scan-protein-end)',
+  },
+  cookSky: {
+    gradient: 'linear-gradient(135deg, var(--scan-info-start) 0%, var(--scan-info-end) 100%)',
+    ink: 'var(--scan-info-ink)',
+    border: 'rgba(14, 107, 154, 0.22)',
+    activeBorder: 'var(--scan-info-end)',
+  },
+};
+
 const CONFETTI_DOTS = [
-  { left: '14%', top: '24%', size: 9, bg: '#C9F2D9', delay: '0ms' },
-  { left: '82%', top: '20%', size: 10, bg: '#FFD84D', delay: '320ms' },
-  { left: '22%', top: '72%', size: 8, bg: '#FFB4A2', delay: '640ms' },
-  { left: '78%', top: '68%', size: 9, bg: '#E3CCFF', delay: '920ms' },
-  { left: '50%', top: '16%', size: 7, bg: '#BDE6FF', delay: '480ms' },
-  { left: '66%', top: '80%', size: 8, bg: '#FFE98A', delay: '1150ms' },
-  { left: '34%', top: '32%', size: 7, bg: '#6EE7B7', delay: '800ms' },
+  { left: '14%', top: '24%', size: 9, bg: 'var(--scan-protein-end)', delay: '0ms' },
+  { left: '82%', top: '20%', size: 10, bg: 'var(--scan-yellow-end)', delay: '320ms' },
+  { left: '22%', top: '72%', size: 8, bg: 'var(--scan-fats-end)', delay: '640ms' },
+  { left: '78%', top: '68%', size: 9, bg: 'var(--scan-magic-end)', delay: '920ms' },
+  { left: '50%', top: '16%', size: 7, bg: 'var(--scan-info-end)', delay: '480ms' },
+  { left: '66%', top: '80%', size: 8, bg: 'var(--scan-yellow-start)', delay: '1150ms' },
+  { left: '34%', top: '32%', size: 7, bg: 'var(--scan-protein-end)', delay: '800ms' },
 ];
 
 function freezeFrame(source: CanvasImageSource, width: number, height: number): string {
@@ -119,7 +151,7 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
   const [isSnapping, setIsSnapping] = useState(false);
   const [flashKey, setFlashKey] = useState(0);
   const [flipRotation, setFlipRotation] = useState(0);
-  const [detectedMacros, setDetectedMacros] = useState<DetectedMacros | null>(null);
+  const [retakeRotation, setRetakeRotation] = useState(0);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -135,6 +167,20 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
       videoRef.current.srcObject = null;
     }
   };
+
+  // If navigated here from "Choose from gallery" on the No Food screen, open the picker automatically
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem('caloriesnap_open_gallery') === '1') {
+        sessionStorage.removeItem('caloriesnap_open_gallery');
+        window.setTimeout(() => {
+          galleryInputRef.current?.click();
+        }, 120);
+      }
+    } catch {
+      /* ignore sessionStorage restrictions */
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -206,7 +252,6 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
     }
     setIsProcessing(false);
     setProgress(0);
-    setDetectedMacros(null);
     setScanError(null);
     showToast('Analysis cancelled');
   };
@@ -229,7 +274,6 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
     analysisAbortRef.current = controller;
 
     setScanError(null);
-    setDetectedMacros(null);
     setIsProcessing(true);
     setProgress(0);
     showToast('Analyzing your photo...');
@@ -250,19 +294,7 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
         progressTimerRef.current = null;
       }
       setProgress(100);
-
-      // Animate nutrient chips pop-in & count-up briefly before navigating to Scan Result
-      if (result.is_food && Array.isArray(result.items) && result.items.length > 0) {
-        setDetectedMacros({
-          protein: Math.round(result.items.reduce((s, it) => s + (Number(it.protein_g) || 0), 0)),
-          carbs: Math.round(result.items.reduce((s, it) => s + (Number(it.carbs_g) || 0), 0)),
-          fat: Math.round(result.items.reduce((s, it) => s + (Number(it.fat_g) || 0), 0)),
-        });
-        await new Promise((resolve) => window.setTimeout(resolve, 750));
-      } else {
-        await new Promise((resolve) => window.setTimeout(resolve, 350));
-      }
-
+      await new Promise((resolve) => window.setTimeout(resolve, 350));
       if (controller.signal.aborted) return;
       analysisAbortRef.current = null;
       setIsProcessing(false);
@@ -281,7 +313,6 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
       setScanError(message);
       setIsProcessing(false);
       setProgress(0);
-      setDetectedMacros(null);
       showToast(message);
     }
   };
@@ -319,7 +350,6 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
       setScanError(null);
       setDescription('');
       setSelectedTags([]);
-      setDetectedMacros(null);
 
       // Auto-trigger AI scan right away for gallery uploads
       void runRecognition(dataUrl, blob, { description: '', tags: [] });
@@ -359,7 +389,6 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
         setScanError(null);
         setDescription('');
         setSelectedTags([]);
-        setDetectedMacros(null);
       }, 130);
     } catch (error) {
       setIsSnapping(false);
@@ -371,16 +400,18 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
 
   const retake = () => {
     if (isProcessing) return;
-    setSnapshot(null);
-    setCapturedImageUrl(null);
-    setScanError(null);
-    setProgress(0);
-    setDescription('');
-    setSelectedTags([]);
-    setDetectedMacros(null);
-    if (videoRef.current && streamRef.current) {
-      void videoRef.current.play().catch(() => undefined);
-    }
+    setRetakeRotation((deg) => deg + 180);
+    window.setTimeout(() => {
+      setSnapshot(null);
+      setCapturedImageUrl(null);
+      setScanError(null);
+      setProgress(0);
+      setDescription('');
+      setSelectedTags([]);
+      if (videoRef.current && streamRef.current) {
+        void videoRef.current.play().catch(() => undefined);
+      }
+    }, 180);
   };
 
   const handleBack = () => {
@@ -408,23 +439,12 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
       ? 'Estimating portions, sauces & calories...'
       : 'Finalizing AI verification...';
 
-  const inputStyle: React.CSSProperties = {
-    width: '100%',
-    boxSizing: 'border-box',
-    height: 48,
-    padding: '0 14px',
-    borderRadius: 16,
-    border: '1px solid rgba(27, 35, 64, 0.12)',
-    backgroundColor: '#F5F3EE',
-    color: '#1B2340',
-    fontSize: 15,
-    outline: 'none',
-  };
+  const isReviewMode = Boolean(capturedImageUrl) && !isProcessing;
 
   return (
     <div
       className={
-        capturedImageUrl && !isProcessing
+        isReviewMode
           ? 'relative min-h-[100dvh] w-full overflow-y-auto overscroll-y-contain flex flex-col justify-between pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]'
           : 'fixed inset-0 h-[100dvh] w-full overflow-hidden overscroll-none select-none flex flex-col justify-between pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]'
       }
@@ -493,26 +513,26 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
         hasCapturedPhoto={Boolean(capturedImageUrl)}
       />
 
-      {/* Camera Viewport wrapped in a thin slowly rotating pastel gradient border (yellow -> mint -> lavender) */}
+      {/* Camera / Review Photo Viewport with 32px rounded frame & soft pastel gradient border */}
       <div
         className="scan-enter relative self-center shrink-0"
         style={{
           animationDelay: '60ms',
           zIndex: 2,
-          height: capturedImageUrl && !isProcessing ? 'min(44vh, 350px)' : undefined,
-          flex: capturedImageUrl && !isProcessing ? '0 0 auto' : '1 1 0%',
-          minHeight: capturedImageUrl && !isProcessing ? 210 : 180,
+          height: isReviewMode ? 'min(42dvh, 330px)' : undefined,
+          flex: isReviewMode ? '0 0 auto' : '1 1 0%',
+          minHeight: isReviewMode ? 210 : 180,
           width: 'calc(100% - 28px)',
-          maxWidth: 460,
-          marginTop: 6,
-          marginBottom: 6,
+          maxWidth: 390,
+          marginTop: 8,
+          marginBottom: 8,
           padding: 2.5,
           borderRadius: 34,
           overflow: 'hidden',
           boxShadow: '0 12px 32px rgba(27, 35, 64, 0.1)',
         }}
       >
-        {/* Rotating pastel gradient ring behind viewport */}
+        {/* Rotating pastel gradient border (yellow -> mint -> lavender) */}
         <div
           aria-hidden="true"
           className="scan-border-spin pointer-events-none absolute"
@@ -522,16 +542,16 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
             width: '180%',
             height: '180%',
             background:
-              'conic-gradient(from 0deg, #FFE98A 0deg, #FFD84D 85deg, #C9F2D9 180deg, #E3CCFF 275deg, #FFE98A 360deg)',
+              'conic-gradient(from 0deg, var(--scan-yellow-start) 0deg, var(--scan-yellow-end) 85deg, var(--scan-protein-end) 180deg, var(--scan-magic-end) 275deg, var(--scan-yellow-start) 360deg)',
           }}
         />
 
-        {/* Inner rounded 32px camera surface */}
+        {/* Inner rounded 32px viewport */}
         <div
           className="touch-none relative flex h-full w-full items-center justify-center overflow-hidden"
           style={{
             borderRadius: 31.5,
-            backgroundColor: !cameraActive && !capturedImageUrl ? '#ECEAE4' : '#1E1E22',
+            backgroundColor: !cameraActive && !capturedImageUrl ? 'var(--scan-bg-top)' : '#1E1E22',
             touchAction: 'none',
           }}
         >
@@ -552,20 +572,29 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
             }}
           />
 
-          {/* Captured frozen photo (shrinks subtly while analysing + shimmer overlay) */}
+          {/* Full uncropped captured photo (object-fit: contain) over a blurred copy backdrop */}
           {capturedImageUrl && (
             <div
-              className="absolute inset-0 overflow-hidden"
+              className="absolute inset-0 overflow-hidden flex items-center justify-center"
               style={{
                 borderRadius: isProcessing ? 26 : 0,
                 transform: isProcessing ? 'scale(0.95)' : 'scale(1)',
                 transition: 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 320ms ease',
               }}
             >
+              {/* Blurred backdrop fills any empty letterbox areas softly */}
+              <img
+                src={capturedImageUrl}
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 w-full h-full object-cover"
+                style={{ filter: 'blur(22px)', transform: 'scale(1.14)', opacity: 0.85 }}
+              />
+              {/* Full photo without cropping */}
               <img
                 src={capturedImageUrl}
                 alt="Captured meal snapshot"
-                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                className="relative w-full h-full object-contain"
               />
               {isProcessing && (
                 <div
@@ -602,13 +631,13 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
             />
           )}
 
-          {/* Retake pill over frozen review photo */}
-          {capturedImageUrl && !isProcessing && (
+          {/* Glass Retake pill at bottom-left of review photo — icon rotates 180° on tap */}
+          {isReviewMode && (
             <Pressable
               onPress={retake}
               accessibilityRole="button"
               accessibilityLabel="Retake photo"
-              style={{
+              style={({ pressed }: { pressed: boolean }) => ({
                 position: 'absolute',
                 left: 14,
                 bottom: 14,
@@ -619,17 +648,28 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
                 height: 40,
                 paddingHorizontal: 16,
                 borderRadius: 999,
-                backgroundColor: 'rgba(255, 255, 255, 0.78)',
+                backgroundColor: 'rgba(255, 255, 255, 0.76)',
                 backdropFilter: 'blur(16px)' as any,
                 WebkitBackdropFilter: 'blur(16px)' as any,
                 borderWidth: 1,
-                borderColor: 'rgba(255, 255, 255, 0.9)',
+                borderColor: 'var(--scan-glass-border)',
                 boxShadow: '0 6px 18px rgba(27, 35, 64, 0.16)',
+                transform: [{ scale: pressed ? 0.96 : 1 }],
                 cursor: 'pointer' as const,
-              }}
+              })}
             >
-              <RetakeCameraIcon frameColor="#1B2340" arrowColor="#D97706" size={18} />
-              <Txt s={13} w="700" color="#1B2340">Retake</Txt>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  transform: `rotate(${retakeRotation}deg)`,
+                  transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+                }}
+              >
+                <RetakeCameraIcon frameColor="#1B2340" arrowColor="#A16207" size={18} />
+              </div>
+              <Txt s={13} w="700" color="var(--scan-navy)">Retake</Txt>
             </Pressable>
           )}
 
@@ -637,7 +677,6 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
           <PlateFrame
             visible={cameraActive && !capturedImageUrl}
             snapping={isSnapping}
-            foodDetected={Boolean(detectedMacros)}
           />
 
           {/* Camera off / blocked empty state */}
@@ -650,15 +689,15 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
                   height: 72,
                   background: 'linear-gradient(135deg, var(--scan-yellow-start) 0%, var(--scan-yellow-end) 100%)',
                   boxShadow: 'var(--scan-yellow-shadow)',
-                  border: '1.5px solid rgba(255, 255, 255, 0.85)',
+                  border: '1.5px solid var(--scan-glass-border)',
                 }}
               >
                 <Icon name="camera" size={30} color="#1B2340" />
               </div>
-              <Txt s={17} w="800" color="#1B2340" style={{ textAlign: 'center' }}>
+              <Txt s={17} w="800" color="var(--scan-navy)" style={{ textAlign: 'center' }}>
                 Camera is off
               </Txt>
-              <Txt s={13} color="#6B7280" style={{ marginTop: 6, textAlign: 'center', lineHeight: 19 }}>
+              <Txt s={13} color="var(--scan-muted)" style={{ marginTop: 6, textAlign: 'center', lineHeight: 19 }}>
                 {cameraError || 'Allow camera access in your browser, or pick a meal photo instead.'}
               </Txt>
               <Pressable
@@ -672,15 +711,15 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
                   height: 44,
                   paddingHorizontal: 22,
                   borderRadius: 999,
-                  background: 'linear-gradient(135deg, #FFE98A 0%, #FFD84D 100%)',
+                  background: 'linear-gradient(135deg, var(--scan-yellow-start) 0%, var(--scan-yellow-end) 100%)',
                   borderWidth: 1,
-                  borderColor: 'rgba(255, 255, 255, 0.8)',
-                  boxShadow: '0 8px 24px rgba(255, 216, 77, 0.35)',
+                  borderColor: 'var(--scan-glass-border)',
+                  boxShadow: 'var(--scan-yellow-shadow)',
                   cursor: 'pointer' as const,
                 }}
               >
                 <Icon name="plus" size={16} color="#1B2340" />
-                <Txt s={14} w="800" color="#1B2340">Choose a photo</Txt>
+                <Txt s={14} w="800" color="var(--scan-navy)">Choose a photo</Txt>
               </Pressable>
             </View>
           )}
@@ -696,7 +735,6 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
                 zIndex: 14,
               }}
             >
-              {/* Floating nutrient-colored confetti dots */}
               {CONFETTI_DOTS.map((dot, idx) => (
                 <span
                   key={idx}
@@ -709,7 +747,6 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
                     height: dot.size,
                     backgroundColor: dot.bg,
                     animationDelay: dot.delay,
-                    boxShadow: `0 0 10px ${dot.bg}`,
                   }}
                 />
               ))}
@@ -717,7 +754,7 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
               <Txt s={32} w="800" color="#FFFFFF">
                 {Math.floor(progress)}%
               </Txt>
-              <Txt s={14} w="700" color="#FFF8E1" style={{ marginTop: 6, textAlign: 'center' }}>
+              <Txt s={14} w="700" color="var(--scan-bg-bottom)" style={{ marginTop: 6, textAlign: 'center' }}>
                 {status}
               </Txt>
               <div
@@ -733,7 +770,8 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
                     width: `${progress}%`,
                     height: '100%',
                     borderRadius: 999,
-                    background: 'linear-gradient(90deg, #C9F2D9 0%, #FFE98A 55%, #FFD84D 100%)',
+                    background:
+                      'linear-gradient(90deg, var(--scan-protein-end) 0%, var(--scan-yellow-start) 55%, var(--scan-yellow-end) 100%)',
                     transition: 'width 120ms linear',
                   }}
                 />
@@ -768,112 +806,159 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
         </div>
       </div>
 
-      {/* Post-capture details sheet (when photo frozen & waiting for user to tap Analyze) */}
-      {capturedImageUrl && !isProcessing && (
-        <View
+      {/* Photo Review Bottom Sheet ("Add details") — white glass card, 32px top corners, drag handle, spring slide-up */}
+      {isReviewMode && (
+        <div
+          className="scan-sheet-enter relative w-full self-center flex flex-col gap-3.5 px-5 pt-3"
           style={{
-            width: '100%',
-            maxWidth: 460,
-            alignSelf: 'center',
-            paddingHorizontal: 20,
-            paddingTop: 20,
-            paddingBottom: 'calc(20px + env(safe-area-inset-bottom))' as any,
-            borderTopLeftRadius: 28,
-            borderTopRightRadius: 28,
-            backgroundColor: 'rgba(255, 255, 255, 0.88)',
-            backdropFilter: 'blur(16px)' as any,
-            WebkitBackdropFilter: 'blur(16px)' as any,
-            borderWidth: 1,
-            borderColor: 'rgba(255, 255, 255, 0.95)',
-            boxShadow: '0 -8px 28px rgba(27, 35, 64, 0.06)',
+            maxWidth: 430,
             marginTop: 6,
-            gap: 12,
+            paddingBottom: 'calc(76px + env(safe-area-inset-bottom))',
+            borderTopLeftRadius: 32,
+            borderTopRightRadius: 32,
+            backgroundColor: 'rgba(255, 255, 255, 0.78)',
+            backdropFilter: 'blur(16px)',
+            WebkitBackdropFilter: 'blur(16px)',
+            borderTop: '1px solid var(--scan-glass-border)',
+            borderLeft: '1px solid var(--scan-glass-border)',
+            borderRight: '1px solid var(--scan-glass-border)',
+            boxShadow: '0 -10px 30px rgba(27, 35, 64, 0.08)',
             zIndex: 3,
           }}
         >
-          <View style={{ gap: 2 }}>
-            <Txt s={18} w="800" color="#1B2340">Add details</Txt>
-            <Txt s={13} color="#6B7280">Optional. Helps the AI estimate portions more accurately.</Txt>
-          </View>
+          {/* Small centered drag handle */}
+          <div
+            aria-hidden="true"
+            className="self-center rounded-full mb-1"
+            style={{
+              width: 40,
+              height: 4,
+              backgroundColor: 'rgba(27, 35, 64, 0.16)',
+            }}
+          />
 
+          {/* Heading "Add details" in deep navy with gradient sparkle icon + subtext */}
+          <div className="flex flex-col gap-0.5">
+            <div className="flex items-center gap-2">
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none">
+                <defs>
+                  <linearGradient id="add-details-sparkle" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#FFD84D" />
+                    <stop offset="50%" stopColor="#15803D" />
+                    <stop offset="100%" stopColor="#6B21A8" />
+                  </linearGradient>
+                </defs>
+                <path
+                  d="M12 2.5 14.4 9.1 21 11.5 14.4 13.9 12 20.5 9.6 13.9 3 11.5 9.6 9.1 12 2.5Z"
+                  fill="url(#add-details-sparkle)"
+                />
+              </svg>
+              <Txt s={18} w="800" color="var(--scan-navy)">Add details</Txt>
+            </div>
+            <Txt s={13} color="var(--scan-muted)">
+              Optional. Helps the AI estimate portions more accurately.
+            </Txt>
+          </div>
+
+          {/* 20px cream text input with yellow glow on focus */}
           <input
             aria-label="Describe your meal (optional)"
             placeholder="e.g. Nasi lemak ayam goreng"
             value={description}
             onChange={(event) => setDescription(event.target.value)}
-            style={inputStyle}
+            className="scan-detail-input"
           />
 
-          <View style={{ gap: 8 }}>
-            <Txt s={12} w="700" color="#6B7280">Portion & cooking</Txt>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {TAGS.map((tag) => {
-                const active = selectedTags.includes(tag);
+          {/* Pastel category-colored "Portion & cooking" chips */}
+          <div className="flex flex-col gap-2">
+            <Txt s={12} w="700" color="var(--scan-muted)">Portion &amp; cooking</Txt>
+            <div className="flex flex-wrap gap-2">
+              {TAG_ITEMS.map(({ label, category }) => {
+                const active = selectedTags.includes(label);
+                const theme = TAG_THEME[category];
                 return (
-                  <Pressable
-                    key={tag}
-                    accessibilityRole={'checkbox' as any}
-                    accessibilityState={{ checked: active }}
-                    onPress={() =>
+                  <button
+                    key={label}
+                    type="button"
+                    role="checkbox"
+                    aria-checked={active}
+                    onClick={() =>
                       setSelectedTags((current) =>
-                        active ? current.filter((item) => item !== tag) : [...current, tag]
+                        active ? current.filter((item) => item !== label) : [...current, label]
                       )
                     }
+                    className={
+                      active
+                        ? 'scan-tag-pop flex items-center gap-1.5 px-3.5 py-1.5 rounded-full cursor-pointer'
+                        : 'flex items-center gap-1.5 px-3.5 py-1.5 rounded-full cursor-pointer'
+                    }
                     style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 4,
                       minHeight: 34,
-                      paddingHorizontal: 12,
-                      borderRadius: 999,
-                      background: active
-                        ? 'linear-gradient(135deg, #FFE98A 0%, #FFD84D 100%)'
-                        : '#FFFFFF',
-                      borderWidth: 1,
-                      borderColor: active ? '#F5C428' : 'rgba(27, 35, 64, 0.12)',
-                      cursor: 'pointer' as const,
+                      background: active ? theme.gradient : '#FFFFFF',
+                      border: `1.5px solid ${active ? theme.activeBorder : theme.border}`,
+                      color: active ? theme.ink : 'var(--scan-navy)',
+                      fontSize: 12,
+                      fontWeight: active ? 700 : 600,
+                      boxShadow: active ? '0 3px 10px rgba(27, 35, 64, 0.08)' : 'none',
                     }}
                   >
-                    {active ? <Icon name="check" size={13} color="#1B2340" /> : null}
-                    <Txt s={12} w={active ? '700' : '500'} color="#1B2340">
-                      {tag}
-                    </Txt>
-                  </Pressable>
+                    {active ? <Icon name="check" size={13} color="currentColor" /> : null}
+                    <span>{label}</span>
+                  </button>
                 );
               })}
-            </View>
-          </View>
+            </div>
+          </div>
 
           {scanError ? (
-            <View style={{ paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14, backgroundColor: '#FDE1D8' }}>
-              <Txt s={13} color="#B42318">{scanError}</Txt>
-            </View>
+            <div
+              className="px-3.5 py-2.5 rounded-2xl"
+              style={{ backgroundColor: 'var(--scan-fats-start)' }}
+            >
+              <Txt s={13} w="600" color="var(--scan-fats-ink)">{scanError}</Txt>
+            </div>
           ) : null}
 
+          {/* Full-width yellow gradient "Analyze meal" button with 3s shimmer & 0.97 press scale */}
           <Pressable
             onPress={handleAnalyzeClick}
             accessibilityRole="button"
-            style={{
+            style={({ pressed }: { pressed: boolean }) => ({
+              position: 'relative',
+              overflow: 'hidden',
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
               gap: 8,
-              height: 50,
+              height: 52,
+              marginTop: 4,
               borderRadius: 999,
-              background: 'linear-gradient(135deg, #FFE98A 0%, #FFD84D 100%)',
-              boxShadow: '0 8px 24px rgba(255, 216, 77, 0.35)',
+              background: 'linear-gradient(135deg, var(--scan-yellow-start) 0%, var(--scan-yellow-end) 100%)',
+              borderWidth: 1,
+              borderColor: 'var(--scan-glass-border)',
+              boxShadow: 'var(--scan-yellow-shadow)',
+              transform: [{ scale: pressed ? 0.97 : 1 }],
+              transition: 'transform 120ms cubic-bezier(0.22, 1, 0.36, 1)',
               cursor: 'pointer' as const,
-            }}
+            })}
           >
+            <div
+              aria-hidden="true"
+              className="scan-btn-shimmer pointer-events-none absolute inset-y-0 w-1/3"
+              style={{
+                background:
+                  'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.65) 50%, rgba(255,255,255,0) 100%)',
+              }}
+            />
             <Icon name="sparkles" size={18} color="#1B2340" />
-            <Txt s={15} w="800" color="#1B2340">Analyze meal</Txt>
+            <Txt s={15} w="800" color="var(--scan-navy)">Analyze meal</Txt>
           </Pressable>
-        </View>
+        </div>
       )}
 
-      {/* Headline, Nutrient Preview Chips & Bottom Controls (visible in live camera & during analysis transition) */}
-      {(!capturedImageUrl || isProcessing) && (
-        <div className="relative flex flex-col items-center gap-2 pb-2 shrink-0" style={{ zIndex: 3 }}>
+      {/* Headline & Bottom Controls (live camera / analyzing — nutrient chips removed) */}
+      {!isReviewMode && (
+        <div className="relative flex flex-col items-center gap-2.5 pb-2 shrink-0" style={{ zIndex: 3 }}>
           {/* Headline: "Good food. Great focus." with gradient "focus" */}
           <div
             className="scan-enter flex flex-col items-center px-5 text-center"
@@ -906,23 +991,20 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
             {scanError && !isProcessing ? (
               <div
                 className="mt-2 px-3.5 py-2 rounded-xl"
-                style={{ backgroundColor: '#FDE1D8', maxWidth: 360 }}
+                style={{ backgroundColor: 'var(--scan-fats-start)', maxWidth: 360 }}
               >
-                <Txt s={12} w="600" color="#B42318" style={{ textAlign: 'center' }}>
+                <Txt s={12} w="600" color="var(--scan-fats-ink)" style={{ textAlign: 'center' }}>
                   {scanError}
                 </Txt>
               </div>
             ) : null}
           </div>
 
-          {/* Decorative / animated Protein · Carbs · Fats pastel chips */}
-          <NutrientChips macros={detectedMacros} animationDelay="180ms" />
-
           {/* Bottom Controls: Flip (mint) · ShutterButton (yellow/navy) · Gallery (lavender) */}
           {!isProcessing && (
             <div
-              className="scan-enter flex items-center justify-around w-full max-w-[420px] px-7 pt-1"
-              style={{ animationDelay: '240ms' }}
+              className="scan-enter flex items-center justify-around w-full max-w-[390px] px-7 pt-1"
+              style={{ animationDelay: '180ms' }}
             >
               {/* Flip Card — Mint tinted icon, rotates 180° on tap */}
               <Pressable
@@ -963,7 +1045,7 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
                     <FlipCameraIcon frameColor="#15803D" arrowColor="#0E6B9A" size={22} />
                   </div>
                 </div>
-                <Txt s={11} w="600" color="#6B7280" style={{ marginTop: 5 }}>
+                <Txt s={11} w="600" color="var(--scan-muted)" style={{ marginTop: 5 }}>
                   Flip
                 </Txt>
               </Pressable>
@@ -1012,13 +1094,13 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
                   >
                     <GalleryFoodIcon
                       frameColor="#6B21A8"
-                      accentColor="#F4BE19"
-                      mountainColor="#D8B4FE"
+                      accentColor="#FFD84D"
+                      mountainColor="#E3CCFF"
                       size={24}
                     />
                   </div>
                 </div>
-                <Txt s={11} w="600" color="#6B7280" style={{ marginTop: 5 }}>
+                <Txt s={11} w="600" color="var(--scan-muted)" style={{ marginTop: 5 }}>
                   Gallery
                 </Txt>
               </Pressable>
