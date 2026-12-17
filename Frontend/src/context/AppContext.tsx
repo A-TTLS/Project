@@ -396,38 +396,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // Rewards and Vouchers
   const [availableVouchers] = useState<VoucherItem[]>([
-    {
-      id: 'v1',
-      brand: 'Salad Atelier',
-      title: 'RM5 Off Salad Atelier',
-      points: 500,
-      discount: 'RM5 Off',
-      color: '#DDF0D3',
-    },
-    {
-      id: 'v2',
-      brand: 'Boost Juice',
-      title: '15% Off Boost Juice',
-      points: 650,
-      discount: '15% Off',
-      color: '#D8EDF8',
-    },
-    {
-      id: 'v3',
-      brand: 'Tealive',
-      title: 'Tealive Free Upsize',
-      points: 300,
-      discount: 'Free Upsize',
-      color: '#FFEFA0',
-    },
-    {
-      id: 'v4',
-      brand: 'Subway',
-      title: 'Subway 6-inch Healthy Meal',
-      points: 800,
-      discount: '20% Off',
-      color: '#DDF0D3',
-    },
+    // Coffee
+    { id: 'v_starbucks', brand: 'Starbucks', title: 'RM5 Off Americano / Cold Brew', points: 300, discount: 'RM5 Off', color: '#E0F2FE' },
+    { id: 'v_cbtl', brand: 'The Coffee Bean & Tea Leaf', title: 'RM4 Off Unsweetened Brewed Coffee / Tea', points: 250, discount: 'RM4 Off', color: '#E0E7FF' },
+    { id: 'v_zus', brand: 'ZUS Coffee', title: 'RM2 Off ZUS Clean Brew (Americano / Cold Brew)', points: 200, discount: 'RM2 Off', color: '#E0E7FF' },
+    // Drinks
+    { id: 'v_boost', brand: 'Boost Juice', title: '15% Off Boost Juice Low-Sugar Smoothie', points: 400, discount: '15% Off', color: '#D8EDF8' },
+    { id: 'v_chagee', brand: 'CHAGEE', title: 'RM3 Off Fresh Milk Tea (Zero Sugar / Less Sweet)', points: 250, discount: 'RM3 Off', color: '#FFEFA0' },
+    // Salad & Bowls
+    { id: 'v_salad_atelier', brand: 'Salad Atelier', title: 'RM5 Off Salad Atelier Nourish Bowl', points: 350, discount: 'RM5 Off', color: '#DDF0D3' },
+    { id: 'v_fish_bowl', brand: 'The Fish Bowl', title: 'RM5 Off Custom Poke Bowl', points: 350, discount: 'RM5 Off', color: '#DDF0D3' },
+    { id: 'v_la_juiceria', brand: 'La Juiceria Superfoods', title: 'RM6 Off Cold-Pressed Juice & Superfood Bowl', points: 400, discount: 'RM6 Off', color: '#DDF0D3' },
+    { id: 'v_subway', brand: 'Subway', title: 'RM4 Off Any 6-Inch Sub Set (Chicken Teriyaki, Tuna, Roasted Chicken, Turkey Breast, Egg Mayo & Veggie Delite)', points: 250, discount: 'RM4 Off', color: '#DDF0D3' },
+    { id: 'v_grabfood', brand: 'GrabFood', title: 'RM5 Off Healthy Meals Delivery', points: 350, discount: 'RM5 Off', color: '#DDF0D3' },
+    // Quick Meals
+    { id: 'v_familymart', brand: 'FamilyMart', title: 'RM3 Off Steamed Chicken Breast / Salmon Onigiri', points: 200, discount: 'RM3 Off', color: '#FDE2D2' },
+    { id: 'v_cumart', brand: 'CU Mart', title: 'RM3 Off Grilled Chicken Salad / Protein Bento', points: 200, discount: 'RM3 Off', color: '#FDE2D2' },
+    // Bread
+    { id: 'v_tedboy', brand: 'Tedboy Bakery', title: 'RM4 Off Wholemeal Artisan Loaf', points: 250, discount: 'RM4 Off', color: '#FEF3C7' },
+    { id: 'v_lavender', brand: 'Lavender Bakery', title: 'RM4 Off Multigrain & High-Fiber Bread', points: 250, discount: 'RM4 Off', color: '#FEF3C7' },
+    { id: 'v_verbena', brand: 'Verbena', title: 'RM4 Off Wholemeal & Multi-Grain Bread', points: 250, discount: 'RM4 Off', color: '#FEF3C7' },
+    { id: 'v_verrona', brand: 'Verrona', title: 'RM4 Off Low-Sugar European / Sourdough Bread', points: 250, discount: 'RM4 Off', color: '#FEF3C7' },
+    // Nuts & Snacks
+    { id: 'v_sig_nuts', brand: 'Signature Market', title: 'RM5 Off Roasted Pistachios, Walnuts & Mixed Nuts', points: 300, discount: 'RM5 Off', color: '#FCE7F3' },
+    { id: 'v_sig_granola', brand: 'Signature Market', title: 'RM4 Off Low-GI Granola & Trail Mix', points: 250, discount: 'RM4 Off', color: '#FCE7F3' },
+    { id: 'v_llaollao', brand: 'llaollao', title: 'RM4 Off Natural Frozen Yogurt with Fresh Fruits', points: 250, discount: 'RM4 Off', color: '#FCE7F3' },
+    // Fruits & Groceries
+    { id: 'v_jaya_grocer', brand: 'Jaya Grocer', title: 'RM10 Off Fresh Fruits, Produce & Lean Protein', points: 600, discount: 'RM10 Off', color: '#DCFCE7' },
+    { id: 'v_village_grocer', brand: 'Village Grocer', title: 'RM8 Off Fresh Fruits, Organic Greens & Healthy Groceries', points: 500, discount: 'RM8 Off', color: '#DCFCE7' },
+    { id: 'v_mbg', brand: 'MBG Fruit Shop', title: 'RM5 Off Fresh Cut Fruits & Berry Pack', points: 300, discount: 'RM5 Off', color: '#DCFCE7' },
   ]);
 
   const [claimedVouchers, setClaimedVouchers] = useState<ClaimedVoucher[]>([
