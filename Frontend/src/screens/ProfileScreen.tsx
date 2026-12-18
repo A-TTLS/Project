@@ -25,6 +25,7 @@ import {
   ModalOverlay,
 } from '../ui';
 import StreakCard from '@/components/StreakCard';
+import StepSyncCard from '@/components/StepSyncCard';
 
 interface ProfileScreenProps {
   onNavigate: (screen: string) => void;
@@ -352,6 +353,7 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
         </Row>
       </Card>
       <StreakCard/>
+      <StepSyncCard />
       {/* Health & Body Metrics Card */}
       <Card style={{ marginBottom: 16 }}>
         <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
