@@ -163,7 +163,11 @@ interface AppContextType {
   logWeight: (weightKg: number, note?: string) => Promise<any>;
   /** Adds to today's totals and saves the session on its own (workout_sessions). */
   logWorkout: (minutes: number, kcalBurned: number, label?: string, intensity?: 'Light' | 'Moderate' | 'Hard') => Promise<void>;
-  logMeal: (meal: Omit<MealItem, 'id' | 'logged'>) => Promise<void>;
+  /**
+   * share: who sees the auto post. Leave it out to follow the Profile settings
+   * (Auto-Share Meals / Private Profile); null = log without posting.
+   */
+  logMeal: (meal: Omit<MealItem, 'id' | 'logged'>, share?: 'public' | 'circle' | 'private' | null) => Promise<void>;
   updateMeal: (id: string, updatedFields: Partial<Omit<MealItem, 'id' | 'logged'>>) => Promise<any>;
   deleteMeal: (id: string) => Promise<void>;
 
@@ -1119,7 +1123,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   // Log Meal Action
-  const logMeal = async (newMeal: Omit<MealItem, 'id' | 'logged'>) => {
+  const logMeal = async (newMeal: Omit<MealItem, 'id' | 'logged'>, share?: 'public' | 'circle' | 'private' | null) => {
     const tempId = `m_${Date.now()}`;
     const cleanMealName = stripTranslatedChinese(newMeal.name) || newMeal.name;
     const rawPortion = Number(newMeal.portionMultiplier);
@@ -1169,8 +1173,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       liked: false,
       comments: [],
     };
-    const shareVisibility = preferences.privateProfile ? 'circle' : 'public';
-    if (preferences.autoShareMeals) {
+    const shareVisibility =
+      share !== undefined && share !== null ? share : preferences.privateProfile ? 'circle' : 'public';
+    const shouldShare = share === undefined ? preferences.autoShareMeals : share !== null;
+    if (shouldShare && shareVisibility !== 'private') {
       setFollowingPosts((prev) => [optimisticPost, ...prev]);
       if (shareVisibility === 'public') setDiscoverPosts((prev) => [optimisticPost, ...prev]);
     }
@@ -1207,7 +1213,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           console.warn('Supabase meals insert error:', error.message);
         }
 
-        if (preferences.autoShareMeals) {
+        if (shouldShare) {
           await supabase.from('social_posts').insert({
             user_id: userId,
             meal_id: data?.id || null,

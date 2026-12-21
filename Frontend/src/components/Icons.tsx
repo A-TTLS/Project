@@ -352,6 +352,19 @@ const vectorIcons: Record<string, VectorDef> = {
       </>
     ),
   },
+  pin: {
+    stroke: true,
+    path: (
+      <>
+        <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+        <circle cx="12" cy="10" r="3" />
+      </>
+    ),
+  },
+  comment: {
+    stroke: true,
+    path: <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.8-.8L3 21l1.9-5.2A8.4 8.4 0 0 1 3 11.5 8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 9 8.5Z" />,
+  },
   alert: {
     stroke: true,
     path: (

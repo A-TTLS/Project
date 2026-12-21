@@ -3,10 +3,12 @@ import { View, TextInput, Pressable } from 'react-native-web';
 import { useApp, type SocialPost } from '../context/AppContext';
 import { useSocial } from '../hooks/useSocial';
 import type { FeedFilter, FeedTab, Visibility } from '../services/socialService';
-import FeedPostCard, { getFoodTags } from './FeedPostCard';
+import { getFoodTags } from './FeedPostCard';
+import { MasonryGrid, PostGridTile } from './PostGrid';
 import { stripTranslatedChinese } from '../utils/textSanitizer';
 import { ExportCardModal } from './ExportCardModal';
 import { ProfileLink, useProfileViewer } from './ProfileViewer';
+import { ShareDayButton } from './ShareDaySheet';
 import { Title, Row, Txt, Ring, Post, IconBox, Pill, Card, Btn, Icon, c } from '../ui';
 
 // Member 5 · Social → Following and Discover tabs (SCRUM-61).
@@ -46,14 +48,13 @@ const searchStyle = {
   outlineStyle: 'none',
 } as any;
 
-export default function SocialFeedTab({ tab, header }: { tab: FeedTab; header?: ReactNode }) {
+export default function SocialFeedTab({ tab, header, onFindPeople }: { tab: FeedTab; header?: ReactNode; onFindPeople?: () => void }) {
   const { showToast } = useApp();
   const feed = useSocial(tab);
   const [selectedChip, setSelectedChip] = useState<ExtendedFilter>('all');
-  const [showExportCard, setShowExportCard] = useState(false);
 
   // A follow, like or comment made on someone's profile page shows here too.
-  const { changes } = useProfileViewer();
+  const { changes, openPost } = useProfileViewer();
   const seenChanges = useRef(changes);
   useEffect(() => {
     if (changes === seenChanges.current) return;
@@ -115,23 +116,22 @@ export default function SocialFeedTab({ tab, header }: { tab: FeedTab; header?: 
 
       {/* Following: progress rings for me and my squad */}
       {isFollowing && feed.people.length > 0 ? (
-        <Row style={{ justifyContent: 'space-around', marginBottom: 20, flexWrap: 'wrap', gap: 8 }}>
+        <div style={{ display: 'flex', gap: 6, overflowX: 'auto', marginBottom: 18, marginInline: -4, padding: '2px 4px 6px', scrollbarWidth: 'none' }}>
           {feed.people.map((p) => (
-            <ProfileLink key={p.user_id} userId={p.user_id} name={p.name} style={{ alignItems: 'center', width: 70 }}>
+            <ProfileLink key={p.user_id} userId={p.user_id} name={p.name} style={{ alignItems: 'center', width: 70, flexShrink: 0 }}>
               <Ring size={56} label={`${p.pct_today}%`} progress={Math.min(p.pct_today, 100) / 100} />
               <Txt s={12} w="700" style={{ marginTop: 6 }} numberOfLines={1}>{p.is_me ? 'You' : p.name}</Txt>
               <Txt s={10} color={c.mute}>today</Txt>
             </ProfileLink>
           ))}
-        </Row>
+        </div>
       ) : null}
 
-      {isFollowing ? (
-        <ShareCard
-          onShare={async (caption, v) => notify(await feed.share(caption, v))}
-          onExportExternal={() => setShowExportCard(true)}
-        />
-      ) : null}
+      {/* Both feeds: Discover suggests Everyone, Following suggests Followers. */}
+      <ShareDayButton
+        defaultVisibility={isFollowing ? 'circle' : 'public'}
+        onPost={async (caption, v, card) => notify(await feed.share(caption, v, card))}
+      />
 
       {/* Discover: search and filters */}
       {!isFollowing ? (
@@ -170,16 +170,19 @@ export default function SocialFeedTab({ tab, header }: { tab: FeedTab; header?: 
 
       {feed.loading && visiblePosts.length === 0 ? <Txt color={c.mute}>Loading posts…</Txt> : null}
 
-      {visiblePosts.map((post) => (
-        <FeedPostCard
-          key={post.post_id}
-          post={post}
-          onLike={() => void feed.toggleLike(post)}
-          onComment={async (text) => notify(await feed.comment(post, text))}
-          onFollow={async () => notify(await feed.toggleFollow(post))}
-          onVisibility={async (v) => notify(await feed.changeVisibility(post, v))}
-        />
-      ))}
+      {/* SCRUM-82: two-column grid; tap a tile for the full post */}
+      {visiblePosts.length > 0 ? (
+        <MasonryGrid>
+          {visiblePosts.map((post) => (
+            <PostGridTile
+              key={post.post_id}
+              post={post}
+              onOpen={() => openPost(post)}
+              onLike={() => void feed.toggleLike(post)}
+            />
+          ))}
+        </MasonryGrid>
+      ) : null}
 
       {!feed.loading && visiblePosts.length === 0 && !feed.error ? (
         <Card bg={c.green} style={{ marginBottom: 16 }}>
@@ -189,6 +192,11 @@ export default function SocialFeedTab({ tab, header }: { tab: FeedTab; header?: 
               <Txt s={12} color={c.mute} style={{ marginTop: 2 }}>
                 Follow people from Discover, or join a squad in Groups, to see their meals here.
               </Txt>
+              {onFindPeople ? (
+                <View style={{ marginTop: 10, alignSelf: 'flex-start' }}>
+                  <Pill icon="users" onPress={onFindPeople}>Find people</Pill>
+                </View>
+              ) : null}
             </>
           ) : (
             <>
@@ -205,152 +213,11 @@ export default function SocialFeedTab({ tab, header }: { tab: FeedTab; header?: 
         </View>
       ) : null}
 
-      <ExportCardModal visible={showExportCard} onClose={() => setShowExportCard(false)} />
+      {/* Room so the floating Share button never covers the last tiles */}
+      {/* Room so the floating Share my day button never covers the last posts. */}
+      <View style={{ height: 56 }} />
+
     </>
-  );
-}
-
-// SCRUM-25: share today's progress card, choosing who sees it.
-function ShareCard({
-  onShare,
-  onExportExternal,
-}: {
-  onShare: (caption: string, visibility: Visibility) => Promise<boolean>;
-  onExportExternal: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [caption, setCaption] = useState('');
-  const [visibility, setVisibility] = useState<Visibility>('circle');
-  const [busy, setBusy] = useState(false);
-
-  if (!open) {
-    return (
-      <Card
-        bg={c.yellow}
-        style={{
-          width: '94%',
-          alignSelf: 'center',
-          marginBottom: 16,
-          paddingVertical: 14,
-          paddingHorizontal: 16,
-        }}
-      >
-        <Row style={{ justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-          <Row style={{ alignItems: 'center', gap: 8, flexShrink: 0 }}>
-            <View
-              style={{
-                width: 30,
-                height: 30,
-                borderRadius: 10,
-                backgroundColor: '#DDF0D3',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Icon name="share" size={15} color="#166534" />
-            </View>
-            <Txt s={14} w="800">Share Today's Progress</Txt>
-          </Row>
-          <Txt
-            s={11}
-            color={c.mute}
-            style={{ flex: 1, textAlign: 'right' }}
-            numberOfLines={2}
-          >
-            Let your squad cheer you on
-          </Txt>
-        </Row>
-
-        <Row style={{ gap: 10, marginTop: 14 }}>
-          <Pressable
-            onPress={onExportExternal}
-            style={({ pressed }: { pressed: boolean }) => ({
-              flex: 1,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 6,
-              backgroundColor: c.card,
-              paddingVertical: 9,
-              paddingHorizontal: 12,
-              borderRadius: 999,
-              opacity: pressed ? 0.78 : 1,
-              cursor: 'pointer' as any,
-            })}
-          >
-            <Icon name="share" size={14} color={c.ink} />
-            <Txt s={12} w="700" color={c.ink}>Export</Txt>
-          </Pressable>
-
-          <Pressable
-            onPress={() => setOpen(true)}
-            style={({ pressed }: { pressed: boolean }) => ({
-              flex: 1,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 6,
-              backgroundColor: c.card,
-              paddingVertical: 9,
-              paddingHorizontal: 12,
-              borderRadius: 999,
-              opacity: pressed ? 0.78 : 1,
-              cursor: 'pointer' as any,
-            })}
-          >
-            <Txt s={12} w="700" color={c.ink}>Share</Txt>
-            <Icon name="arrow" size={14} color={c.ink} />
-          </Pressable>
-        </Row>
-      </Card>
-    );
-  }
-
-  return (
-    <Card bg={c.yellow} style={{ width: '94%', alignSelf: 'center', marginBottom: 16 }}>
-      <Txt w="800" style={{ marginBottom: 8 }}>Share Today's Progress</Txt>
-      <TextInput
-        value={caption}
-        onChangeText={setCaption}
-        placeholder="Say something (optional)"
-        placeholderTextColor="#94A3B8"
-        maxLength={200}
-        style={{ ...searchStyle, height: 42, marginBottom: 10 }}
-      />
-      <Txt s={11} color={c.mute} style={{ marginBottom: 6 }}>Who can see it?</Txt>
-      <Row style={{ gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
-        <Pill icon="users" active={visibility === 'circle'} onPress={() => setVisibility('circle')}>My squad</Pill>
-        <Pill icon="globe" active={visibility === 'public'} onPress={() => setVisibility('public')}>Everyone</Pill>
-      </Row>
-      <Row style={{ gap: 8 }}>
-        <Btn
-          bg={c.card}
-          style={{ flex: 1 }}
-          onPress={() => {
-            setOpen(false);
-            setCaption('');
-          }}
-        >
-          Cancel
-        </Btn>
-        <Btn
-          bg={c.green}
-          style={{ flex: 1 }}
-          onPress={async () => {
-            if (busy) return;
-            setBusy(true);
-            const ok = await onShare(caption, visibility);
-            setBusy(false);
-            if (ok) {
-              setOpen(false);
-              setCaption('');
-            }
-          }}
-        >
-          {busy ? 'Sharing…' : 'Share'}
-        </Btn>
-      </Row>
-    </Card>
   );
 }
 

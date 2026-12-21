@@ -35,7 +35,7 @@ export interface SocialState {
   comment: (post: FeedPost, text: string) => Promise<Result>;
   toggleFollow: (post: FeedPost) => Promise<Result>;
   changeVisibility: (post: FeedPost, visibility: Visibility) => Promise<Result>;
-  share: (caption: string, visibility: Visibility) => Promise<Result>;
+  share: (caption: string, visibility: Visibility, cardImage?: Blob | null) => Promise<Result>;
 }
 
 function readableError(err: unknown): string {
@@ -145,9 +145,9 @@ export function useSocial(tab: FeedTab): SocialState {
   );
 
   const share = useCallback(
-    async (caption: string, visibility: Visibility): Promise<Result> => {
+    async (caption: string, visibility: Visibility, cardImage?: Blob | null): Promise<Result> => {
       try {
-        await shareDayCard(caption, visibility);
+        await shareDayCard(caption, visibility, cardImage);
         await reload();
         return { success: true, message: 'Shared your progress card!' };
       } catch (err) {

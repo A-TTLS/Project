@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { uploadMealImage } from '../services/mealImageUpload';
+import type { Visibility } from '../services/socialService';
+import { VISIBILITY_HINT, VISIBILITY_LABEL, VISIBILITY_OPTIONS } from '../components/FeedPostCard';
 import type { VisionFoodItem } from '../services/visionService';
 import { ResultPhotoHeader } from '../components/scanner/ResultPhotoHeader';
 import { LocationPicker, saveRecentLocation } from '../components/scanner/LocationPicker';
@@ -250,6 +252,7 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
     proteinGoal,
     carbsGoal,
     fatGoal,
+    preferences,
   } = useApp();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -262,7 +265,9 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
   const [baseFat, setBaseFat] = useState<number>(0);
   const [calorieInput, setCalorieInput] = useState<string>('0');
   const [isCalorieFocused, setIsCalorieFocused] = useState<boolean>(false);
-  const [shareSocial, setShareSocial] = useState(true);
+  // SCRUM-82: the same Everyone / Followers / Only me choice as the feed.
+  const [shareSocial, setShareSocial] = useState(preferences.autoShareMeals);
+  const [shareVisibility, setShareVisibility] = useState<Visibility>(preferences.privateProfile ? 'circle' : 'public');
   const [location, setLocation] = useState('');
   const [mealName, setMealName] = useState('');
   const [editingName, setEditingName] = useState(false);
@@ -528,11 +533,17 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
     if (editingMeal) {
       await updateMeal(editingMeal.id, mealFields);
     } else {
-      await logMeal(mealFields);
+      await logMeal(mealFields, shareSocial ? shareVisibility : null);
     }
 
     if (shareSocial && !editingMeal) {
-      showToast('Logged and shared with Roomie Diet Squad circle!');
+      showToast(
+        shareVisibility === 'public'
+          ? 'Logged and shared with everyone!'
+          : shareVisibility === 'circle'
+            ? 'Logged and shared with your followers!'
+            : 'Logged and posted to your profile (only you)',
+      );
     }
 
     if (!editingMeal) {
@@ -1425,11 +1436,12 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
               border: '1px solid var(--scan-glass-border)',
               boxShadow: '0 6px 18px rgba(27, 35, 64, 0.05)',
               display: 'flex',
-              alignItems: 'center',
+              flexDirection: 'column',
               gap: 12,
               minWidth: 0,
             }}
           >
+           <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
             <div
               style={{
                 width: 40,
@@ -1457,7 +1469,7 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
                   textOverflow: 'ellipsis',
                 }}
               >
-                Share to Group Circle
+                Share to feed
               </div>
               <div
                 style={{
@@ -1469,7 +1481,7 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
                   textOverflow: 'ellipsis',
                 }}
               >
-                Following · Roomie Diet Squad
+                {shareSocial ? VISIBILITY_HINT[shareVisibility] : 'Only logged in your diary'}
               </div>
             </div>
 
@@ -1477,7 +1489,7 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
               type="button"
               role="switch"
               aria-checked={shareSocial}
-              aria-label="Share to Group Circle"
+              aria-label="Share to feed"
               onClick={() => setShareSocial((prev) => !prev)}
               style={{
                 width: 50,
@@ -1507,6 +1519,37 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
                 }}
               />
             </button>
+           </div>
+
+            {shareSocial ? (
+              <div role="radiogroup" aria-label="Who can see it?" style={{ display: 'flex', gap: 8 }}>
+                {VISIBILITY_OPTIONS.map((v) => {
+                  const active = shareVisibility === v;
+                  return (
+                    <button
+                      key={v}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setShareVisibility(v)}
+                      style={{
+                        flex: 1,
+                        height: 36,
+                        borderRadius: 999,
+                        border: active ? '1px solid rgba(21, 128, 61, 0.45)' : '1px solid rgba(27, 35, 64, 0.14)',
+                        background: active ? 'rgba(74, 222, 128, 0.18)' : '#FFFFFF',
+                        color: active ? '#15803D' : 'var(--scan-navy)',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {VISIBILITY_LABEL[v]}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
           </div>
 
           {/* ─── AI Health Suggestion Card (Soft coral-to-cream gradient, 28px radius) ─── */}
