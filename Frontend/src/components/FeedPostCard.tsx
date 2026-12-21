@@ -140,7 +140,7 @@ export default function FeedPostCard({ post, onLike, onComment, onFollow, onVisi
   const [editingVisibility, setEditingVisibility] = useState(false);
 
   const comments = showAllComments ? post.comments : post.comments.slice(-2);
-  const place = [post.location_name || 'Campus spot', timeAgo(post.created_at)].join(' · ');
+  const place = [post.location_name?.trim(), timeAgo(post.created_at)].filter(Boolean).join(' · ');
   const displayCaption = post.caption ? stripTranslatedChinese(post.caption) : null;
 
   const send = async () => {

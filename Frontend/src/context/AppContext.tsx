@@ -807,7 +807,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           const authorName = profile?.full_name || profile?.username || 'Campus Foodie';
           const authorStreak = profile?.streak_days || 1;
           const authorAvatar = profile?.avatar_url || undefined;
-          const location = p.location_name || 'Campus Spot';
+          const location = typeof p.location_name === 'string' ? p.location_name.trim() : '';
           const postDate = new Date(p.created_at).toLocaleDateString([], { month: 'short', day: 'numeric' });
 
           const likesArr = p.post_likes || [];
@@ -823,7 +823,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           return {
             id: p.id,
             user: authorName,
-            place: `${location} · ${postDate}`,
+            place: location ? `${location} · ${postDate}` : postDate,
             kcal: `${p.calories || 0} kcal`,
             pct: `${p.pct_daily_goal || 0}% of daily target`,
             caption: stripTranslatedChinese(p.caption || ''),
@@ -1153,12 +1153,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const dailyGoal = calorieGoal || 1850;
     const pct = Math.round((newMeal.kcal / dailyGoal) * 100);
     const caption = `Just logged ${cleanMealName} for ${newMeal.category.toLowerCase()} · ${newMeal.kcal} kcal · ${newMeal.protein}g protein`;
-    const resolvedLocation = newMeal.location?.trim() || 'UTM Campus';
+    const resolvedLocation = newMeal.location?.trim() || null;
 
     const optimisticPost: SocialPost = {
       id: `sp_${Date.now()}`,
       user: userName || 'CalorieSnap User',
-      place: `${resolvedLocation} · just now`,
+      place: resolvedLocation ? `${resolvedLocation} · just now` : 'just now',
       kcal: `${newMeal.kcal} kcal`,
       pct: `${pct}% of daily target`,
       caption,
@@ -1295,7 +1295,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }).eq('id', id).eq('user_id', userId);
         if (error) console.warn('Supabase meal update error:', error.message);
         if (updatedFields.location !== undefined) {
-          const nextLocationName = updatedFields.location.trim() || 'UTM Campus';
+          const nextLocationName = updatedFields.location.trim() || null;
           const { error: postLocError } = await supabase
             .from('social_posts')
             .update({ location_name: nextLocationName })
