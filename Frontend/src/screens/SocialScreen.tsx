@@ -18,7 +18,7 @@ export default function SocialScreen({ onNavigate, initialTab = 0 }: SocialScree
 
   return (
     <Screen tab="Social" onSelectTab={onNavigate}>
-      {activeTab === 0 && <SocialFeedTab key="following" tab="following" header={tabs} />}
+      {activeTab === 0 && <SocialFeedTab key="following" tab="following" header={tabs} onFindPeople={() => setActiveTab(1)} />}
       {activeTab === 1 && <SocialFeedTab key="discover" tab="discover" header={tabs} />}
       {activeTab === 2 && <SquadTab header={tabs} />}
     </Screen>

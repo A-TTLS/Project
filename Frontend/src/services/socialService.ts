@@ -1,5 +1,6 @@
 import { supabase } from './supabaseClient';
 import { stripTranslatedChinese } from '../utils/textSanitizer';
+import { uploadMealImage } from './mealImageUpload';
 
 // Member 5 · Social: Following & Discover feeds, likes, comments, follows,
 // post visibility and sharing a daily progress card.
@@ -121,8 +122,11 @@ function startOfTodayMY(): string {
   return new Date(my.getTime() - 8 * 60 * 60 * 1000).toISOString();
 }
 
-/** SCRUM-25: share today's progress card with my circle (or publicly). */
-export async function shareDayCard(caption: string, visibility: Visibility): Promise<void> {
+/**
+ * SCRUM-25: share today's progress card with my circle (or publicly).
+ * SCRUM-82: the card picture, when given, becomes the post's photo.
+ */
+export async function shareDayCard(caption: string, visibility: Visibility, cardImage?: Blob | null): Promise<void> {
   const userId = await currentUserId();
   if (!userId) throw new Error('Not signed in');
 
@@ -136,10 +140,22 @@ export async function shareDayCard(caption: string, visibility: Visibility): Pro
   const calories = (meals ?? []).reduce((sum, m: { calories: number | null }) => sum + (m.calories ?? 0), 0);
   const target = profile?.daily_calorie_target || 1850;
 
+  // The picture is a nice extra: if the upload fails, the post still goes out without it.
+  let imageUrl: string | null = null;
+  if (cardImage) {
+    try {
+      const file = new File([cardImage], 'progress-card.png', { type: 'image/png' });
+      imageUrl = (await uploadMealImage(file, userId)).publicUrl;
+    } catch (err) {
+      console.warn('Progress card upload skipped:', err);
+    }
+  }
+
   const { error } = await supabase.from('social_posts').insert({
     user_id: userId,
     caption: caption.trim() || `Today's check-in: ${(meals ?? []).length} meals logged 💪`,
     location_name: 'Daily progress',
+    image_url: imageUrl,
     calories,
     pct_daily_goal: Math.round((calories / target) * 100),
     visibility,

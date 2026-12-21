@@ -8,19 +8,29 @@ import { Row, Txt, Avatar, Pill, Card, c, Icon } from '../ui';
 // Member 5 · One post in the Following or Discover feed (SCRUM-64).
 // Authors also get the "who can see this" switch (SCRUM-27).
 
-const VISIBILITY_LABEL: Record<Visibility, string> = {
-  public: 'Public',
-  circle: 'Squad',
+// The same three choices everywhere a post is made or edited (SCRUM-82).
+// 'circle' reaches followers and squadmates (member3_followers_visibility.sql).
+export const VISIBILITY_LABEL: Record<Visibility, string> = {
+  public: 'Everyone',
+  circle: 'Followers',
   private: 'Only me',
 };
 
-const VISIBILITY_ICON: Record<Visibility, string> = {
+export const VISIBILITY_HINT: Record<Visibility, string> = {
+  public: 'Shows in Discover and in your followers\' Following.',
+  circle: 'Only your followers and squad, in their Following.',
+  private: 'Only you, on your profile.',
+};
+
+export const VISIBILITY_OPTIONS: Visibility[] = ['public', 'circle', 'private'];
+
+export const VISIBILITY_ICON: Record<Visibility, string> = {
   public: 'globe',
   circle: 'users',
   private: 'lock',
 };
 
-function timeAgo(iso: string): string {
+export function timeAgo(iso: string): string {
   const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
   if (minutes < 1) return 'just now';
   if (minutes < 60) return `${minutes}m ago`;

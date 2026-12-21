@@ -2,11 +2,11 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { createPortal } from 'react-dom';
 import { View, Pressable } from 'react-native-web';
 import { useApp } from '../context/AppContext';
-import { addComment, setFollow, setLike, setPostVisibility, type FeedPost, type Visibility } from '../services/socialService';
+import { setFollow, type FeedPost } from '../services/socialService';
 import { getConnections, getPublicProfile, getUserPosts, type Direction, type PersonRow, type PublicProfile } from '../services/profileService';
-import FeedPostCard from './FeedPostCard';
+import PostDetail from './PostDetail';
+import { MasonryGrid, PostGridTile } from './PostGrid';
 import { Avatar, Btn, Card, Icon, Pill, Row, Txt, c } from '../ui';
-import { stripTranslatedChinese } from '../utils/textSanitizer';
 
 // SCRUM-79 · Visit Profile.
 // Tap a name or photo anywhere in Social (posts, progress rings, squad board) or
@@ -107,7 +107,7 @@ export function ProfileViewerProvider({ children }: { children: ReactNode }) {
                 ) : top.kind === 'connections' ? (
                   <ConnectionsPage key={`c-${top.id}-${top.direction}`} view={top} onBack={back} onChanged={onChanged} />
                 ) : (
-                  <PostPage key={`post-${top.post.post_id}`} post={top.post} onBack={back} onChanged={onChanged} />
+                  <PostDetail key={`post-${top.post.post_id}`} post={top.post} onBack={back} onChanged={onChanged} />
                 )}
               </div>
             </div>,
@@ -299,11 +299,11 @@ function ProfilePage({ id, onBack, onClose, onChanged }: { id: string; onBack: (
           ) : null}
 
           {posts && posts.length > 0 ? (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
+            <MasonryGrid>
               {posts.map((p) => (
-                <PostTile key={p.post_id} post={p} onPress={() => openPost(p)} />
+                <PostGridTile key={p.post_id} post={p} showAuthor={false} onOpen={() => openPost(p)} />
               ))}
-            </div>
+            </MasonryGrid>
           ) : null}
         </>
       ) : null}
@@ -352,98 +352,6 @@ function ProfileSkeleton() {
       {block('100%', 64, 18)}
       {block('100%', 46, 999)}
     </View>
-  );
-}
-
-// A post as a grid tile: photo on top (or a coloured card when there is no
-// photo, e.g. a shared day-progress card), then two lines of caption and likes.
-function PostTile({ post, onPress }: { post: FeedPost; onPress: () => void }) {
-  const caption = post.caption ? stripTranslatedChinese(post.caption) : '';
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityLabel={caption || 'Open post'}
-      style={{ backgroundColor: c.card, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: c.line, cursor: 'pointer' } as any}
-    >
-      {post.image_url ? (
-        <img src={post.image_url} alt="" style={{ width: '100%', aspectRatio: '4 / 5', objectFit: 'cover', display: 'block' }} />
-      ) : (
-        <View style={{ aspectRatio: 4 / 5, backgroundColor: c.yellow, alignItems: 'center', justifyContent: 'center', padding: 10 } as any}>
-          <Txt s={26} w="800">{post.calories ?? '–'}</Txt>
-          <Txt s={11} color={c.mute}>kcal</Txt>
-          {post.pct_daily_goal != null ? (
-            <Txt s={11} w="700" style={{ marginTop: 6 }}>{post.pct_daily_goal}% of goal</Txt>
-          ) : null}
-        </View>
-      )}
-      <View style={{ padding: 9, gap: 4 }}>
-        <Txt s={12} w="700" numberOfLines={2} style={{ minHeight: 32 }}>{caption || 'Shared my day'}</Txt>
-        <Row style={{ gap: 4 }}>
-          <Icon name={post.liked_by_me ? 'heartFill' : 'heart'} size={12} color={post.liked_by_me ? '#E11D48' : c.mute} />
-          <Txt s={11} color={c.mute}>{post.like_count}</Txt>
-          {post.visibility !== 'public' ? (
-            <Txt s={11} color={c.mute} style={{ marginLeft: 'auto' as any }}>{post.visibility === 'circle' ? 'Squad' : 'Only me'}</Txt>
-          ) : null}
-        </Row>
-      </View>
-    </Pressable>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// One post, full size, with likes and comments
-// ---------------------------------------------------------------------------
-function PostPage({ post: initial, onBack, onChanged }: { post: FeedPost; onBack: () => void; onChanged: () => void }) {
-  const { showToast } = useApp();
-  const [post, setPost] = useState(initial);
-
-  const like = async () => {
-    const liked = !post.liked_by_me;
-    const before = post;
-    setPost({ ...post, liked_by_me: liked, like_count: post.like_count + (liked ? 1 : -1) });
-    try { await setLike(post.post_id, liked); onChanged(); } catch { setPost(before); }
-  };
-
-  const comment = async (text: string) => {
-    try {
-      await addComment(post.post_id, text);
-      setPost((p) => ({ ...p, comments: [...p.comments, { author: 'you', content: text.trim() }] }));
-      onChanged();
-      showToast('Comment posted!');
-      return true;
-    } catch (err) {
-      showToast(errorText(err));
-      return false;
-    }
-  };
-
-  const follow = async () => {
-    const next = !post.is_following;
-    try {
-      await setFollow(post.author_id, next);
-      setPost((p) => ({ ...p, is_following: next }));
-      onChanged();
-      showToast(next ? `Following ${post.author_name}` : `Unfollowed ${post.author_name}`);
-    } catch (err) {
-      showToast(errorText(err));
-    }
-  };
-
-  const visibility = async (v: Visibility) => {
-    try {
-      await setPostVisibility(post.post_id, v);
-      setPost((p) => ({ ...p, visibility: v }));
-      onChanged();
-    } catch (err) {
-      showToast(errorText(err));
-    }
-  };
-
-  return (
-    <>
-      <TopBar title="Post" onBack={onBack} />
-      <FeedPostCard post={post} onLike={() => void like()} onComment={comment} onFollow={() => void follow()} onVisibility={(v) => void visibility(v)} />
-    </>
   );
 }
 
