@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext';
 import { uploadMealImage } from '../services/mealImageUpload';
 import type { VisionFoodItem } from '../services/visionService';
 import { ResultPhotoHeader } from '../components/scanner/ResultPhotoHeader';
+import { LocationPicker, saveRecentLocation } from '../components/scanner/LocationPicker';
 import { NoFoodView } from '../components/scanner/NoFoodView';
 import {
   fetchRecentMealsForAdvice,
@@ -262,6 +263,7 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
   const [calorieInput, setCalorieInput] = useState<string>('0');
   const [isCalorieFocused, setIsCalorieFocused] = useState<boolean>(false);
   const [shareSocial, setShareSocial] = useState(true);
+  const [location, setLocation] = useState('');
   const [mealName, setMealName] = useState('');
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
@@ -356,6 +358,7 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
     const initialIdx = getInitialPortionIndex(savedMultiplier);
     setPortionIndex(initialIdx);
     setMealName(editingMeal?.name || visionResult?.meal_title || capturedMeal?.name || '');
+    setLocation(editingMeal?.location || capturedMeal?.location || '');
     if (editingMeal) setCategory(editingMeal.category);
 
     const firstChoice = choices[0];
@@ -504,6 +507,10 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
 
     const portionLabel = PORTIONS[portionIndex]?.label ?? '1x';
     const savedPortionMultiplier = Math.round(currentMult * 100) / 100;
+    const trimmedLocation = location.trim();
+    if (trimmedLocation) {
+      saveRecentLocation(trimmedLocation);
+    }
     const mealFields = {
       name: mealName || activeItem.name,
       category,
@@ -515,6 +522,7 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
       image: finalImageUrl,
       imageUrl: finalImageUrl,
       portionMultiplier: savedPortionMultiplier,
+      location: trimmedLocation || undefined,
     };
 
     if (editingMeal) {
@@ -1634,6 +1642,9 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
               {aiSuggestion.statsSummary}
             </div>
           </div>
+
+          {/* ─── Editable Restaurant / Kopitiam Location Bar (below AI Suggestion) ─── */}
+          <LocationPicker variant="card" value={location} onChange={setLocation} animationDelay="400ms" />
         </div>
       </div>
 
