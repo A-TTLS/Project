@@ -1,23 +1,28 @@
 import React, { useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { View, TextInput, Pressable } from 'react-native-web';
 import { useApp } from '../context/AppContext';
 import { useSquad } from '../hooks/useSquad';
-import { CHEER_EMOJIS, slotPhoto, type BoardMember, type CheerCount, type CheerEmoji, type MealSlot } from '../services/squadService';
+import { CHEER_EMOJIS, slotPhoto, type BoardMember, type CheerCount, type CheerEmoji, type MealSlot, type SquadRole } from '../services/squadService';
 import { ProfileLink } from './ProfileViewer';
 import { Title, Row, Txt, Avatar, Ring, IconBox, Pill, Card, Btn, c, Icon } from '../ui';
 
 // Member 5 · Roomie Diet Squad (Social → Groups tab).
 // Signed in: real squads from Supabase. Signed out: the original demo board.
+// SCRUM-81: one clean squad header (members, streak, invite), simpler member cards,
+// and the squad settings (invite code, members, join or start, leave) in one sheet.
 
 const SLOTS: MealSlot[] = ['Breakfast', 'Lunch', 'Dinner'];
 
 const todayLabel = () =>
-  new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 
 const displayName = (m: BoardMember) => (m.is_me ? 'You' : m.full_name ?? m.username ?? 'Member');
 
 const hasSlot = (m: BoardMember, slot: MealSlot) =>
   slot === 'Breakfast' ? m.has_breakfast : slot === 'Lunch' ? m.has_lunch : m.has_dinner;
+
+const hasLogged = (m: BoardMember) => m.has_breakfast || m.has_lunch || m.has_dinner || (m.snack_count ?? 0) > 0;
 
 const inputStyle = {
   flex: 1,
@@ -31,23 +36,40 @@ const inputStyle = {
   color: c.ink,
 } as const;
 
+const TILE_HEIGHT = 80;
+
+// Some saved photo links (e.g. expired Google photos) no longer load; show the initial instead.
+function MemberAvatar({ size, uri, label }: { size: number; uri?: string | null; label: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!uri || failed) return <Avatar size={size} label={label} />;
+  return (
+    <>
+      <Avatar size={size} uri={uri} label={label} />
+      <img src={uri} alt="" onError={() => setFailed(true)} style={{ display: 'none' }} />
+    </>
+  );
+}
+
 export default function SquadTab({ header }: { header?: ReactNode }) {
   const { showToast } = useApp();
   const squad = useSquad();
   // The board opens on a preview (you first, then two more) so the rest of the page stays in reach.
   const [showAll, setShowAll] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
 
-  const notify = (res: { success: boolean; message: string }) =>
-    showToast(res.message);
+  const notify = (res: { success: boolean; message: string }) => showToast(res.message);
 
   if (!squad.isLive) return <DemoSquad loading={squad.loading} header={header} />;
+
+  const active = squad.activeSquad;
+  const board = [...squad.board].sort((a, b) => Number(b.is_me) - Number(a.is_me));
 
   return (
     <>
       <Title
         title="Your little circle."
         sub="Show up for yourself. Cheer for each other."
-        right={<IconBox label="rotate" onPress={() => void squad.reload()} />}
+        right={<IconBox label="settings" onPress={() => setShowSettings(true)} />}
       />
       {header}
 
@@ -61,190 +83,292 @@ export default function SquadTab({ header }: { header?: ReactNode }) {
 
       {squad.loading && squad.squads.length === 0 ? (
         <Txt color={c.mute}>Loading your squad…</Txt>
-      ) : squad.activeSquad ? (
+      ) : active ? (
         <>
           {squad.squads.length > 1 ? (
-            <Row style={{ flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+            <div role="tablist" aria-label="Your squads" style={chipRow}>
               {squad.squads.map((s) => (
-                <Pill key={s.id} active={s.id === squad.activeSquad?.id} onPress={() => squad.selectSquad(s.id)}>
-                  {s.name}
-                </Pill>
+                <div key={s.id} style={{ flexShrink: 0 }}>
+                  <Pill active={s.id === active.id} icon="users" onPress={() => squad.selectSquad(s.id)}>
+                    {s.name}
+                  </Pill>
+                </div>
               ))}
-            </Row>
+            </div>
           ) : null}
 
-          <SquadCard
-            name={squad.activeSquad.name}
-            memberCount={squad.activeSquad.member_count}
-            totalStreak={squad.activeSquad.total_streak}
-            inviteCode={squad.activeSquad.invite_code}
-            onCopied={(msg) => showToast(msg)}
+          <SquadHero
+            name={active.name}
+            members={board}
+            memberCount={active.member_count}
+            totalStreak={active.total_streak}
+            inviteCode={active.invite_code}
+            onToast={showToast}
           />
 
-          <BoardHeading
-            logged={squad.board.filter((m) => m.has_breakfast || m.has_lunch || m.has_dinner || (m.snack_count ?? 0) > 0).length}
-            total={squad.board.length}
-          />
+          <BoardHeading logged={board.filter(hasLogged).length} total={board.length} />
 
-          {previewRows([...squad.board].sort((a, b) => Number(b.is_me) - Number(a.is_me)), showAll).map((m) => (
+          {previewRows(board, showAll).map((m) => (
             <BoardRow
               key={m.user_id}
               member={m}
               cheers={squad.cheers.filter((ch) => ch.target_user_id === m.user_id)}
               isAdmin={squad.roles[m.user_id] === 'admin'}
-              canRemove={squad.activeSquad?.my_role === 'admin' && !m.is_me}
               onNudge={async (slot) => notify(await squad.nudge(m, slot))}
               onCheer={async (slot, emoji) => notify(await squad.cheer(m, slot, emoji))}
-              onRemove={async () => notify(await squad.remove(m))}
             />
           ))}
-          <SeeAllToggle total={squad.board.length} showAll={showAll} onToggle={() => setShowAll((v) => !v)} />
+          <SeeAllToggle total={board.length} showAll={showAll} onToggle={() => setShowAll((v) => !v)} />
 
-          {squad.board.length === 1 ? (
-            <Txt s={12} color={c.mute} style={{ textAlign: 'center', marginBottom: 12 }}>
-              It's just you so far. Share the invite code with your roommates!
+          {board.length === 1 ? (
+            <InviteNudge code={active.invite_code} onToast={showToast} />
+          ) : (
+            <Txt s={11} color={c.mute} style={{ textAlign: 'center', marginTop: 4, lineHeight: 16 }}>
+              Tap a logged meal to cheer, or an empty one to nudge.{'\n'}Private meals show a check, not the photo.
             </Txt>
+          )}
+
+          {showSettings ? (
+            <SquadSettingsSheet
+              name={active.name}
+              inviteCode={active.invite_code}
+              isAdmin={active.my_role === 'admin'}
+              memberCount={active.member_count}
+              members={board}
+              roles={squad.roles}
+              onToast={showToast}
+              onClose={() => setShowSettings(false)}
+              onRemove={async (m) => notify(await squad.remove(m))}
+              onCreate={async (n) => {
+                notify(await squad.create(n));
+                setShowSettings(false);
+              }}
+              onJoin={async (code) => {
+                notify(await squad.join(code));
+                setShowSettings(false);
+              }}
+              onLeave={async () => {
+                setShowSettings(false);
+                notify(await squad.leave());
+              }}
+            />
           ) : null}
-
-          <Txt s={11} color={c.mute} style={{ textAlign: 'center', marginTop: 8 }}>
-            Photos show meals shared to the feed. Private meals show a check only.
-          </Txt>
-          <Txt s={11} color={c.mute} style={{ textAlign: 'center', marginTop: 2 }}>
-            Tap a check mark to cheer a squadmate · tap your reaction again to remove it.
-          </Txt>
-
-          <JoinOrCreate compact onCreate={async (n) => notify(await squad.create(n))} onJoin={async (code) => notify(await squad.join(code))} />
-
-          <LeaveSquad
-            squadName={squad.activeSquad.name}
-            isAdmin={squad.activeSquad.my_role === 'admin'}
-            memberCount={squad.activeSquad.member_count}
-            onLeave={async () => notify(await squad.leave())}
-          />
         </>
       ) : (
-        <>
-          <Card bg={c.yellow} style={{ marginBottom: 16 }}>
-            <Txt s={18} w="800">No squad yet</Txt>
-            <Txt s={12} color={c.mute} style={{ marginTop: 4 }}>
-              Start one with your roommates, or join with an invite code.
-            </Txt>
-          </Card>
-          <JoinOrCreate onCreate={async (n) => notify(await squad.create(n))} onJoin={async (code) => notify(await squad.join(code))} />
-        </>
+        <NoSquad onCreate={async (n) => notify(await squad.create(n))} onJoin={async (code) => notify(await squad.join(code))} />
       )}
     </>
   );
 }
 
-function SquadCard({
+const chipRow: React.CSSProperties = {
+  display: 'flex',
+  overflowX: 'auto',
+  scrollbarWidth: 'none',
+  marginBottom: 12,
+  paddingBottom: 2,
+};
+
+// ---------------------------------------------------------------------------
+// Squad header: name, who is in it, the shared streak and the invite button.
+// ---------------------------------------------------------------------------
+
+async function shareInvite(name: string, code: string, onToast: (msg: string) => void) {
+  const text = `Join my squad "${name}" on CalorieSnap. Invite code: ${code}`;
+  const nav = navigator as Navigator & { share?: (data: ShareData) => Promise<void> };
+  if (nav.share) {
+    try {
+      await nav.share({ title: 'Join my squad', text });
+      return;
+    } catch (err) {
+      // Closing the share menu is not an error worth a toast.
+      if ((err as { name?: string })?.name === 'AbortError') return;
+    }
+  }
+  await copyCode(code, onToast);
+}
+
+async function copyCode(code: string, onToast: (msg: string) => void) {
+  try {
+    await navigator.clipboard.writeText(code);
+    onToast(`Invite code copied: ${code}`);
+  } catch {
+    onToast(`Invite code: ${code}`);
+  }
+}
+
+function AvatarStack({ members, total, demo }: { members: BoardMember[]; total: number; demo?: boolean }) {
+  const shown = members.slice(0, 5);
+  const extra = Math.max(0, total - shown.length);
+  return (
+    <Row style={{ alignItems: 'center' }}>
+      {shown.map((m, i) => (
+        <View key={m.user_id} style={{ marginLeft: i === 0 ? 0 : -10, borderRadius: 20, borderWidth: 2, borderColor: c.card, zIndex: 10 - i }}>
+          <ProfileLink userId={demo || m.is_me ? null : m.user_id} name={m.full_name ?? m.username ?? 'Member'}>
+            <MemberAvatar size={34} uri={m.avatar_url} label={displayName(m).charAt(0)} />
+          </ProfileLink>
+        </View>
+      ))}
+      {extra > 0 ? (
+        <View style={{ marginLeft: -10, width: 38, height: 38, borderRadius: 19, borderWidth: 2, borderColor: c.card, backgroundColor: c.block, alignItems: 'center', justifyContent: 'center' }}>
+          <Txt s={11} w="700">+{extra}</Txt>
+        </View>
+      ) : null}
+    </Row>
+  );
+}
+
+function Stat({ icon, value, label }: { icon: string; value: string; label: string }) {
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 10 }}>
+      <Row style={{ alignItems: 'center', gap: 5 }}>
+        <Icon name={icon} size={14} color={c.dark} />
+        <Txt s={17} w="800">{value}</Txt>
+      </Row>
+      <Txt s={11} color={c.mute} style={{ marginTop: 2 }}>{label}</Txt>
+    </View>
+  );
+}
+
+function SquadHero({
   name,
+  members,
   memberCount,
   totalStreak,
   inviteCode,
-  onCopied,
+  onToast,
+  demo,
 }: {
   name: string;
+  members: BoardMember[];
   memberCount: number;
   totalStreak: number;
   inviteCode: string;
-  onCopied: (message: string) => void;
+  onToast: (message: string) => void;
+  demo?: boolean;
 }) {
-  const copyCode = async () => {
-    try {
-      await navigator.clipboard.writeText(inviteCode);
-      onCopied(`Invite code copied: ${inviteCode}`);
-    } catch {
-      onCopied(`Invite code: ${inviteCode}`);
-    }
-  };
-
+  const logged = members.filter(hasLogged).length;
   return (
-    <Card style={{ marginBottom: 16 }}>
-      <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-        <View style={{ flex: 1 }}>
-          <Txt s={18} w="800">{name}</Txt>
-          <Txt s={11} color={c.mute}>
-            {memberCount} {memberCount === 1 ? 'Member' : 'Members'} · Private campus circle
-          </Txt>
+    <Card style={{ marginBottom: 20, padding: 16 }}>
+      <Txt s={20} w="800" numberOfLines={2}>{name}</Txt>
+      <Row style={{ alignItems: 'center', gap: 10, marginTop: 8 }}>
+        <AvatarStack members={members} total={memberCount} demo={demo} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Txt s={12} w="700">{memberCount} {memberCount === 1 ? 'member' : 'members'}</Txt>
+          <Row style={{ alignItems: 'center', gap: 4 }}>
+            <Icon name="lock" size={11} color={c.mute} />
+            <Txt s={11} color={c.mute}>Private squad</Txt>
+          </Row>
         </View>
-        <Pill bg={c.yellow}>Active</Pill>
       </Row>
 
-      <Card bg={c.yellow} style={{ marginVertical: 12 }}>
-        <Row style={{ alignItems: 'center', gap: 8 }}>
-          <Icon name="flame" size={20} color={c.ink} />
-          <Txt s={22} w="800">{totalStreak} total streak-days</Txt>
-        </Row>
-        <Txt s={11} color={c.mute} style={{ marginTop: 2 }}>
-          Every day someone logs a meal keeps their streak alive.
-        </Txt>
-      </Card>
+      <Row style={{ gap: 8, marginTop: 14 }}>
+        <Stat icon="flame" value={String(totalStreak)} label="Streak-days together" />
+        <Stat icon="check" value={members.length ? `${logged}/${members.length}` : '–'} label="Logged today" />
+      </Row>
 
-      <Pressable
-        onPress={copyCode}
-        style={{ alignItems: 'center', borderWidth: 1, borderColor: c.line, borderRadius: 20, padding: 12, cursor: 'pointer' as any }}
-      >
-        <Txt w="700">+ Invite Friend · {inviteCode}</Txt>
-      </Pressable>
+      <Row style={{ gap: 8, marginTop: 12, alignItems: 'center' }}>
+        <Pressable
+          onPress={() => void shareInvite(name, inviteCode, onToast)}
+          accessibilityRole="button"
+          style={{ flex: 1, height: 44, borderRadius: 999, backgroundColor: c.dark, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer' } as any}
+        >
+          <Icon name="share" size={16} color="#fff" />
+          <Txt w="700" color="#fff">Invite friends</Txt>
+        </Pressable>
+        <Pressable
+          onPress={() => void copyCode(inviteCode, onToast)}
+          accessibilityRole="button"
+          accessibilityLabel={`Copy invite code ${inviteCode}`}
+          style={{ height: 44, borderRadius: 999, borderWidth: 1, borderColor: c.line, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 6, cursor: 'pointer' } as any}
+        >
+          <Txt s={12} w="700">{inviteCode}</Txt>
+          <Icon name="copy" size={14} color={c.ink} />
+        </Pressable>
+      </Row>
     </Card>
   );
 }
+
+function BoardHeading({ logged, total }: { logged: number; total: number }) {
+  const pct = total > 0 ? logged / total : 0;
+  return (
+    <View style={{ marginBottom: 12 }}>
+      <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
+        <Txt s={18} w="800">Today's meals</Txt>
+        <Txt s={12} color={c.mute}>{todayLabel()}</Txt>
+      </Row>
+      <Row style={{ alignItems: 'center', gap: 10, marginTop: 8 }}>
+        <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: c.block, overflow: 'hidden' }}>
+          <View style={{ width: `${Math.round(pct * 100)}%`, height: '100%', borderRadius: 3, backgroundColor: c.dark }} />
+        </View>
+        <Txt s={12} w="700">{logged} of {total} logged</Txt>
+      </Row>
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// One member: who, streak and goal on top; breakfast, lunch and dinner below.
+// ---------------------------------------------------------------------------
 
 function BoardRow({
   member,
   cheers,
   isAdmin,
-  canRemove,
   onNudge,
   onCheer,
-  onRemove,
+  demo,
 }: {
   member: BoardMember;
   cheers: CheerCount[];
   isAdmin: boolean;
-  canRemove: boolean;
   onNudge: (slot: MealSlot) => void;
   onCheer: (slot: MealSlot, emoji: CheerEmoji) => void;
-  onRemove: () => void;
+  demo?: boolean;
 }) {
   const pct = member.calorie_target > 0 ? Math.round((member.calories_today / member.calorie_target) * 100) : 0;
-  const [confirmRemove, setConfirmRemove] = useState(false);
-  const firstName = displayName(member).split(' ')[0];
+  const name = displayName(member);
 
   return (
     <Card style={{ marginBottom: 12, padding: 12 }}>
-    <Row style={{ alignItems: 'stretch' }}>
-      <View style={{ alignItems: 'center', width: 75, borderRightWidth: 1, borderColor: c.line, paddingRight: 8 }}>
-        <ProfileLink userId={member.user_id} name={member.full_name ?? member.username ?? 'Member'} style={{ alignItems: 'center', width: '100%' }}>
-          <Avatar size={40} label={displayName(member).charAt(0)} />
-          <Txt w="800" style={{ marginTop: 4, textAlign: 'center' }} numberOfLines={1}>{displayName(member).split(' ')[0]}</Txt>
+      <Row style={{ alignItems: 'center', gap: 10, marginBottom: 10 }}>
+        <ProfileLink
+          userId={demo || member.is_me ? null : member.user_id}
+          name={member.full_name ?? member.username ?? 'Member'}
+          style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 }}
+        >
+          <MemberAvatar size={38} uri={member.avatar_url} label={name.charAt(0)} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Row style={{ alignItems: 'center', gap: 6 }}>
+              <Txt w="800" numberOfLines={1} style={{ flexShrink: 1 }}>{member.is_me ? 'You' : name}</Txt>
+              {isAdmin ? (
+                <View style={{ paddingHorizontal: 6, paddingVertical: 1, borderRadius: 999, backgroundColor: c.yellow }}>
+                  <Txt s={11} w="700">Admin</Txt>
+                </View>
+              ) : null}
+            </Row>
+            <Row style={{ alignItems: 'center', gap: 3, marginTop: 1 }}>
+              <Icon name="flame" size={11} color={member.streak_days > 0 ? '#E07A2E' : c.mute} />
+              <Txt s={11} color={c.mute}>
+                {member.streak_days} {member.streak_days === 1 ? 'day' : 'days'} streak
+              </Txt>
+            </Row>
+          </View>
         </ProfileLink>
-        <Row style={{ alignItems: 'center', justifyContent: 'center', gap: 3, marginBottom: 4 }}>
-          <Icon name="flame" size={12} color={c.mute} />
-          <Txt s={11} color={c.mute}>{member.streak_days} {member.streak_days === 1 ? 'day' : 'days'}</Txt>
-        </Row>
-        <Ring size={40} label={`${pct}%`} progress={Math.min(pct, 100) / 100} />
-        {isAdmin ? (
-          <Row style={{ alignItems: 'center', gap: 3, marginTop: 4 }}>
-            <Icon name="starFill" size={11} color={c.dark} />
-            <Txt s={11} w="700" color={c.dark}>Admin</Txt>
-          </Row>
-        ) : null}
-        {canRemove ? (
-          <Pressable onPress={() => setConfirmRemove(true)} style={{ marginTop: 4, cursor: 'pointer' as any }}>
-            <Txt s={11} w="700" color={c.mute}>Remove</Txt>
-          </Pressable>
-        ) : null}
-      </View>
+        <View style={{ alignItems: 'center' }}>
+          <Ring size={38} label={`${pct}%`} progress={Math.min(pct, 100) / 100} trackColor={c.green} progressColor={c.dark} />
+          <Txt s={11} color={c.mute} style={{ marginTop: 2 }}>of goal</Txt>
+        </View>
+      </Row>
 
-      <Row style={{ flex: 1, paddingLeft: 8 }}>
+      <Row style={{ gap: 6 }}>
         {SLOTS.map((slot) => {
           const logged = hasSlot(member, slot);
           const nudged = member.nudged_slots.includes(slot);
           return (
-            <View key={slot} style={{ flex: 1, alignItems: 'center', marginHorizontal: 3 }}>
-              <Txt s={11} color={c.mute}>{slot}</Txt>
+            <View key={slot} style={{ flex: 1, minWidth: 0 }}>
+              <Txt s={11} color={c.mute} style={{ marginBottom: 4, textAlign: 'center' }}>{slot}</Txt>
               {logged ? (
                 <LoggedSlot
                   isMe={member.is_me}
@@ -253,80 +377,113 @@ function BoardRow({
                   onCheer={(emoji) => onCheer(slot, emoji)}
                 />
               ) : member.is_me ? (
-                <View style={{ height: 75, alignSelf: 'stretch', borderRadius: 12, borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.line, marginTop: 4, alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ ...emptyTile, borderColor: c.line }}>
                   <Txt s={11} color={c.mute}>Not yet</Txt>
                 </View>
               ) : (
                 <Pressable
                   disabled={nudged}
                   onPress={() => onNudge(slot)}
+                  accessibilityLabel={nudged ? `${name} nudged for ${slot}` : `Nudge ${name} about ${slot}`}
                   style={{
-                    height: 75,
-                    alignSelf: 'stretch',
-                    borderRadius: 12,
-                    borderWidth: 1.5,
-                    borderStyle: 'dashed',
-                    borderColor: nudged ? c.dark : c.mute,
-                    backgroundColor: nudged ? '#e2f0d9' : 'transparent',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    marginTop: 4,
+                    ...emptyTile,
+                    borderColor: nudged ? c.dark : c.line,
+                    backgroundColor: nudged ? c.green : 'transparent',
                     cursor: (nudged ? 'default' : 'pointer') as any,
                   }}
                 >
-                  <Txt s={11} w="700" color={nudged ? c.dark : c.ink}>{nudged ? 'Nudged' : 'Nudge'}</Txt>
+                  <Icon name={nudged ? 'check' : 'bell'} size={14} color={nudged ? c.dark : c.mute} />
+                  <Txt s={11} w="700" color={nudged ? c.dark : c.ink} style={{ marginTop: 3 }}>
+                    {nudged ? 'Nudged' : 'Nudge'}
+                  </Txt>
                 </Pressable>
               )}
             </View>
           );
         })}
       </Row>
-    </Row>
 
       <SnackLine count={member.snack_count ?? 0} photo={member.snack_photo ?? null} />
-
-      {confirmRemove ? (
-        <Row style={{ marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderColor: c.line, alignItems: 'center', gap: 8 }}>
-          <Txt s={12} style={{ flex: 1 }}>Remove {firstName} from this squad?</Txt>
-          <Pill onPress={() => setConfirmRemove(false)}>Cancel</Pill>
-          <Pill
-            bg={c.red}
-            onPress={() => {
-              setConfirmRemove(false);
-              onRemove();
-            }}
-          >
-            Remove
-          </Pill>
-        </Row>
-      ) : null}
     </Card>
   );
 }
 
-// SCRUM-39: leave with a confirmation step, explaining what happens next.
-function LeaveSquad({
-  squadName,
+const emptyTile = {
+  height: TILE_HEIGHT,
+  alignSelf: 'stretch',
+  borderRadius: 12,
+  borderWidth: 1.5,
+  borderStyle: 'dashed',
+  alignItems: 'center',
+  justifyContent: 'center',
+} as const;
+
+function InviteNudge({ code, onToast }: { code: string; onToast: (msg: string) => void }) {
+  return (
+    <Card bg={c.yellow} style={{ marginTop: 4, padding: 14 }}>
+      <Txt w="800">It's just you so far</Txt>
+      <Txt s={12} color={c.mute} style={{ marginTop: 2, marginBottom: 10 }}>
+        Send your roommates the code {code}. They can join from Groups → settings.
+      </Txt>
+      <Pill icon="copy" bg={c.card} onPress={() => void copyCode(code, onToast)}>Copy invite code</Pill>
+    </Card>
+  );
+}
+
+function NoSquad({ onCreate, onJoin }: { onCreate: (name: string) => Promise<void>; onJoin: (code: string) => Promise<void> }) {
+  return (
+    <>
+      <Card style={{ marginBottom: 12, padding: 18, alignItems: 'center' }}>
+        <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: c.green, alignItems: 'center', justifyContent: 'center', marginBottom: 10 }}>
+          <Icon name="users" size={26} color={c.dark} />
+        </View>
+        <Txt s={18} w="800">No squad yet</Txt>
+        <Txt s={12} color={c.mute} style={{ marginTop: 4, textAlign: 'center' }}>
+          Start one with your roommates, or join with an invite code. You'll see each other's meals for the day and can cheer or nudge.
+        </Txt>
+      </Card>
+      <Card style={{ marginBottom: 12 }}>
+        <JoinOrCreate onCreate={onCreate} onJoin={onJoin} />
+      </Card>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Settings sheet: invite code, members (admins can remove), join or start, leave.
+// ---------------------------------------------------------------------------
+
+function SquadSettingsSheet({
+  name,
+  inviteCode,
   isAdmin,
   memberCount,
+  members,
+  roles,
+  onToast,
+  onClose,
+  onRemove,
+  onCreate,
+  onJoin,
   onLeave,
 }: {
-  squadName: string;
+  name: string;
+  inviteCode: string;
   isAdmin: boolean;
   memberCount: number;
-  onLeave: () => void;
+  members: BoardMember[];
+  roles: Record<string, SquadRole>;
+  onToast: (msg: string) => void;
+  onClose: () => void;
+  onRemove: (member: BoardMember) => Promise<void>;
+  onCreate: (name: string) => Promise<void>;
+  onJoin: (code: string) => Promise<void>;
+  onLeave: () => Promise<void>;
 }) {
-  const [confirming, setConfirming] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  const [confirmLeave, setConfirmLeave] = useState(false);
 
-  if (!confirming) {
-    return (
-      <Pressable onPress={() => setConfirming(true)} style={{ alignItems: 'center', padding: 12, marginTop: 4 }}>
-        <Txt s={12} color={c.mute}>Leave {squadName}</Txt>
-      </Pressable>
-    );
-  }
-
-  const note =
+  const leaveNote =
     memberCount <= 1
       ? "You're the last member, so the squad will be deleted."
       : isAdmin
@@ -334,22 +491,124 @@ function LeaveSquad({
         : 'You can rejoin later with the invite code.';
 
   return (
-    <Card style={{ marginTop: 8 }}>
-      <Txt w="800">Leave {squadName}?</Txt>
-      <Txt s={12} color={c.mute} style={{ marginTop: 4, marginBottom: 10 }}>{note}</Txt>
-      <Row style={{ gap: 8 }}>
-        <Pill onPress={() => setConfirming(false)}>Cancel</Pill>
-        <Pill
-          bg={c.red}
-          onPress={() => {
-            setConfirming(false);
-            onLeave();
-          }}
-        >
-          Leave squad
-        </Pill>
-      </Row>
-    </Card>
+    <BottomSheet title={name} sub="Squad settings" onClose={onClose}>
+      <SheetSection title="Invite code">
+        <Row style={{ alignItems: 'center', gap: 8 }}>
+          <View style={{ flex: 1, height: 44, borderRadius: 12, backgroundColor: c.bg, justifyContent: 'center', paddingHorizontal: 12 }}>
+            <Txt w="800" style={{ letterSpacing: 1 }}>{inviteCode}</Txt>
+          </View>
+          <Pill icon="copy" onPress={() => void copyCode(inviteCode, onToast)}>Copy</Pill>
+        </Row>
+      </SheetSection>
+
+      <SheetSection title={`Members · ${members.length}`}>
+        {members.map((m) => {
+          const label = m.is_me ? 'You' : displayName(m);
+          const canRemove = isAdmin && !m.is_me;
+          return (
+            <View key={m.user_id} style={{ paddingVertical: 8, borderBottomWidth: 1, borderColor: c.line }}>
+              <Row style={{ alignItems: 'center', gap: 10 }}>
+                <MemberAvatar size={32} uri={m.avatar_url} label={label.charAt(0)} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Txt w="700" numberOfLines={1}>{label}</Txt>
+                  <Txt s={11} color={c.mute}>{roles[m.user_id] === 'admin' ? 'Admin' : 'Member'}</Txt>
+                </View>
+                {canRemove && confirmRemove !== m.user_id ? (
+                  <Pressable onPress={() => setConfirmRemove(m.user_id)} style={{ padding: 6, cursor: 'pointer' } as any}>
+                    <Txt s={12} w="700" color="#C0504A">Remove</Txt>
+                  </Pressable>
+                ) : null}
+              </Row>
+              {confirmRemove === m.user_id ? (
+                <Row style={{ alignItems: 'center', gap: 8, marginTop: 8 }}>
+                  <Txt s={12} style={{ flex: 1 }}>Remove {label.split(' ')[0]} from {name}?</Txt>
+                  <Pill onPress={() => setConfirmRemove(null)}>Cancel</Pill>
+                  <Pill
+                    bg={c.red}
+                    onPress={() => {
+                      setConfirmRemove(null);
+                      void onRemove(m);
+                    }}
+                  >
+                    Remove
+                  </Pill>
+                </Row>
+              ) : null}
+            </View>
+          );
+        })}
+      </SheetSection>
+
+      <SheetSection title="Join or start another squad">
+        <JoinOrCreate onCreate={onCreate} onJoin={onJoin} />
+      </SheetSection>
+
+      <View style={{ marginTop: 8, paddingTop: 12, borderTopWidth: 1, borderColor: c.line }}>
+        {confirmLeave ? (
+          <View>
+            <Txt w="800">Leave {name}?</Txt>
+            <Txt s={12} color={c.mute} style={{ marginTop: 4, marginBottom: 10 }}>{leaveNote}</Txt>
+            <Row style={{ gap: 8 }}>
+              <Pill onPress={() => setConfirmLeave(false)}>Cancel</Pill>
+              <Pill bg={c.red} onPress={() => void onLeave()}>Leave squad</Pill>
+            </Row>
+          </View>
+        ) : (
+          <Pressable onPress={() => setConfirmLeave(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, cursor: 'pointer' } as any}>
+            <Icon name="logout" size={16} color="#C0504A" />
+            <Txt w="700" color="#C0504A">Leave {name}</Txt>
+          </Pressable>
+        )}
+      </View>
+    </BottomSheet>
+  );
+}
+
+function SheetSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View style={{ marginBottom: 18 }}>
+      <Txt s={12} w="700" color={c.mute} style={{ marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }}>{title}</Txt>
+      {children}
+    </View>
+  );
+}
+
+function BottomSheet({ title, sub, onClose, children }: { title: string; sub?: string; onClose: () => void; children: ReactNode }) {
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label={title} style={{ position: 'fixed', inset: 0, zIndex: 9500 }}>
+      <div onClick={onClose} style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.45)' }} />
+      <div
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          bottom: 0,
+          maxWidth: 580,
+          maxHeight: '85vh',
+          margin: '0 auto',
+          backgroundColor: c.card,
+          borderRadius: '24px 24px 0 0',
+          padding: '10px 18px calc(18px + env(safe-area-inset-bottom))',
+          boxSizing: 'border-box',
+          boxShadow: '0 -10px 30px rgba(15, 23, 42, 0.18)',
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
+        <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: c.line, marginBottom: 12 }} />
+        <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Txt s={17} w="800" numberOfLines={1}>{title}</Txt>
+            {sub ? <Txt s={12} color={c.mute}>{sub}</Txt> : null}
+          </View>
+          <Pressable onPress={onClose} accessibilityLabel="Close" style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center', cursor: 'pointer' } as any}>
+            <Icon name="close" size={18} color={c.ink} />
+          </Pressable>
+        </Row>
+        <div style={{ overflowY: 'auto', overscrollBehavior: 'contain', display: 'flex', flexDirection: 'column' }}>{children}</div>
+      </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -370,11 +629,10 @@ function LoggedSlot({
   const [picking, setPicking] = useState(false);
   const myEmoji = cheers.find((ch) => ch.mine)?.emoji;
   const tile = {
-    height: 75,
+    height: TILE_HEIGHT,
     alignSelf: 'stretch',
     backgroundColor: c.mint,
     borderRadius: 12,
-    marginTop: 4,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: myEmoji ? 1.5 : 0,
@@ -494,19 +752,6 @@ function previewRows<T>(rows: T[], showAll: boolean): T[] {
   return showAll ? rows : rows.slice(0, PREVIEW_ROWS);
 }
 
-function BoardHeading({ logged, total }: { logged: number; total: number }) {
-  return (
-    <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 8, marginBottom: 12 }}>
-      <View>
-        <Txt s={18} w="800">Today's meal board</Txt>
-        <Txt s={12} color={c.mute} style={{ marginTop: 2 }}>
-          {logged} of {total} logged today
-        </Txt>
-      </View>
-      <Txt s={11} color={c.mute}>{todayLabel()}</Txt>
-    </Row>
-  );
-}
 
 function SeeAllToggle({ total, showAll, onToggle }: { total: number; showAll: boolean; onToggle: () => void }) {
   if (total <= PREVIEW_ROWS) return null;
@@ -566,29 +811,18 @@ function SnackLine({ count, photo }: { count: number; photo: string | null }) {
 }
 
 function JoinOrCreate({
-  compact,
   onCreate,
   onJoin,
 }: {
-  compact?: boolean;
   onCreate: (name: string) => Promise<void>;
   onJoin: (code: string) => Promise<void>;
 }) {
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
-  const [open, setOpen] = useState(!compact);
-
-  if (!open) {
-    return (
-      <Pressable onPress={() => setOpen(true)} style={{ alignItems: 'center', padding: 12, marginTop: 12 }}>
-        <Txt s={12} w="700">+ Join or start another squad</Txt>
-      </Pressable>
-    );
-  }
 
   return (
-    <Card style={{ marginTop: 12, marginBottom: 12 }}>
-      <Txt w="800" style={{ marginBottom: 8 }}>Join with an invite code</Txt>
+    <View>
+      <Txt w="700" style={{ marginBottom: 8 }}>Join with an invite code</Txt>
       <Row style={{ gap: 8, marginBottom: 16 }}>
         <TextInput value={code} onChangeText={setCode} placeholder="SQUAD-XXXXXX" placeholderTextColor="#94A3B8" autoCapitalize="characters" style={inputStyle as any} />
         <Btn
@@ -602,7 +836,7 @@ function JoinOrCreate({
         </Btn>
       </Row>
 
-      <Txt w="800" style={{ marginBottom: 8 }}>Or start a new squad</Txt>
+      <Txt w="700" style={{ marginBottom: 8 }}>Or start a new squad</Txt>
       <Row style={{ gap: 8 }}>
         <TextInput value={name} onChangeText={setName} placeholder="Roomie Diet Squad" placeholderTextColor="#94A3B8" maxLength={40} style={inputStyle as any} />
         <Btn
@@ -616,11 +850,10 @@ function JoinOrCreate({
           Create
         </Btn>
       </Row>
-    </Card>
+    </View>
   );
 }
 
-// The original prototype board, shown when nobody is signed in.
 // Demo board: which meals were "shared" (photo) and how many snacks, keyed by first name.
 // Slots without a photo here are treated as private and keep the plain check tile.
 const DEMO_PHOTOS: Record<string, { photos: (string | null)[]; snacks: number; snackPhoto?: string }> = {
@@ -630,16 +863,43 @@ const DEMO_PHOTOS: Record<string, { photos: (string | null)[]; snacks: number; s
   Chloe: { photos: [null, null, null], snacks: 0 },
 };
 
+
+// Signed out: the demo members, turned into board rows so they use the same cards.
 function DemoSquad({ loading, header }: { loading: boolean; header?: ReactNode }) {
   const { groupMembers, nudgeMember, showToast } = useApp();
   const [showAll, setShowAll] = useState(false);
+
+  const board: BoardMember[] = groupMembers.map((m) => {
+    const first = m.name.split(' ')[0];
+    const demo = DEMO_PHOTOS[first];
+    const logged = (i: number) => i < m.slots;
+    return {
+      user_id: m.name,
+      full_name: m.name,
+      username: null,
+      avatar_url: null,
+      is_me: false,
+      streak_days: parseInt(m.streak, 10) || 0,
+      calories_today: parseInt(m.pct, 10) || 0,
+      calorie_target: 100,
+      has_breakfast: logged(0),
+      has_lunch: logged(1),
+      has_dinner: logged(2),
+      nudged_slots: m.nudged ? SLOTS.filter((_, i) => !logged(i)) : [],
+      breakfast_photo: logged(0) ? demo?.photos[0] ?? null : null,
+      lunch_photo: logged(1) ? demo?.photos[1] ?? null : null,
+      dinner_photo: logged(2) ? demo?.photos[2] ?? null : null,
+      snack_count: demo?.snacks ?? 0,
+      snack_photo: demo?.snackPhoto ?? null,
+    };
+  });
 
   return (
     <>
       <Title
         title="Your little circle."
         sub="Show up for yourself. Cheer for each other."
-        right={<IconBox label="more" onPress={() => showToast('Group settings: Roomie Diet Squad')} />}
+        right={<IconBox label="settings" onPress={() => showToast('Sign in to manage your squad')} />}
       />
       {header}
       {!loading ? (
@@ -648,92 +908,33 @@ function DemoSquad({ loading, header }: { loading: boolean; header?: ReactNode }
         </Txt>
       ) : null}
 
-      <Card style={{ marginBottom: 16 }}>
-        <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-          <View>
-            <Txt s={18} w="800">Roomie Diet Squad</Txt>
-            <Txt s={11} color={c.mute}>4 Members · Private campus circle</Txt>
-          </View>
-          <Pill bg={c.yellow}>Active</Pill>
-        </Row>
-        <Card bg={c.yellow} style={{ marginVertical: 12 }}>
-          <Row style={{ alignItems: 'center', gap: 8 }}>
-          <Icon name="flame" size={20} color={c.ink} />
-          <Txt s={22} w="800">42 total streak-days</Txt>
-        </Row>
-          <Txt s={11} color={c.mute} style={{ marginTop: 2 }}>
-            Every meal check-in adds to the squad leaderboard!
-          </Txt>
-        </Card>
-        <Pressable
-          onPress={() => showToast('Group invite code copied: CALORIE-SQUAD-2026')}
-          style={{ alignItems: 'center', borderWidth: 1, borderColor: c.line, borderRadius: 20, padding: 12, cursor: 'pointer' as any }}
-        >
-          <Txt w="700">+ Invite Friend</Txt>
-        </Pressable>
-      </Card>
+      <SquadHero
+        name="Roomie Diet Squad"
+        members={board}
+        memberCount={board.length}
+        totalStreak={42}
+        inviteCode="CALORIE-SQUAD"
+        onToast={showToast}
+        demo
+      />
 
-      <BoardHeading logged={groupMembers.filter((m) => m.slots > 0).length} total={groupMembers.length} />
+      <BoardHeading logged={board.filter(hasLogged).length} total={board.length} />
 
-      {previewRows(groupMembers, showAll).map((member) => (
-        <Card key={member.name} style={{ marginBottom: 12, padding: 12 }}>
-        <Row style={{ alignItems: 'stretch' }}>
-          <View style={{ alignItems: 'center', width: 75, borderRightWidth: 1, borderColor: c.line, paddingRight: 8 }}>
-            <Avatar size={40} label={member.name.charAt(0)} />
-            <Txt w="800" style={{ marginTop: 4, textAlign: 'center' }} numberOfLines={1}>{member.name.split(' ')[0]}</Txt>
-            <Row style={{ alignItems: 'center', justifyContent: 'center', gap: 3, marginBottom: 4 }}>
-              <Icon name="flame" size={12} color={c.mute} />
-              <Txt s={11} color={c.mute}>{member.streak.replace(/^1-day streak$/, '1 day').replace('-day streak', ' days')}</Txt>
-            </Row>
-            <Ring size={40} label={member.pct.split(' ')[0]} progress={Math.min(parseInt(member.pct, 10) || 0, 100) / 100} />
-          </View>
-          <Row style={{ flex: 1, paddingLeft: 8 }}>
-            {SLOTS.map((slot, i) => (
-              <View key={slot} style={{ flex: 1, alignItems: 'center', marginHorizontal: 3 }}>
-                <Txt s={11} color={c.mute}>{slot}</Txt>
-                {i < member.slots ? (
-                  <LoggedSlot
-                    isMe={false}
-                    photo={DEMO_PHOTOS[member.name.split(' ')[0]]?.photos[i] ?? null}
-                    cheers={[]}
-                    onCheer={() => showToast(`Cheer sent to ${member.name.split(' ')[0]}`)}
-                  />
-                ) : (
-                  <Pressable
-                    onPress={() => nudgeMember(member.name)}
-                    style={{
-                      height: 75,
-                      alignSelf: 'stretch',
-                      borderRadius: 12,
-                      borderWidth: 1.5,
-                      borderStyle: 'dashed',
-                      borderColor: member.nudged ? c.dark : c.mute,
-                      backgroundColor: member.nudged ? '#e2f0d9' : 'transparent',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      marginTop: 4,
-                      cursor: 'pointer' as any,
-                    }}
-                  >
-                    <Txt s={11} w="700" color={member.nudged ? c.dark : c.ink}>
-                      {member.nudged ? 'Nudged' : 'Nudge'}
-                    </Txt>
-                  </Pressable>
-                )}
-              </View>
-            ))}
-          </Row>
-        </Row>
-          <SnackLine
-            count={DEMO_PHOTOS[member.name.split(' ')[0]]?.snacks ?? 0}
-            photo={DEMO_PHOTOS[member.name.split(' ')[0]]?.snackPhoto ?? null}
-          />
-        </Card>
+      {previewRows(board, showAll).map((m) => (
+        <BoardRow
+          key={m.user_id}
+          member={m}
+          cheers={[]}
+          isAdmin={false}
+          demo
+          onNudge={() => nudgeMember(m.user_id)}
+          onCheer={() => showToast(`Cheer sent to ${m.user_id.split(' ')[0]}`)}
+        />
       ))}
-      <SeeAllToggle total={groupMembers.length} showAll={showAll} onToggle={() => setShowAll((v) => !v)} />
+      <SeeAllToggle total={board.length} showAll={showAll} onToggle={() => setShowAll((v) => !v)} />
 
-      <Txt s={11} color={c.mute} style={{ textAlign: 'center', marginTop: 8 }}>
-        Photos show meals shared to the feed. Private meals show a check only.
+      <Txt s={11} color={c.mute} style={{ textAlign: 'center', marginTop: 4 }}>
+        Private meals show a check, not the photo.
       </Txt>
     </>
   );
