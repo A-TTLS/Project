@@ -5,6 +5,7 @@ import type { Visibility } from '../services/socialService';
 import { VISIBILITY_HINT, VISIBILITY_LABEL, VISIBILITY_OPTIONS } from '../components/FeedPostCard';
 import type { VisionFoodItem } from '../services/visionService';
 import { ResultPhotoHeader } from '../components/scanner/ResultPhotoHeader';
+import { LocationPicker, saveRecentLocation } from '../components/scanner/LocationPicker';
 import { NoFoodView } from '../components/scanner/NoFoodView';
 import {
   fetchRecentMealsForAdvice,
@@ -267,6 +268,7 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
   // SCRUM-82: the same Everyone / Followers / Only me choice as the feed.
   const [shareSocial, setShareSocial] = useState(preferences.autoShareMeals);
   const [shareVisibility, setShareVisibility] = useState<Visibility>(preferences.privateProfile ? 'circle' : 'public');
+  const [location, setLocation] = useState('');
   const [mealName, setMealName] = useState('');
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
@@ -361,6 +363,7 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
     const initialIdx = getInitialPortionIndex(savedMultiplier);
     setPortionIndex(initialIdx);
     setMealName(editingMeal?.name || visionResult?.meal_title || capturedMeal?.name || '');
+    setLocation(editingMeal?.location || capturedMeal?.location || '');
     if (editingMeal) setCategory(editingMeal.category);
 
     const firstChoice = choices[0];
@@ -509,6 +512,10 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
 
     const portionLabel = PORTIONS[portionIndex]?.label ?? '1x';
     const savedPortionMultiplier = Math.round(currentMult * 100) / 100;
+    const trimmedLocation = location.trim();
+    if (trimmedLocation) {
+      saveRecentLocation(trimmedLocation);
+    }
     const mealFields = {
       name: mealName || activeItem.name,
       category,
@@ -520,6 +527,7 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
       image: finalImageUrl,
       imageUrl: finalImageUrl,
       portionMultiplier: savedPortionMultiplier,
+      location: trimmedLocation || undefined,
     };
 
     if (editingMeal) {
@@ -1677,6 +1685,9 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
               {aiSuggestion.statsSummary}
             </div>
           </div>
+
+          {/* ─── Editable Restaurant / Kopitiam Location Bar (below AI Suggestion) ─── */}
+          <LocationPicker variant="card" value={location} onChange={setLocation} animationDelay="400ms" />
         </div>
       </div>
 

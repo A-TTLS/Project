@@ -18,6 +18,7 @@ export interface CapturedMeal {
   fat: number;
   image?: string;
   imageFile?: Blob | File;
+  location?: string;
   visionResult: VisionRecognitionResult;
 }
 
@@ -37,6 +38,7 @@ export interface MealItem {
   photo_url?: string | null;
   photoUrl?: string | null;
   portionMultiplier?: number;
+  location?: string;
 }
 
 export interface WeightLogItem {
@@ -809,7 +811,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           const authorName = profile?.full_name || profile?.username || 'Campus Foodie';
           const authorStreak = profile?.streak_days || 1;
           const authorAvatar = profile?.avatar_url || undefined;
-          const location = p.location_name || 'Campus Spot';
+          const location = typeof p.location_name === 'string' ? p.location_name.trim() : '';
           const postDate = new Date(p.created_at).toLocaleDateString([], { month: 'short', day: 'numeric' });
 
           const likesArr = p.post_likes || [];
@@ -825,7 +827,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           return {
             id: p.id,
             user: authorName,
-            place: `${location} · ${postDate}`,
+            place: location ? `${location} · ${postDate}` : postDate,
             kcal: `${p.calories || 0} kcal`,
             pct: `${p.pct_daily_goal || 0}% of daily target`,
             caption: stripTranslatedChinese(p.caption || ''),
@@ -1155,11 +1157,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const dailyGoal = calorieGoal || 1850;
     const pct = Math.round((newMeal.kcal / dailyGoal) * 100);
     const caption = `Just logged ${cleanMealName} for ${newMeal.category.toLowerCase()} · ${newMeal.kcal} kcal · ${newMeal.protein}g protein`;
+    const resolvedLocation = newMeal.location?.trim() || null;
 
     const optimisticPost: SocialPost = {
       id: `sp_${Date.now()}`,
       user: userName || 'CalorieSnap User',
-      place: 'UTM Campus · just now',
+      place: resolvedLocation ? `${resolvedLocation} · just now` : 'just now',
       kcal: `${newMeal.kcal} kcal`,
       pct: `${pct}% of daily target`,
       caption,
@@ -1214,7 +1217,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           await supabase.from('social_posts').insert({
             user_id: userId,
             meal_id: data?.id || null,
-            location_name: 'UTM Campus',
+            location_name: resolvedLocation,
             caption,
             image_url: postImage,
             calories: newMeal.kcal,
@@ -1297,6 +1300,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
           photo_url: nextPhotoUrl,
         }).eq('id', id).eq('user_id', userId);
         if (error) console.warn('Supabase meal update error:', error.message);
+        if (updatedFields.location !== undefined) {
+          const nextLocationName = updatedFields.location.trim() || null;
+          const { error: postLocError } = await supabase
+            .from('social_posts')
+            .update({ location_name: nextLocationName })
+            .eq('meal_id', id)
+            .eq('user_id', userId);
+          if (postLocError) console.warn('Supabase social post location update error:', postLocError.message);
+          else void fetchPublicPosts(userId);
+        }
       } catch (error) { console.warn('Failed to update meal in Supabase:', error); }
     }
     showToast(`Updated "${updatedMeal.name}" (${updatedMeal.kcal} kcal)`);
