@@ -1,4 +1,4 @@
-import React, { useState, type ReactNode } from 'react';
+import React, { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View, TextInput, Pressable } from 'react-native-web';
 import { useApp, type SocialPost } from '../context/AppContext';
 import { useSocial } from '../hooks/useSocial';
@@ -6,6 +6,7 @@ import type { FeedFilter, FeedTab, Visibility } from '../services/socialService'
 import FeedPostCard, { getFoodTags } from './FeedPostCard';
 import { stripTranslatedChinese } from '../utils/textSanitizer';
 import { ExportCardModal } from './ExportCardModal';
+import { ProfileLink, useProfileViewer } from './ProfileViewer';
 import { Title, Row, Txt, Ring, Post, IconBox, Pill, Card, Btn, Icon, c } from '../ui';
 
 // Member 5 · Social → Following and Discover tabs (SCRUM-61).
@@ -50,6 +51,15 @@ export default function SocialFeedTab({ tab, header }: { tab: FeedTab; header?: 
   const feed = useSocial(tab);
   const [selectedChip, setSelectedChip] = useState<ExtendedFilter>('all');
   const [showExportCard, setShowExportCard] = useState(false);
+
+  // A follow, like or comment made on someone's profile page shows here too.
+  const { changes } = useProfileViewer();
+  const seenChanges = useRef(changes);
+  useEffect(() => {
+    if (changes === seenChanges.current) return;
+    seenChanges.current = changes;
+    void feed.reload();
+  }, [changes, feed.reload]);
 
   const notify = (res: { success: boolean; message: string }) => {
     showToast(res.message);
@@ -107,11 +117,11 @@ export default function SocialFeedTab({ tab, header }: { tab: FeedTab; header?: 
       {isFollowing && feed.people.length > 0 ? (
         <Row style={{ justifyContent: 'space-around', marginBottom: 20, flexWrap: 'wrap', gap: 8 }}>
           {feed.people.map((p) => (
-            <View key={p.user_id} style={{ alignItems: 'center', width: 70 }}>
+            <ProfileLink key={p.user_id} userId={p.user_id} name={p.name} style={{ alignItems: 'center', width: 70 }}>
               <Ring size={56} label={`${p.pct_today}%`} progress={Math.min(p.pct_today, 100) / 100} />
               <Txt s={12} w="700" style={{ marginTop: 6 }} numberOfLines={1}>{p.is_me ? 'You' : p.name}</Txt>
               <Txt s={10} color={c.mute}>today</Txt>
-            </View>
+            </ProfileLink>
           ))}
         </Row>
       ) : null}

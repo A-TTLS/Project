@@ -17,6 +17,7 @@ import RewardsScreen from './screens/RewardsScreen';
 import PasswordResetPage from './pages/PasswordResetPage';
 import { Txt, c } from './ui';
 import type { ActivityLevel, UserMeasurements, UserProfile } from './services/authService';
+import { ProfileViewerProvider } from './components/ProfileViewer';
 import { checkSupabaseHealth, supabase } from './services/supabaseClient';
 
 // Opened from a password-reset email? Read this before Supabase clears the
@@ -313,7 +314,10 @@ function AppContent() {
 export default function App() {
   return (
     <AppProvider>
-      <AppContent />
+      {/* SCRUM-79: lets any screen open another user's profile */}
+      <ProfileViewerProvider>
+        <AppContent />
+      </ProfileViewerProvider>
     </AppProvider>
   );
 }
