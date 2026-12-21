@@ -350,9 +350,6 @@ export default function ScanScreen({ onNavigate }: ScanScreenProps) {
       setScanError(null);
       setDescription('');
       setSelectedTags([]);
-
-      // Auto-trigger AI scan right away for gallery uploads
-      void runRecognition(dataUrl, blob, { description: '', tags: [] });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Could not prepare that photo.';
       setScanError(message);
