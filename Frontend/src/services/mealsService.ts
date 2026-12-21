@@ -371,11 +371,13 @@ export const mealsService = {
 
       // Step C: Automatically insert linked post into public.social_posts
       const caption = `Just logged ${cleanMealName} for ${meal.category.toLowerCase()} 🍽️ ${Math.round(meal.calories)} kcal · ${meal.protein_g}g protein`;
+      const rawLocation = (meal as { location_name?: string | null; location?: string | null }).location_name
+        ?? (meal as { location?: string | null }).location;
       const postPayload = {
         user_id: targetUserId,
         meal_id: createdMeal?.id || null,
         caption,
-        location_name: 'UTM Campus',
+        location_name: typeof rawLocation === 'string' && rawLocation.trim() ? rawLocation.trim() : null,
         image_url: finalImageUrl || `https://source.unsplash.com/400x300/?${encodeURIComponent(cleanMealName + ' food')}`,
         calories: Math.round(meal.calories),
         pct_daily_goal: Math.min(100, Math.round((meal.calories / 1850) * 100)),
