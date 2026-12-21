@@ -4,6 +4,7 @@ import { useApp } from '../context/AppContext';
 import { useProfileStats } from '../hooks/useProfileStats';
 import { ExportCardModal } from '../components/ExportCardModal';
 import { TargetsModal } from '../components/TargetsModal';
+import { useProfileViewer } from '../components/ProfileViewer';
 import {
   collectPilotEvaluationMetrics,
   formatPilotMetricsCsv,
@@ -33,6 +34,7 @@ interface ProfileScreenProps {
 }
 
 export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenProps) {
+  const { openConnections } = useProfileViewer();
   const {
     userId,
     userName,
@@ -330,12 +332,13 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
 
         {/* Social Network Counters */}
         <Row style={{ width: '100%', justifyContent: 'space-around', marginTop: 18, paddingTop: 14, borderTopWidth: 1, borderColor: c.line }}>
-          {[
-            [String(live?.followers ?? followersCount), 'Followers'],
-            [String(live?.following ?? followingCount), 'Following'],
-            [String(live?.circles ?? groupsCount), 'Circles'],
-          ].map(([n, l]) => (
-            <Pressable key={l} onPress={() => onNavigate('Social')} style={{ alignItems: 'center' }}>
+          {([
+            [String(live?.followers ?? followersCount), 'Followers', () => (userId ? openConnections(userId, 'followers', userName) : onNavigate('Social'))],
+            [String(live?.following ?? followingCount), 'Following', () => (userId ? openConnections(userId, 'following', userName) : onNavigate('Social'))],
+            [String(live?.circles ?? groupsCount), 'Circles', () => onNavigate('Social · Groups')],
+          ] as [string, string, () => void][]).map(([n, l, open]) => (
+            // SCRUM-79: Followers / Following open the list of people; Circles opens Groups.
+            <Pressable key={l} onPress={open} accessibilityRole="button" accessibilityLabel={`${n} ${l}`} style={{ alignItems: 'center', minWidth: 72, minHeight: 44, justifyContent: 'center', cursor: 'pointer' } as any}>
               <Txt s={18} w="800">{n}</Txt>
               <Txt s={11} color={c.mute}>{l}</Txt>
             </Pressable>

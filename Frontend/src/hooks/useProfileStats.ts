@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../services/supabaseClient';
 import { getProfileStats, type ProfileStats } from '../services/socialService';
+import { useProfileViewer } from '../components/ProfileViewer';
 
 // Followers, Following, Circles, SnapPoints and streak for the Profile screen.
 // Loads fresh numbers every time the screen opens, so a follow, a squad join
@@ -26,6 +27,12 @@ export function useProfileStats(): ProfileStats | null {
     });
     return () => data.subscription.unsubscribe();
   }, [load]);
+
+  // A follow or unfollow made on someone's profile page updates the numbers too.
+  const { changes } = useProfileViewer();
+  useEffect(() => {
+    if (changes) void load();
+  }, [changes, load]);
 
   return stats;
 }

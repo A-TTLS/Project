@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, TextInput, Pressable } from 'react-native-web';
 import type { FeedPost, Visibility } from '../services/socialService';
+import { ProfileLink } from './ProfileViewer';
 import { stripTranslatedChinese } from '../utils/textSanitizer';
 import { Row, Txt, Avatar, Pill, Card, c, Icon } from '../ui';
 
@@ -152,7 +153,8 @@ export default function FeedPostCard({ post, onLike, onComment, onFollow, onVisi
     <Card style={{ marginBottom: 16 }}>
       {/* Author */}
       <Row style={{ justifyContent: 'space-between' }}>
-        <Row style={{ flex: 1, marginRight: 8 }}>
+        {/* SCRUM-79: tap the photo or name to visit their profile */}
+        <ProfileLink userId={post.author_id} name={post.author_name} style={{ flex: 1, marginRight: 8, flexDirection: 'row', alignItems: 'center' }}>
           {post.author_avatar ? (
             <img
               src={post.author_avatar}
@@ -169,7 +171,7 @@ export default function FeedPostCard({ post, onLike, onComment, onFollow, onVisi
             </Txt>
             <Txt s={11} color={c.mute} numberOfLines={1}>{place}</Txt>
           </View>
-        </Row>
+        </ProfileLink>
 
         {post.is_me ? (
           <Pill icon={VISIBILITY_ICON[post.visibility]} onPress={() => setEditingVisibility((v) => !v)}>{VISIBILITY_LABEL[post.visibility]} ▾</Pill>

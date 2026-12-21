@@ -3,6 +3,7 @@ import { View, TextInput, Pressable } from 'react-native-web';
 import { useApp } from '../context/AppContext';
 import { useSquad } from '../hooks/useSquad';
 import { CHEER_EMOJIS, slotPhoto, type BoardMember, type CheerCount, type CheerEmoji, type MealSlot } from '../services/squadService';
+import { ProfileLink } from './ProfileViewer';
 import { Title, Row, Txt, Avatar, Ring, IconBox, Pill, Card, Btn, c, Icon } from '../ui';
 
 // Member 5 · Roomie Diet Squad (Social → Groups tab).
@@ -215,8 +216,10 @@ function BoardRow({
     <Card style={{ marginBottom: 12, padding: 12 }}>
     <Row style={{ alignItems: 'stretch' }}>
       <View style={{ alignItems: 'center', width: 75, borderRightWidth: 1, borderColor: c.line, paddingRight: 8 }}>
-        <Avatar size={40} label={displayName(member).charAt(0)} />
-        <Txt w="800" style={{ marginTop: 4, textAlign: 'center' }} numberOfLines={1}>{displayName(member).split(' ')[0]}</Txt>
+        <ProfileLink userId={member.user_id} name={member.full_name ?? member.username ?? 'Member'} style={{ alignItems: 'center', width: '100%' }}>
+          <Avatar size={40} label={displayName(member).charAt(0)} />
+          <Txt w="800" style={{ marginTop: 4, textAlign: 'center' }} numberOfLines={1}>{displayName(member).split(' ')[0]}</Txt>
+        </ProfileLink>
         <Row style={{ alignItems: 'center', justifyContent: 'center', gap: 3, marginBottom: 4 }}>
           <Icon name="flame" size={12} color={c.mute} />
           <Txt s={11} color={c.mute}>{member.streak_days} {member.streak_days === 1 ? 'day' : 'days'}</Txt>
