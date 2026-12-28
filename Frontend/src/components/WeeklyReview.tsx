@@ -5,13 +5,6 @@ import { CalendarDay, dateKey, dayStatus, emptyDay, getCalendarMonth } from '../
 import type { TrendRange } from '../services/trendsService';
 import { Card, Row, Txt, Icon, CardHeader, c } from '../ui';
 
-// Review of a finished period, following the Trends range switch:
-//   Week     → last week (Mon–Sun), one bar per day
-//   Month    → last calendar month, one bar per week (average per logged day)
-//   6 Months → the last six finished months, one bar per month
-// The arrows step back one period at a time. Reads the same data as the Meal
-// Calendar, so it needs nothing new in the database.
-
 const BAR_ON = c.dark;
 const BAR_OFF = c.mint;
 const BAR_EMPTY = c.block;
@@ -30,7 +23,6 @@ interface Bucket {
   days: CalendarDay[];
 }
 
-/** First day (inclusive) and end (exclusive) of the period `back` steps before the current one. */
 function periodBounds(range: TrendRange, back: number): { start: Date; end: Date } {
   const t = new Date();
   if (range === 'week') {
@@ -54,7 +46,6 @@ function daysBetween(start: Date, end: Date): Date[] {
 function bucketsFor(range: TrendRange, days: CalendarDay[]): Bucket[] {
   if (range === 'week') return days.map((d, i) => ({ label: WEEKDAYS[i], days: [d] }));
   if (range === 'month') {
-    // Days 1–7, 8–14, 15–21, 22–28, 29–end
     const out: Bucket[] = [];
     for (let i = 0; i < days.length; i += 7) {
       const first = new Date(`${days[i].date}T00:00:00`);
@@ -76,7 +67,6 @@ const avgKcal = (days: CalendarDay[]) => {
   return logged.length ? Math.round(logged.reduce((s, d) => s + d.kcal, 0) / logged.length) : 0;
 };
 
-/** Days of the period with meals and metrics, read month by month from the Meal Calendar service. */
 function usePeriodDays(start: Date, end: Date, refreshKey: number) {
   const [state, setState] = useState<{ days: Record<string, CalendarDay>; target: number; loading: boolean; error: boolean }>({
     days: {},
@@ -118,21 +108,38 @@ export default function WeeklyReview({ range }: { range: TrendRange }) {
   const { weightHistory, todayMeals } = useApp();
   const period = PERIOD[range];
   const [back, setBack] = useState(1);
-  // A new range starts again on its most recent finished period.
-  useEffect(() => setBack(1), [range]);
+  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    setBack(1);
+    setSelectedIdx(null);
+    setCopied(false);
+  }, [range]);
 
   const { start, end } = useMemo(() => periodBounds(range, back), [range, back]);
+  const priorBounds = useMemo(() => periodBounds(range, Math.min(back + 1, period.maxBack + 1)), [range, back, period.maxBack]);
+
   const data = usePeriodDays(start, end, todayMeals.length);
+  const priorData = usePeriodDays(priorBounds.start, priorBounds.end, todayMeals.length);
   const target = data.target;
 
   const days = useMemo(
     () => daysBetween(start, end).map((d) => data.days[dateKey(d)] ?? emptyDay(dateKey(d))),
     [start, end, data.days],
   );
-  const buckets = useMemo(() => bucketsFor(range, days), [range, days]);
+  const priorDays = useMemo(
+    () => daysBetween(priorBounds.start, priorBounds.end).map((d) => priorData.days[dateKey(d)] ?? emptyDay(dateKey(d))),
+    [priorBounds.start, priorBounds.end, priorData.days],
+  );
 
+  const buckets = useMemo(() => bucketsFor(range, days), [range, days]);
   const logged = days.filter((d) => d.kcal > 0);
+  const priorLogged = priorDays.filter((d) => d.kcal > 0);
   const avg = avgKcal(days);
+  const priorAvg = avgKcal(priorDays);
+  const avgDelta = logged.length && priorLogged.length ? avg - priorAvg : null;
+
   const onTarget = logged.filter((d) => dayStatus(d.kcal, target) === 'on').length;
   const waterDays = days.filter((d) => d.waterMl > 0);
   const avgWater = waterDays.length ? Math.round(waterDays.reduce((s, d) => s + d.waterMl, 0) / waterDays.length) : 0;
@@ -150,7 +157,6 @@ export default function WeeklyReview({ range }: { range: TrendRange }) {
     return [...count.entries()].sort((x, y) => y[1] - x[1]).slice(0, 3);
   }, [days]);
 
-  // One weigh-in per day (the latest), first vs last inside the period
   const weighIns = useMemo(() => {
     const byDay = new Map<string, { weightKg: number; recordedAt: string }>();
     [...(weightHistory || [])]
@@ -166,6 +172,20 @@ export default function WeeklyReview({ range }: { range: TrendRange }) {
 
   const diff = avg - target;
   const bucketAvgs = buckets.map((b) => avgKcal(b.days));
+  const bestBucketIdx = useMemo(() => {
+    let bestI = -1;
+    let bestGap = Infinity;
+    bucketAvgs.forEach((v, i) => {
+      if (v <= 0) return;
+      const gap = Math.abs(v - target);
+      if (gap < bestGap) {
+        bestGap = gap;
+        bestI = i;
+      }
+    });
+    return bestI;
+  }, [bucketAvgs, target]);
+
   const maxKcal = Math.max(target * 1.3, ...bucketAvgs);
   const lastDay = new Date(end.getFullYear(), end.getMonth(), end.getDate() - 1);
   const sub =
@@ -176,6 +196,30 @@ export default function WeeklyReview({ range }: { range: TrendRange }) {
         : `${MONTHS[start.getMonth()]} – ${MONTHS[lastDay.getMonth()]} ${lastDay.getFullYear()}`;
   const barWidth = buckets.length > 6 ? 22 : 30;
 
+  const activeBucket = selectedIdx !== null ? buckets[selectedIdx] : null;
+  const activeAvg = activeBucket ? avgKcal(activeBucket.days) : 0;
+  const activeDelta = activeAvg - target;
+
+  const handleCopySummary = async () => {
+    const lines = [
+      `${period.title} (${sub})`,
+      `Avg: ${avg.toLocaleString()} kcal/day · ${logged.length}/${days.length} days logged · ${onTarget} on target`,
+      topFoods.length ? `Top foods: ${topFoods.map(([n, k]) => (k > 1 ? `${n} ×${k}` : n)).join(', ')}` : null,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(lines);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1800);
+      }
+    } catch {
+      setCopied(false);
+    }
+  };
+
   return (
     <Card style={{ marginBottom: 16, gap: 14 }}>
       <CardHeader
@@ -183,9 +227,45 @@ export default function WeeklyReview({ range }: { range: TrendRange }) {
         title={period.title}
         sub={`${sub}${back === 1 ? ` · ${period.last}` : ''}`}
         right={
-          <Row style={{ gap: 6 }}>
-            <NavButton icon="back" label={`Earlier ${period.noun}`} disabled={back >= period.maxBack} onPress={() => setBack((b) => b + 1)} />
-            <NavButton icon="next" label={`Later ${period.noun}`} disabled={back <= 1} onPress={() => setBack((b) => b - 1)} />
+          <Row style={{ gap: 6, alignItems: 'center' }}>
+            {back > 1 && (
+              <Pressable
+                onPress={() => {
+                  setSelectedIdx(null);
+                  setBack(1);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Jump to latest ${period.noun}`}
+                style={{
+                  paddingHorizontal: 10,
+                  height: 34,
+                  borderRadius: 12,
+                  backgroundColor: c.bg,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Txt s={11} w="700" color={c.ink}>Latest</Txt>
+              </Pressable>
+            )}
+            <NavButton
+              icon="back"
+              label={`Earlier ${period.noun}`}
+              disabled={back >= period.maxBack}
+              onPress={() => {
+                setSelectedIdx(null);
+                setBack((b) => b + 1);
+              }}
+            />
+            <NavButton
+              icon="next"
+              label={`Later ${period.noun}`}
+              disabled={back <= 1}
+              onPress={() => {
+                setSelectedIdx(null);
+                setBack((b) => b - 1);
+              }}
+            />
           </Row>
         }
       />
@@ -204,9 +284,16 @@ export default function WeeklyReview({ range }: { range: TrendRange }) {
       ) : (
         <>
           <View>
-            <Row style={{ alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
+            <Row style={{ alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
               <Txt s={34} w="800">{avg.toLocaleString()}</Txt>
               <Txt s={12} color={c.mute}>kcal avg / logged day</Txt>
+              {avgDelta !== null && (
+                <View style={{ backgroundColor: c.bg, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
+                  <Txt s={11} w="700" color={c.ink}>
+                    {avgDelta === 0 ? 'Same vs prior' : `${avgDelta > 0 ? '+' : ''}${avgDelta.toLocaleString()} kcal vs prior`}
+                  </Txt>
+                </View>
+              )}
             </Row>
             <Txt s={12} w="700" color={Math.abs(diff) <= target * 0.1 ? '#15803D' : diff > 0 ? '#B91C1C' : '#B45309'} style={{ marginTop: 2 }}>
               {Math.abs(diff) <= target * 0.1
@@ -215,9 +302,8 @@ export default function WeeklyReview({ range }: { range: TrendRange }) {
             </Txt>
           </View>
 
-          {/* One bar per day / week / month, with the daily target as a dashed line */}
           <View>
-            <View style={{ height: CHART_H, position: 'relative', marginTop: 20 }}>
+            <View style={{ position: 'relative', marginTop: 20 }}>
               <View
                 style={{
                   position: 'absolute',
@@ -233,38 +319,105 @@ export default function WeeklyReview({ range }: { range: TrendRange }) {
               <Txt s={11} color={c.mute} style={{ position: 'absolute', right: 0, top: Math.max(CHART_H - Math.round((target / maxKcal) * CHART_H) - 16, 0) }}>
                 Target {target.toLocaleString()}
               </Txt>
-              <Row style={{ height: '100%', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+              <Row style={{ alignItems: 'flex-end', justifyContent: 'space-between' }}>
                 {buckets.map((b, i) => {
                   const v = bucketAvgs[i];
                   const on = dayStatus(v, target) === 'on';
                   const h = v > 0 ? Math.max(8, Math.round((v / maxKcal) * CHART_H)) : 6;
+                  const isSelected = selectedIdx === i;
+                  const isBest = i === bestBucketIdx;
                   return (
-                    <View
+                    <Pressable
                       key={b.label + i}
-                      style={{ flex: 1, alignItems: 'center' }}
+                      onPress={() => setSelectedIdx((cur) => (cur === i ? null : i))}
+                      accessibilityRole="button"
                       accessibilityLabel={`${b.label}: ${v ? `${v} kcal${range === 'week' ? '' : ' average'}${on ? ', on target' : ''}` : 'nothing logged'}`}
+                      style={{ flex: 1, alignItems: 'center' }}
                     >
-                      <View style={{ width: barWidth, height: h, borderRadius: 8, backgroundColor: v > 0 ? (on ? BAR_ON : BAR_OFF) : BAR_EMPTY }} />
-                    </View>
+                      <View style={{ height: CHART_H + 10, justifyContent: 'flex-end', alignItems: 'center' }}>
+                        {isBest && (
+                          <View
+                            style={{
+                              width: 6,
+                              height: 6,
+                              borderRadius: 999,
+                              backgroundColor: c.ink,
+                              marginBottom: 4,
+                            }}
+                          />
+                        )}
+                        <View
+                          style={{
+                            width: barWidth,
+                            height: h,
+                            borderRadius: 8,
+                            backgroundColor: v > 0 ? (on ? BAR_ON : BAR_OFF) : BAR_EMPTY,
+                            borderWidth: isSelected ? 2 : 0,
+                            borderColor: c.ink,
+                          }}
+                        />
+                      </View>
+                      <Txt s={11} color={isSelected ? c.ink : c.mute} w={isSelected ? '700' : '400'} style={{ marginTop: 6, textAlign: 'center' }}>
+                        {b.label}
+                      </Txt>
+                    </Pressable>
                   );
                 })}
               </Row>
             </View>
-            <Row style={{ justifyContent: 'space-between', marginTop: 6 }}>
-              {buckets.map((b, i) => (
-                <Txt key={b.label + i} s={11} color={c.mute} style={{ flex: 1, textAlign: 'center' }}>{b.label}</Txt>
-              ))}
-            </Row>
-            <Row style={{ alignItems: 'center', gap: 16, flexWrap: 'wrap', marginTop: 8 }}>
-              <Row style={{ alignItems: 'center', gap: 6 }}>
-                <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: BAR_ON }} />
-                <Txt s={11} color={c.mute}>On target</Txt>
+
+            {activeBucket && (
+              <View style={{ marginTop: 10, backgroundColor: c.bg, borderRadius: 12, padding: 10 }}>
+                <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Txt s={12} w="700">{activeBucket.label}</Txt>
+                  <Row style={{ alignItems: 'center', gap: 8 }}>
+                    <Txt s={12} w="700" color={activeAvg > 0 ? (activeDelta <= 0 ? '#15803D' : '#B91C1C') : c.mute}>
+                      {activeAvg > 0 ? `${activeAvg.toLocaleString()} kcal (${activeDelta > 0 ? '+' : ''}${activeDelta})` : 'No meals logged'}
+                    </Txt>
+                    <Pressable
+                      onPress={() => setSelectedIdx(null)}
+                      accessibilityRole="button"
+                      accessibilityLabel="Clear selection"
+                      style={{ paddingHorizontal: 4 }}
+                    >
+                      <Txt s={12} color={c.mute}>×</Txt>
+                    </Pressable>
+                  </Row>
+                </Row>
+                {activeBucket.days.some((d) => d.meals.length > 0) && (
+                  <Txt s={11} color={c.mute} style={{ marginTop: 4 }}>
+                    {activeBucket.days.flatMap((d) => d.meals.map((m) => m.name)).slice(0, 4).join(', ')}
+                  </Txt>
+                )}
+              </View>
+            )}
+
+            <Row style={{ alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginTop: 8 }}>
+              <Row style={{ alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+                <Row style={{ alignItems: 'center', gap: 6 }}>
+                  <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: BAR_ON }} />
+                  <Txt s={11} color={c.mute}>On target (±10%)</Txt>
+                </Row>
+                <Row style={{ alignItems: 'center', gap: 6 }}>
+                  <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: BAR_OFF }} />
+                  <Txt s={11} color={c.mute}>Over or under</Txt>
+                </Row>
+                {bestBucketIdx >= 0 && (
+                  <Row style={{ alignItems: 'center', gap: 6 }}>
+                    <View style={{ width: 6, height: 6, borderRadius: 999, backgroundColor: c.ink }} />
+                    <Txt s={11} color={c.mute}>Closest to target</Txt>
+                  </Row>
+                )}
               </Row>
-              <Row style={{ alignItems: 'center', gap: 6 }}>
-                <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: BAR_OFF }} />
-                <Txt s={11} color={c.mute}>Over or under</Txt>
-              </Row>
-              {range !== 'week' && <Txt s={11} color={c.mute}>Bars: average per logged day</Txt>}
+
+              <Pressable
+                onPress={handleCopySummary}
+                accessibilityRole="button"
+                accessibilityLabel="Copy period summary"
+                style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: c.bg }}
+              >
+                <Txt s={11} w="700" color={c.ink}>{copied ? 'Copied' : 'Copy summary'}</Txt>
+              </Pressable>
             </Row>
           </View>
 
@@ -273,6 +426,12 @@ export default function WeeklyReview({ range }: { range: TrendRange }) {
             <Stat label="On target" value={`${onTarget} day${onTarget === 1 ? '' : 's'}`} />
             <Stat label="Avg water" value={avgWater ? `${(avgWater / 1000).toFixed(1)} L` : '–'} />
           </Row>
+
+          {range === 'week' && logged.length < 3 && (
+            <Txt s={11} color={c.mute}>
+              {logged.length} logged day{logged.length === 1 ? '' : 's'} this week — log {3 - logged.length} more to spot a clearer pattern.
+            </Txt>
+          )}
 
           <View style={{ gap: 6 }}>
             {best && <Line icon="target" text={`Best day: ${bestLabel}, ${Math.round(best.kcal).toLocaleString()} kcal`} />}
