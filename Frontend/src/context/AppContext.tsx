@@ -67,6 +67,7 @@ export interface ClaimedVoucher {
 
 export interface SocialPost {
   id: string;
+  mealId?: string | null;
   user: string;
   place: string;
   kcal: string;
@@ -773,6 +774,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         .from('social_posts')
         .select(`
           id,
+          meal_id,
           caption,
           location_name,
           image_url,
@@ -826,6 +828,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
           return {
             id: p.id,
+            mealId: p.meal_id ?? null,
             user: authorName,
             place: location ? `${location} · ${postDate}` : postDate,
             kcal: `${p.calories || 0} kcal`,
@@ -1161,6 +1164,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     const optimisticPost: SocialPost = {
       id: `sp_${Date.now()}`,
+      mealId: tempId,
       user: userName || 'CalorieSnap User',
       place: resolvedLocation ? `${resolvedLocation} · just now` : 'just now',
       kcal: `${newMeal.kcal} kcal`,
@@ -1208,6 +1212,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
             } catch { }
             return updated;
           });
+          setFollowingPosts((prev) => prev.map((p) => (p.mealId === tempId ? { ...p, mealId: data.id } : p)));
+          setDiscoverPosts((prev) => prev.map((p) => (p.mealId === tempId ? { ...p, mealId: data.id } : p)));
         }
         if (error) {
           console.warn('Supabase meals insert error:', error.message);
@@ -1234,7 +1240,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  // Delete Meal Action
+  // Delete Meal Action (also removes any linked social_posts entry)
   const deleteMeal = async (id: string) => {
     setTodayMeals((prev) => {
       const updated = prev.filter((m) => m.id !== id);
@@ -1243,11 +1249,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
       } catch { }
       return updated;
     });
-    showToast('Meal removed from today.');
+    setFollowingPosts((prev) => prev.filter((p) => p.mealId !== id));
+    setDiscoverPosts((prev) => prev.filter((p) => p.mealId !== id));
+    showToast('Meal and linked post removed.');
 
     if (isSupabaseConfigured && userId && !id.startsWith('m_')) {
       try {
-        await supabase.from('meals').delete().eq('id', id);
+        // Delete linked social post(s) FIRST because social_posts.meal_id uses ON DELETE SET NULL
+        const { error: postDelError } = await supabase
+          .from('social_posts')
+          .delete()
+          .eq('meal_id', id)
+          .eq('user_id', userId);
+        if (postDelError) {
+          console.warn('Failed to delete linked social post in Supabase:', postDelError.message);
+        }
+
+        const { error: mealDelError } = await supabase
+          .from('meals')
+          .delete()
+          .eq('id', id)
+          .eq('user_id', userId);
+        if (mealDelError) {
+          console.warn('Failed to delete meal in Supabase:', mealDelError.message);
+        }
+
+        void fetchPublicPosts(userId);
       } catch (err) {
         console.warn('Failed to delete meal in Supabase:', err);
       }

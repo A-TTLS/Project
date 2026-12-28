@@ -109,7 +109,7 @@ CREATE INDEX idx_daily_metrics_user_date ON public.daily_metrics(user_id, metric
 CREATE TABLE public.social_posts (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
-  meal_id UUID REFERENCES public.meals(id) ON DELETE SET NULL,
+  meal_id UUID REFERENCES public.meals(id) ON DELETE CASCADE,
   caption TEXT,
   location_name TEXT DEFAULT 'Campus spot',
   image_url TEXT,
