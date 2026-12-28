@@ -7,9 +7,39 @@ const VAPID_FILE = path.resolve(__dirname, '../.vapid-keys.json');
 const LOCAL_SUBS_FILE = path.resolve(__dirname, '../.push-subscriptions.json');
 
 const SLOTS = [
-  { id: 'breakfast', category: 'Breakfast', startHour: 9, endHour: 13, label: '9:00 AM', waterRatio: 0.25, col: 'last_breakfast_sent_date' },
-  { id: 'lunch', category: 'Lunch', startHour: 13, endHour: 19, label: '1:00 PM', waterRatio: 0.5, col: 'last_lunch_sent_date' },
-  { id: 'dinner', category: 'Dinner', startHour: 19, endHour: 24, label: '7:00 PM', waterRatio: 0.75, col: 'last_dinner_sent_date' },
+  {
+    id: 'breakfast',
+    category: 'Breakfast',
+    startHour: 9,
+    endHour: 13,
+    label: '9:00 AM',
+    waterRatio: 0.25,
+    col: 'last_breakfast_sent_date',
+    title: 'Breakfast Reminder',
+    body: 'Start strong! 🍳 Log breakfast & water to keep your streak 🔥',
+  },
+  {
+    id: 'lunch',
+    category: 'Lunch',
+    startHour: 13,
+    endHour: 19,
+    label: '1:00 PM',
+    waterRatio: 0.5,
+    col: 'last_lunch_sent_date',
+    title: 'Lunch Reminder',
+    body: 'Midday check-in 🥗 Log lunch & water to stay on track 🔥',
+  },
+  {
+    id: 'dinner',
+    category: 'Dinner',
+    startHour: 19,
+    endHour: 24,
+    label: '7:00 PM',
+    waterRatio: 0.75,
+    col: 'last_dinner_sent_date',
+    title: 'Dinner Reminder',
+    body: 'Finish the day right 🍽️ Log dinner & water for your streak 🔥',
+  },
 ];
 
 let cachedVapid = null;
@@ -279,21 +309,17 @@ async function runScheduledPushSweep() {
 
     let payload = null;
     if (!mealLogged) {
-      const remainingWater = Math.max(0, progress.waterGoalMl - progress.waterMl);
       payload = {
-        title: `CalorieSnap · ${activeSlot.category} Reminder (${activeSlot.label})`,
-        body:
-          progress.waterMl < progress.waterGoalMl
-            ? `Gentle reminder to log your ${activeSlot.category.toLowerCase()} and water intake (${progress.waterMl}/${progress.waterGoalMl} ml, ${remainingWater} ml left 💧).`
-            : `Gentle reminder to log your ${activeSlot.category.toLowerCase()} to keep your streak going!`,
+        title: activeSlot.title,
+        body: activeSlot.body,
         slotId: activeSlot.id,
         tag: `caloriesnap-${activeSlot.id}-${dateStr}`,
         url: '/',
       };
     } else if (needsWater) {
       payload = {
-        title: `CalorieSnap · Water Intake Check-In (${activeSlot.label})`,
-        body: `Nice job logging ${activeSlot.category.toLowerCase()}! Remember to drink & log your water (${progress.waterMl}/${progress.waterGoalMl} ml so far 💧).`,
+        title: 'Hydration Check',
+        body: 'Stay hydrated! 💧 Log a quick glass of water.',
         slotId: activeSlot.id,
         tag: `caloriesnap-${activeSlot.id}-${dateStr}`,
         url: '/',
@@ -328,8 +354,8 @@ async function sendTestPush({ userId, endpoint, slotId = 'breakfast', delaySecon
 
   const slot = SLOTS.find((s) => s.id === slotId) || SLOTS[0];
   const payload = {
-    title: `CalorieSnap · ${slot.category} Reminder (${slot.label})`,
-    body: `Gentle reminder to log your ${slot.category.toLowerCase()} and remember to log your water intake too 💧`,
+    title: slot.title,
+    body: slot.body,
     slotId: slot.id,
     tag: `caloriesnap-test-${slot.id}-${Date.now()}`,
     url: '/',

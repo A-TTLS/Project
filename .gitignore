@@ -11,6 +11,7 @@ node_modules/
 # Local generated Web Push keys and dev subscription cache
 Backend/.vapid-keys.json
 Backend/.push-subscriptions.json
+Frontend/public/CalorieSnap.apk
 
 # Logs
 logs

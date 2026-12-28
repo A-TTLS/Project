@@ -1,7 +1,13 @@
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import type { MealItem } from '../context/AppContext';
-import { hasLoggedMealCategory, REMINDER_SLOTS, type ReminderSlotConfig, type ReminderSlotId } from './reminderService';
+import {
+  getShortReminderCopy,
+  hasLoggedMealCategory,
+  REMINDER_SLOTS,
+  type ReminderSlotConfig,
+  type ReminderSlotId,
+} from './reminderService';
 
 const CHANNEL_ID = 'caloriesnap-reminders';
 
@@ -98,21 +104,15 @@ export async function syncNativeMealReminders(params: {
 
   await ensureAndroidChannel();
 
-  const safeGoal = Math.max(500, Number(waterGoalMl) || 2000);
-  const safeWater = Math.max(0, Math.round(Number(waterMl) || 0));
-
   const notifications = REMINDER_SLOTS.map((slot) => {
     const mealLoggedToday = hasLoggedMealCategory(todayMeals, slot.category);
     const fireAt = nextOccurrenceDate(slot.hour, mealLoggedToday);
-    const waterNote =
-      safeWater < safeGoal
-        ? ` Don't forget to log your water intake too (${safeWater}/${safeGoal} ml 💧).`
-        : ' Remember to keep logging your water intake too 💧';
+    const copy = getShortReminderCopy(slot.id);
 
     return {
       id: SLOT_NOTIFICATION_IDS[slot.id],
-      title: `CalorieSnap · ${slot.category} Reminder (${slot.timeLabel})`,
-      body: `Gentle reminder to log your ${slot.category.toLowerCase()} to keep your streak going.${waterNote}`,
+      title: copy.title,
+      body: copy.body,
       channelId: CHANNEL_ID,
       schedule: {
         at: fireAt,
@@ -153,6 +153,7 @@ export async function scheduleNativeTestReminder(
 
   await ensureAndroidChannel();
   const fireAt = new Date(Date.now() + Math.max(2, delaySeconds) * 1000);
+  const copy = getShortReminderCopy(slot.id);
 
   try {
     await LocalNotifications.cancel({ notifications: [{ id: TEST_NOTIFICATION_ID }] });
@@ -160,8 +161,8 @@ export async function scheduleNativeTestReminder(
       notifications: [
         {
           id: TEST_NOTIFICATION_ID,
-          title: `CalorieSnap · ${slot.category} Reminder (${slot.timeLabel})`,
-          body: `Gentle reminder to log your ${slot.category.toLowerCase()} and remember to log your water intake too 💧`,
+          title: copy.title,
+          body: copy.body,
           channelId: CHANNEL_ID,
           schedule: {
             at: fireAt,

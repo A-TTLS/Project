@@ -5,6 +5,7 @@ import { Icon } from '../ui';
 import {
   buildReminderForSlot,
   getDailyReminderStatuses,
+  getShortReminderCopy,
   sendBrowserNotification,
   type ActiveReminderNotification,
   type ReminderSlotConfig,
@@ -153,6 +154,7 @@ export function ReminderSheet({ isOpen, onClose, onSnapMeal }: ReminderSheetProp
       }
 
       // Fallback when background push is not enabled yet: show in-app banner preview
+      const copy = getShortReminderCopy(slot.id);
       const built: ActiveReminderNotification =
         buildReminderForSlot(slot, todayMeals, waterMl, waterGoal) ?? {
           id: `preview-${slot.id}-${Date.now()}`,
@@ -161,8 +163,8 @@ export function ReminderSheet({ isOpen, onClose, onSnapMeal }: ReminderSheetProp
           timeLabel: slot.timeLabel,
           needsMeal: true,
           needsWater: true,
-          title: `Gentle ${slot.category} Reminder (${slot.timeLabel})`,
-          body: `Don't forget to log your ${slot.category.toLowerCase()} and drink some water today (${waterMl}/${waterGoal} ml 💧).`,
+          title: copy.title,
+          body: copy.body,
         };
       sendBrowserNotification(built);
       window.dispatchEvent(new CustomEvent('caloriesnap:preview-reminder', { detail: built }));

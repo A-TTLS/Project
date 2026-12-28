@@ -103,6 +103,21 @@ export function hasLoggedMealCategory(todayMeals: MealItem[], category: 'Breakfa
   );
 }
 
+const SHORT_SLOT_BODY: Record<ReminderSlotId, string> = {
+  breakfast: 'Start strong! 🍳 Log breakfast & water to keep your streak 🔥',
+  lunch: 'Midday check-in 🥗 Log lunch & water to stay on track 🔥',
+  dinner: 'Finish the day right 🍽️ Log dinner & water for your streak 🔥',
+};
+
+export function getShortReminderCopy(slotId: ReminderSlotId): { title: string; body: string } {
+  const titleMap: Record<ReminderSlotId, string> = {
+    breakfast: 'Breakfast Reminder',
+    lunch: 'Lunch Reminder',
+    dinner: 'Dinner Reminder',
+  };
+  return { title: titleMap[slotId], body: SHORT_SLOT_BODY[slotId] };
+}
+
 export function buildReminderForSlot(
   slot: ReminderSlotConfig,
   todayMeals: MealItem[],
@@ -114,15 +129,9 @@ export function buildReminderForSlot(
   const mealLogged = hasLoggedMealCategory(todayMeals, slot.category);
   const expectedWater = Math.round(safeGoal * slot.waterPaceRatio);
   const needsWater = safeWater < safeGoal && safeWater < expectedWater;
-  const remainingWater = Math.max(0, safeGoal - safeWater);
 
   if (!mealLogged) {
-    const mealNameLower = slot.category.toLowerCase();
-    const waterLine =
-      safeWater < safeGoal
-        ? ` Don't forget to log your water intake too (${safeWater}/${safeGoal} ml, ${remainingWater} ml left 💧).`
-        : ' Great job staying hydrated today too! 💧';
-
+    const copy = getShortReminderCopy(slot.id);
     return {
       id: `${slot.id}-${Date.now()}`,
       slotId: slot.id,
@@ -130,8 +139,8 @@ export function buildReminderForSlot(
       timeLabel: slot.timeLabel,
       needsMeal: true,
       needsWater: safeWater < safeGoal,
-      title: `Gentle ${slot.category} Reminder (${slot.timeLabel})`,
-      body: `Looks like you haven't logged ${mealNameLower} yet — snap or log your ${mealNameLower} to keep your streak going.${waterLine}`,
+      title: copy.title,
+      body: copy.body,
     };
   }
 
@@ -144,8 +153,8 @@ export function buildReminderForSlot(
       timeLabel: slot.timeLabel,
       needsMeal: false,
       needsWater: true,
-      title: `Hydration Check-In (${slot.timeLabel})`,
-      body: `Great job logging ${slot.category.toLowerCase()}! Remember to drink and log your water intake (${safeWater}/${safeGoal} ml so far).`,
+      title: 'Hydration Check',
+      body: 'Stay hydrated! 💧 Log a quick glass of water.',
     };
   }
 
