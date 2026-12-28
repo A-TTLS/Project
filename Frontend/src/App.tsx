@@ -19,6 +19,14 @@ import { Txt, c } from './ui';
 import type { ActivityLevel, UserMeasurements, UserProfile } from './services/authService';
 import { ProfileViewerProvider } from './components/ProfileViewer';
 import { checkSupabaseHealth, supabase } from './services/supabaseClient';
+import {
+  getNextDueReminder,
+  markReminderSent,
+  sendBrowserNotification,
+  type ActiveReminderNotification,
+} from './services/reminderService';
+import { syncNativeMealReminders } from './services/nativeNotificationsService';
+import { registerPushServiceWorker } from './services/webPushClientService';
 
 // Opened from a password-reset email? Read this before Supabase clears the
 // link's #...type=recovery part from the address bar.
@@ -115,8 +123,76 @@ function AppContent() {
   });
   const [activityLevel, setActivityLevel] = useState<ActivityLevel>('moderate');
 
-  const { toastMessage, reloadUserData, userId, hasCompletedOnboarding } = useApp();
+  const {
+    toastMessage,
+    reloadUserData,
+    userId,
+    hasCompletedOnboarding,
+    todayMeals,
+    waterMl,
+    addWater,
+    preferences,
+  } = useApp();
   const hasAutoRedirected = useRef(false);
+  const [activeReminder, setActiveReminder] = useState<ActiveReminderNotification | null>(null);
+
+  // Schedule gentle meal & water reminders (9:00 AM Breakfast, 1:00 PM Lunch, 7:00 PM Dinner + Water)
+  useEffect(() => {
+    if (!hasSession || !userId || preferences.mealReminders === false) return;
+    if (!APP_SCREENS.has(currentScreen)) return;
+
+    const evaluateReminders = () => {
+      const due = getNextDueReminder({
+        todayMeals,
+        waterMl,
+        waterGoalMl: preferences.waterGoalMl,
+      });
+      if (due) {
+        markReminderSent(due.slotId);
+        sendBrowserNotification(due);
+        setActiveReminder(due);
+      }
+    };
+
+    const initialTimer = window.setTimeout(evaluateReminders, 1200);
+    const intervalId = window.setInterval(evaluateReminders, 60_000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') evaluateReminders();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      window.clearTimeout(initialTimer);
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [hasSession, userId, currentScreen, todayMeals, waterMl, preferences.mealReminders, preferences.waterGoalMl]);
+
+  // Register PWA Service Worker on web so background Web Push works when app is closed
+  useEffect(() => {
+    void registerPushServiceWorker();
+  }, []);
+
+  // Keep native Android/iOS Capacitor OS-level alarms (9 AM, 1 PM, 7 PM) synced when meals/prefs change
+  useEffect(() => {
+    if (!hasSession || !userId) return;
+    void syncNativeMealReminders({
+      enabled: preferences.mealReminders !== false,
+      todayMeals,
+      waterMl,
+      waterGoalMl: preferences.waterGoalMl,
+    });
+  }, [hasSession, userId, todayMeals, waterMl, preferences.mealReminders, preferences.waterGoalMl]);
+
+  // Listen for manual preview triggers from ReminderSheet
+  useEffect(() => {
+    const onPreview = (e: Event) => {
+      const custom = e as CustomEvent<ActiveReminderNotification>;
+      if (custom.detail) setActiveReminder(custom.detail);
+    };
+    window.addEventListener('caloriesnap:preview-reminder', onPreview);
+    return () => window.removeEventListener('caloriesnap:preview-reminder', onPreview);
+  }, []);
 
   // Auto-route first-time Google sign-up / login to Profile Setup once if biometrics not yet completed
   useEffect(() => {
@@ -270,6 +346,136 @@ function AppContent() {
 
   return (
     <View style={{ minHeight: '100vh', width: '100%', backgroundColor: c.bg, display: 'flex', flexDirection: 'column' }}>
+      {/* Gentle Meal & Water Reminder Banner (9 AM Breakfast · 1 PM Lunch · 7 PM Dinner + Water) */}
+      {activeReminder && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="result-tooltip-pop"
+          style={{
+            position: 'fixed',
+            top: 'calc(14px + env(safe-area-inset-top, 0px))',
+            left: 14,
+            right: 14,
+            zIndex: 10001,
+            display: 'flex',
+            justifyContent: 'center',
+            pointerEvents: 'none',
+          }}
+        >
+          <div
+            className="scan-glass"
+            style={{
+              width: '100%',
+              maxWidth: 440,
+              pointerEvents: 'auto',
+              borderRadius: 22,
+              padding: '13px 15px',
+              background: 'rgba(255, 255, 255, 0.96)',
+              border: '1.5px solid var(--scan-yellow-end)',
+              boxShadow: '0 14px 36px rgba(27, 35, 64, 0.18)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10,
+              boxSizing: 'border-box',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+              <div
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: 13,
+                  background: 'linear-gradient(135deg, var(--scan-yellow-start), var(--scan-yellow-end))',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: 19,
+                  flexShrink: 0,
+                }}
+              >
+                {activeReminder.emoji}
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--scan-navy)' }}>
+                  {activeReminder.title}
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--scan-muted)', marginTop: 2, lineHeight: 1.4 }}>
+                  {activeReminder.body}
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Dismiss reminder"
+                onClick={() => setActiveReminder(null)}
+                style={{
+                  border: 'none',
+                  background: 'rgba(27, 35, 64, 0.07)',
+                  color: 'var(--scan-navy)',
+                  width: 26,
+                  height: 26,
+                  borderRadius: '50%',
+                  fontSize: 13,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                  padding: 0,
+                }}
+              >
+                ×
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', gap: 8 }}>
+              {activeReminder.needsMeal && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveReminder(null);
+                    setCurrentScreen('Scan');
+                  }}
+                  style={{
+                    flex: 1,
+                    height: 36,
+                    borderRadius: 12,
+                    border: 'none',
+                    background: 'linear-gradient(135deg, var(--scan-yellow-start), var(--scan-yellow-end))',
+                    color: 'var(--scan-navy)',
+                    fontSize: 12,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Snap Meal
+                </button>
+              )}
+              {activeReminder.needsWater && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    addWater(250);
+                    setActiveReminder(null);
+                  }}
+                  style={{
+                    flex: 1,
+                    height: 36,
+                    borderRadius: 12,
+                    border: '1px solid var(--scan-info-end)',
+                    background: 'linear-gradient(135deg, var(--scan-info-start), var(--scan-info-end))',
+                    color: 'var(--scan-info-ink)',
+                    fontSize: 12,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  +250 ml Water 💧
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Live Toast Alert Notification */}
       {toastMessage && (
         <View

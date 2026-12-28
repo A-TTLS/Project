@@ -1,0 +1,30 @@
+{
+  "name": "CalorieSnap",
+  "short_name": "CalorieSnap",
+  "description": "Snap your meal, track calories & hydration, and stay on your streak.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF9F6",
+  "theme_color": "#FFD84D",
+  "icons": [
+    {
+      "src": "/assets/72efe.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/72efe.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/fb8e5.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

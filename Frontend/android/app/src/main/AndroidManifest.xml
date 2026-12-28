@@ -27,4 +27,9 @@
 
     <!-- Health Connect: read today's steps only (see android/healthfitness.config.json) -->
     <uses-permission android:name="android.permission.health.READ_STEPS"/>
+
+    <!-- Background Meal & Water Reminder Alarms (9 AM, 1 PM, 7 PM even when app is closed) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
 </manifest>
