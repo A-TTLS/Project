@@ -11,6 +11,8 @@ import { PortionWheelPicker } from '../components/PortionWheelPicker';
 import { DeleteConfirmModal } from '../components/DeleteConfirmModal';
 import { EditMealModal } from '../components/EditMealModal';
 import { LoggedMealCard } from '../components/LoggedMealCard';
+import { ReminderSheet } from '../components/ReminderSheet';
+import { getDailyReminderStatuses } from '../services/reminderService';
 import {
   Screen,
   Row,
@@ -331,6 +333,15 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
   // Steps Modal State
   const [showStepsModal, setShowStepsModal] = useState(false);
   const [stepsInput, setStepsInput] = useState('1500');
+  const [showReminderSheet, setShowReminderSheet] = useState(false);
+
+  const hasPendingReminder =
+    preferences.mealReminders !== false &&
+    getDailyReminderStatuses({
+      todayMeals,
+      waterMl,
+      waterGoalMl: preferences.waterGoalMl,
+    }).some((s) => s.isDueNow);
 
 
   const handleOpenWeightModal = () => {
@@ -786,10 +797,28 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
             label="cal"
             onPress={() => onNavigate('Trend · Calendar')}
           />
-          <IconBox
-            label="bell"
-            onPress={() => showToast('Daily reminder: Snap your dinner by 8 PM to keep your streak!')}
-          />
+          <View style={{ position: 'relative' }}>
+            <IconBox
+              label="bell"
+              onPress={() => setShowReminderSheet(true)}
+            />
+            {hasPendingReminder && (
+              <View
+                style={{
+                  position: 'absolute',
+                  top: 2,
+                  right: 2,
+                  width: 9,
+                  height: 9,
+                  borderRadius: 5,
+                  backgroundColor: '#EF4444',
+                  borderWidth: 1.5,
+                  borderColor: '#FFFFFF',
+                  pointerEvents: 'none' as any,
+                }}
+              />
+            )}
+          </View>
         </Row>
       </Row>
 
@@ -1410,6 +1439,12 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
       />
 
       {showTargetsModal && <TargetsModal onClose={() => setShowTargetsModal(false)} />}
+
+      <ReminderSheet
+        isOpen={showReminderSheet}
+        onClose={() => setShowReminderSheet(false)}
+        onSnapMeal={() => onNavigate('Scan')}
+      />
 
       {/* Quick Log Weight Modal */}
       {showWeightModal && (

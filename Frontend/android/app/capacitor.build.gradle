@@ -9,7 +9,7 @@ android {
 
 dependencies {
     implementation project(':capacitor-health-fitness')
-
+    implementation project(':capacitor-local-notifications')
 }
 
 

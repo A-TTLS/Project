@@ -3,6 +3,8 @@ const cors = require('cors');
 const { isSupabaseConfigured } = require('./lib/supabase');
 const mealsRouter = require('./routes/meals');
 const foodsRouter = require('./routes/foods');
+const notificationsRouter = require('./routes/notifications');
+const { startPushScheduler } = require('./services/pushScheduler');
 
 const app = express();
 const PORT = Number(process.env.PORT || 3001);
@@ -24,12 +26,18 @@ app.get('/api/health', (_req, res) => {
       'DELETE /api/meals/:id',
       'GET /api/foods/search',
       'GET /api/foods/:id',
+      'GET /api/notifications/vapid-public-key',
+      'POST /api/notifications/subscribe',
+      'POST /api/notifications/unsubscribe',
+      'POST /api/notifications/test',
+      'POST /api/notifications/cron/run',
     ],
   });
 });
 
 app.use('/api/meals', mealsRouter);
 app.use('/api/foods', foodsRouter);
+app.use('/api/notifications', notificationsRouter);
 
 app.use((req, res) => {
   res.status(404).json({ error: `Route not found: ${req.method} ${req.originalUrl}` });
@@ -38,6 +46,7 @@ app.use((req, res) => {
 if (require.main === module) {
   app.listen(PORT, '127.0.0.1', () => {
     console.log(`CalorieSnap REST API running at http://127.0.0.1:${PORT}`);
+    startPushScheduler();
   });
 }
 

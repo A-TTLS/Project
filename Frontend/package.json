@@ -14,10 +14,12 @@
     "@capacitor/android": "^9.1.1",
     "@capacitor/core": "^9.1.1",
     "@capacitor/health-fitness": "^2.0.0",
+    "@capacitor/local-notifications": "^9.0.1",
     "@supabase/supabase-js": "^2.118.0",
     "@tensorflow/tfjs": "^4.22.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "react-is": "^19.3.1",
     "react-native-web": "^0.21.4",
     "recharts": "^3.11.1"
   },

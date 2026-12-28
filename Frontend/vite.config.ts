@@ -2,8 +2,39 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'node:path';
+import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import type { Plugin } from 'vite';
+
+function apkDownloadMiddleware(): Plugin {
+  return {
+    name: 'caloriesnap-apk-mime',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const reqPath = (req.url || '').split('?')[0];
+        if (reqPath !== '/CalorieSnap.apk') return next();
+
+        const apkPath = path.resolve(import.meta.dirname, './public/CalorieSnap.apk');
+        if (!fs.existsSync(apkPath)) return next();
+
+        const stat = fs.statSync(apkPath);
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+        res.setHeader('Content-Disposition', 'attachment; filename="CalorieSnap.apk"');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('Content-Length', String(stat.size));
+
+        if (req.method === 'HEAD') {
+          res.end();
+          return;
+        }
+        fs.createReadStream(apkPath).pipe(res);
+      });
+    },
+  };
+}
 
 function cloudflareQuickTunnel(): Plugin {
   return {
@@ -48,7 +79,7 @@ function cloudflareQuickTunnel(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), cloudflareQuickTunnel()],
+  plugins: [react(), tailwindcss(), apkDownloadMiddleware(), cloudflareQuickTunnel()],
   optimizeDeps: {
     exclude: ['@tensorflow/tfjs'],
   },

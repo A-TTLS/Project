@@ -656,6 +656,17 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
                   />
                 </Row>
 
+                <Row style={{ justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4, gap: 10 }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Txt s={13} w="600">Meal &amp; Water Reminders</Txt>
+                    <Txt s={11} color={c.mute}>Gentle alerts at 9 AM, 1 PM &amp; 7 PM + water intake</Txt>
+                  </View>
+                  <Switch
+                    value={preferences.mealReminders !== false}
+                    onValueChange={(v: boolean) => void updatePreferences({ mealReminders: v })}
+                  />
+                </Row>
+
                 <Row style={{ gap: 10 }}>
                   <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
                     <Txt s={12} color={c.mute}>Water goal (ml)</Txt>

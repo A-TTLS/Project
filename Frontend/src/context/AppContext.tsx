@@ -266,6 +266,8 @@ export interface AppPreferences {
   privateProfile: boolean;
   /** Post a feed card automatically after logging a meal */
   autoShareMeals: boolean;
+  /** Gentle meal & water reminders at 9:00 AM, 1:00 PM, and 7:00 PM */
+  mealReminders: boolean;
   waterGoalMl: number;
   stepGoal: number;
 }
@@ -274,6 +276,7 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   units: 'metric',
   privateProfile: false,
   autoShareMeals: true,
+  mealReminders: true,
   waterGoalMl: 2000,
   stepGoal: 8000,
 };
