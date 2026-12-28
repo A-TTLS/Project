@@ -338,7 +338,13 @@ export const mealsService = {
       let finalImageUrl = meal.image_url || null;
       if (photoFile) {
         try {
-          const uploadRes = await uploadMealImage(photoFile, targetUserId);
+          const fileToUpload =
+            photoFile instanceof File
+              ? photoFile
+              : new File([photoFile], `meal-${Date.now()}.jpg`, {
+                  type: photoFile.type || 'image/jpeg',
+                });
+          const uploadRes = await uploadMealImage(fileToUpload, targetUserId);
           finalImageUrl = uploadRes.publicUrl;
         } catch (uploadErr: any) {
           console.warn('Photo upload fallback warning:', uploadErr.message);

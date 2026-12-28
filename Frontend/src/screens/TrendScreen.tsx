@@ -24,12 +24,8 @@ import {
   Segmented,
   Row,
   Txt,
-  Card,
   IconBox,
-  Btn,
   c,
-  Icon,
-  CardHeader,
 } from '../ui';
 
 // One weigh-in per day (the latest), the same rule the weight chart uses,
@@ -60,32 +56,13 @@ export default function TrendScreen({
   }, [initialTab]);
 
   const {
-    userId,
-    userName,
-    userHandle,
-    streakDays,
-    snapPoints,
     currentWeight,
     targetWeight,
     weightHistory,
     bmi,
-    calorieGoal,
-    proteinGoal,
-    carbsGoal,
-    fatGoal,
     logWeight,
-    consumedKcal,
-    burnedKcal,
-    proteinGrams,
-    carbsGrams,
-    fatsGrams,
-    waterMl,
-    stepsCount,
-    workoutMins,
     todayMeals,
-    showToast,
   } = useApp();
-
 
   const mappedWeightLogs = (weightHistory || []).map((w) => ({
     id: w.id,
@@ -215,8 +192,6 @@ export default function TrendScreen({
           {/* WATER + STEPS: same range and layout as Calorie intake */}
           <ActivityTrendCard metric="water" range={range} />
           <ActivityTrendCard metric="steps" range={range} />
-
-
 
           {/* REVIEW: the last finished week / month / 6 months, following the range switch */}
           <WeeklyReview range={range} />

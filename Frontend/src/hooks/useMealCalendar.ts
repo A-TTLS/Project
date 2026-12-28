@@ -63,6 +63,12 @@ export function useMealCalendar(year: number, month: number, refreshKey = 0): Me
   return { isLive, loading, error, days, target, reload };
 }
 
+export function toCalendarDateKey(dateStr: string): string {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  if (!y || !m || !d) return dateKey(new Date());
+  return dateKey(new Date(y, m - 1, d));
+}
+
 // ---------------------------------------------------------------------------
 // Demo data (signed out): a believable month, fixed per date so it never jumps.
 
@@ -86,12 +92,11 @@ function demoMonth(year: number, month: number): Record<string, CalendarDay> {
     const date = new Date(year, month, d);
     if (date > today) break;
     const seed = (year * 372 + month * 31 + d) % 7;
-    if (seed === 3) continue; // a few days with nothing logged
+    if (seed === 3) continue;
 
     const key = dateKey(date);
     const day = emptyDay(key);
     const pick = (cat: number) => DEMO_MEALS[cat * 2 + ((seed + cat) % 2)];
-    // Mix of days: mostly on target, a light day (no dinner) and a heavy day (extra snack).
     const picks = [pick(0), pick(1)];
     if (seed !== 2) picks.push(pick(2));
     if (seed === 0 || seed === 1 || seed === 5) picks.push(pick(3));
