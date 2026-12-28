@@ -79,6 +79,55 @@ const OILY_KEYWORDS = [
   'satay',
 ];
 
+const ALCOHOL_KEYWORDS = [
+  'alcohol',
+  'alcoholic',
+  'cocktail',
+  'beer',
+  'wine',
+  'soju',
+  'whisky',
+  'whiskey',
+  'vodka',
+  'rum',
+  'gin',
+  'tequila',
+  'liquor',
+  'liqueur',
+  'cider',
+  'mojito',
+  'margarita',
+  'highball',
+  'champagne',
+  'prosecco',
+  'sake',
+  'brandy',
+  'stout',
+  'lager',
+  'ale',
+  'martini',
+  'sangria',
+  'baileys',
+  'carlsberg',
+  'heineken',
+  'tiger beer',
+  'guinness',
+  'somersby',
+  'asahi',
+  'kronenbourg',
+  'makgeolli',
+  'chuhai',
+  'hard seltzer',
+  'spritz',
+  'negroni',
+  'aperol',
+  'bourbon',
+  'scotch',
+  'mezcal',
+  'spirits',
+  'booze',
+];
+
 const SUGARY_KEYWORDS = [
   'bubble tea',
   'bubble milk tea',
@@ -88,6 +137,25 @@ const SUGARY_KEYWORDS = [
   'soda',
   'cola',
   'coke',
+  'sprite',
+  '7up',
+  '7-up',
+  'fanta',
+  'pepsi',
+  'mountain dew',
+  'soft drink',
+  'carbonated',
+  'ginger ale',
+  'tonic',
+  'lemonade',
+  'energy drink',
+  'red bull',
+  'monster',
+  '100plus',
+  'frappuccino',
+  'milkshake',
+  'milo dinosaur',
+  'sweetened',
   'donut',
   'doughnut',
   'cake',
@@ -267,7 +335,12 @@ const FOOD_INSIGHT_RULES: FoodBenefitRule[] = [
     text: 'Processed meats, cheese, and refined carbs are high in saturated fat and sodium.',
   },
   {
-    keywords: ['bubble tea', 'boba', 'milk tea', 'teh tarik', 'soda', 'cola', 'coke', 'cake', 'donut', 'ice cream', 'dessert', 'syrup'],
+    keywords: ALCOHOL_KEYWORDS,
+    kind: 'caution',
+    text: 'Alcohol adds empty calories with no essential nutrients, slows fat metabolism, and can strain your liver if consumed often.',
+  },
+  {
+    keywords: ['bubble tea', 'boba', 'milk tea', 'teh tarik', 'soda', 'cola', 'coke', 'sprite', '7up', '7-up', 'fanta', 'pepsi', 'soft drink', 'ginger ale', 'tonic', 'energy drink', 'cake', 'donut', 'ice cream', 'dessert', 'syrup'],
     kind: 'caution',
     text: 'High in added sugar, which spikes blood sugar without keeping you full for long.',
   },
@@ -321,10 +394,12 @@ function getFoodSpecificPoints(meal: MealNutritionInput, healthiness: MealHealth
       picked.push(`High protein (${protein}g) helps keep you full and supports muscle health.`);
     } else if (fat >= 22) {
       picked.push(`High fat content (${fat}g in ${kcal} kcal) makes this meal heavier on oil and calories.`);
-    } else if (kcal > 0 && kcal <= 450 && fat <= 12) {
+    } else if (healthiness.level !== 'unhealthy' && kcal > 0 && kcal <= 450 && fat <= 12 && protein >= 5) {
       picked.push(`Light calorie load (${kcal} kcal) with low fat (${fat}g) and balanced macros (${protein}g P · ${carbs}g C).`);
     } else if (kcal >= 700) {
       picked.push(`Large calorie load (${kcal} kcal) — consider scaling the portion if you want a lighter meal.`);
+    } else if (healthiness.level === 'unhealthy' && protein <= 2 && carbs >= 20) {
+      picked.push(`Mostly empty calories (${kcal} kcal, ${carbs}g carbs, ${protein}g protein) with very little nutritional value.`);
     } else {
       picked.push(`Provides ${kcal} kcal (${protein}g protein · ${carbs}g carbs · ${fat}g fat).`);
     }
@@ -343,13 +418,16 @@ export function evaluateMealHealthiness(meal: MealNutritionInput): MealHealthine
   const protein = Math.max(0, Number(meal.protein) || 0);
   const fat = Math.max(0, Number(meal.fat) || 0);
 
+  const hasAlcoholKeyword = ALCOHOL_KEYWORDS.some((kw) => text.includes(kw));
   const hasOilyKeyword = OILY_KEYWORDS.some((kw) => text.includes(kw));
   const hasSugaryKeyword = SUGARY_KEYWORDS.some((kw) => text.includes(kw));
   const hasHealthyKeyword = HEALTHY_KEYWORDS.some((kw) => text.includes(kw));
   const hasHealthyFatKeyword = HEALTHY_FAT_KEYWORDS.some((kw) => text.includes(kw));
 
+  const carbs = Math.max(0, Number(meal.carbs) || 0);
   const fatCalRatio = kcal > 0 ? (fat * 9) / kcal : 0;
   const proteinCalRatio = kcal > 0 ? (protein * 4) / kcal : 0;
+  const emptySugarLoad = !hasHealthyKeyword && kcal >= 120 && protein <= 2 && fat <= 2 && carbs >= 25;
 
   const highFatLoad = !hasHealthyFatKeyword && (fat >= 22 || (kcal >= 250 && fatCalRatio >= 0.4));
   const veryHighFatLoad = !hasHealthyFatKeyword && (fat >= 32 || (kcal >= 300 && fatCalRatio >= 0.48));
@@ -357,6 +435,7 @@ export function evaluateMealHealthiness(meal: MealNutritionInput): MealHealthine
 
   let score = 6.5;
 
+  if (hasAlcoholKeyword) score -= 3.5;
   if (hasOilyKeyword) score -= 2.2;
   if (veryHighFatLoad) {
     score -= 2.0;
@@ -366,20 +445,25 @@ export function evaluateMealHealthiness(meal: MealNutritionInput): MealHealthine
     score -= 0.5;
   }
 
-  if (hasSugaryKeyword) score -= 2.0;
+  if (hasSugaryKeyword) score -= 2.2;
+  else if (emptySugarLoad) score -= 1.6;
 
   if (kcal >= 900) score -= 1.8;
   else if (kcal >= 720) score -= 1.0;
-  else if (kcal > 0 && kcal <= 520 && !hasSugaryKeyword && !hasOilyKeyword) score += 0.6;
+  else if (kcal > 0 && kcal <= 520 && !hasAlcoholKeyword && !hasSugaryKeyword && !hasOilyKeyword && !emptySugarLoad) {
+    score += 0.6;
+  }
 
-  if (hasHealthyKeyword) score += 1.6;
+  if (hasHealthyKeyword && !hasAlcoholKeyword) score += 1.6;
   if (protein >= 25 || (kcal >= 150 && proteinCalRatio >= 0.25)) {
     score += 1.0;
   } else if (protein >= 15 || (kcal >= 150 && proteinCalRatio >= 0.18)) {
     score += 0.5;
   }
 
-  const finalScore = Math.max(1, Math.min(10, Math.round(score)));
+  // Alcoholic drinks should never score higher than 3/10 (unhealthy / treat)
+  const cappedScore = hasAlcoholKeyword ? Math.min(3, score) : score;
+  const finalScore = Math.max(1, Math.min(10, Math.round(cappedScore)));
 
   if (finalScore >= 8) {
     return {
@@ -412,7 +496,7 @@ export function evaluateMealHealthiness(meal: MealNutritionInput): MealHealthine
   return {
     score: finalScore,
     level: 'unhealthy',
-    label: isOily ? 'Oily / Indulgent' : 'Not That Healthy',
+    label: hasAlcoholKeyword ? 'Alcohol · Not Healthy' : isOily ? 'Oily / Indulgent' : 'Not Healthy',
     isOily,
     isCheatMeal: true,
     color: '#B91C1C',
@@ -654,23 +738,42 @@ export function generateAiHealthSuggestion(params: {
     );
   }
 
-  // 4. Usually eats healthy, and now having a cheat meal once in a while
-  if (consistentlyHealthy && (healthiness.isCheatMeal || healthiness.isOily)) {
+  // 4. Usually eats healthy, and now having an unhealthy / cheat meal once in a while
+  if (consistentlyHealthy && (healthiness.isCheatMeal || healthiness.isOily || healthiness.level === 'unhealthy')) {
+    const isAlcohol = ALCOHOL_KEYWORDS.some((kw) =>
+      `${currentMeal.name || ''} ${currentMeal.cookingMethod || ''} ${currentMeal.sauceOrGravy || ''}`
+        .toLowerCase()
+        .includes(kw)
+    );
     return build(
       'cheat',
-      'Cheat Meal Approved',
-      `Enjoy your ${foodName} — cheat meals are okay once in a while!`,
+      'Not Healthy · Occasional Treat',
+      `${foodName} is not healthy (${healthiness.score}/10)`,
       [
-        `You've eaten very well lately (${healthyRecentCount} of your last ${totalRecent} meals were healthy${bmiNote}).`,
-        'Having a cheat meal once in a while is good for balance and keeps healthy habits sustainable.',
-        ...foodPoints.slice(0, 1),
+        ...foodPoints,
+        `Since ${healthyRecentCount} of your last ${totalRecent} meals were healthy${bmiNote}, this can count as a cheat meal — no need to worry while having fun once in a while!`,
+        isAlcohol
+          ? 'Tip: Have a glass of water alongside it and return to balanced meals tomorrow.'
+          : 'Tip: Enjoy it guilt-free and get right back to your normal healthy meals next.',
       ],
-      `${healthyRecentCount}/${totalRecent} recent meals healthy · Occasional treat`
+      `${healthyRecentCount}/${totalRecent} recent meals healthy · Occasional cheat treat`
     );
   }
 
   // 5. Consistently eats healthy and this meal is healthy/moderate too
   if (consistentlyHealthy) {
+    if (healthiness.level === 'moderate') {
+      return build(
+        'moderate',
+        'Healthy Streak',
+        `${foodName} is moderately healthy (${healthiness.score}/10)`,
+        [
+          ...foodPoints,
+          `${healthyRecentCount} of your last ${totalRecent} meals were healthy${bmiNote} — you're still on a solid streak.`,
+        ],
+        `${healthyRecentCount}/${totalRecent} recent meals healthy`
+      );
+    }
     return build(
       'healthy',
       'Healthy Streak',

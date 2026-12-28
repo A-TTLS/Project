@@ -1552,61 +1552,88 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
             ) : null}
           </div>
 
-          {/* ─── AI Health Suggestion Card (Soft coral-to-cream gradient, 28px radius) ─── */}
-          <div
-            className="scan-enter"
-            style={{
-              animationDelay: '350ms',
-              borderRadius: 28,
-              padding: 18,
-              background: 'linear-gradient(155deg, var(--scan-fats-start) 0%, #FFF7F4 46%, var(--scan-bg-top) 100%)',
-              border: '1.5px solid var(--scan-fats-end)',
-              boxShadow: '0 10px 26px rgba(255, 180, 162, 0.24)',
-              minWidth: 0,
-            }}
-          >
-            {/* Header + wrapping badge */}
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: 8,
-                marginBottom: 10,
-              }}
-            >
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                <AlertTriangleIcon size={16} color="#B42318" />
-                <span
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 800,
-                    letterSpacing: 0.6,
-                    color: 'var(--scan-navy)',
-                  }}
-                >
-                  AI HEALTH SUGGESTION
-                </span>
-              </div>
+          {/* ─── AI Health Suggestion Card (colour aligned with health verdict) ─── */}
+          {(() => {
+            const cardTheme =
+              aiSuggestion.tone === 'healthy'
+                ? {
+                    bg: 'linear-gradient(155deg, var(--scan-protein-start) 0%, #F4FBF6 48%, var(--scan-bg-top) 100%)',
+                    border: 'var(--scan-protein-end)',
+                    shadow: '0 10px 26px rgba(201, 242, 217, 0.36)',
+                    ink: 'var(--scan-protein-ink)',
+                    icon: <SparkleIcon size={16} color="#15803D" />,
+                  }
+                : aiSuggestion.tone === 'moderate'
+                  ? {
+                      bg: 'linear-gradient(155deg, var(--scan-carbs-start) 0%, #FFFBF0 48%, var(--scan-bg-top) 100%)',
+                      border: 'var(--scan-carbs-end)',
+                      shadow: '0 10px 26px rgba(255, 216, 77, 0.24)',
+                      ink: 'var(--scan-carbs-ink)',
+                      icon: <SparkleIcon size={16} color="#A16207" />,
+                    }
+                  : {
+                      bg: 'linear-gradient(155deg, var(--scan-fats-start) 0%, #FFF7F4 46%, var(--scan-bg-top) 100%)',
+                      border: 'var(--scan-fats-end)',
+                      shadow: '0 10px 26px rgba(255, 180, 162, 0.24)',
+                      ink: 'var(--scan-fats-ink)',
+                      icon: <AlertTriangleIcon size={16} color="#B42318" />,
+                    };
 
-              <span
+            return (
+              <div
+                className="scan-enter"
                 style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  padding: '4px 10px',
-                  borderRadius: 999,
-                  backgroundColor: 'rgba(255, 255, 255, 0.8)',
-                  border: '1px solid var(--scan-fats-end)',
-                  color: 'var(--scan-fats-ink)',
-                  fontSize: 11,
-                  fontWeight: 800,
-                  maxWidth: '100%',
+                  animationDelay: '350ms',
+                  borderRadius: 28,
+                  padding: 18,
+                  background: cardTheme.bg,
+                  border: `1.5px solid ${cardTheme.border}`,
+                  boxShadow: cardTheme.shadow,
+                  minWidth: 0,
                 }}
               >
-                {aiSuggestion.badge}
-              </span>
-            </div>
+                {/* Header + wrapping badge */}
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 8,
+                    marginBottom: 10,
+                  }}
+                >
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                    {cardTheme.icon}
+                    <span
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 800,
+                        letterSpacing: 0.6,
+                        color: 'var(--scan-navy)',
+                      }}
+                    >
+                      AI HEALTH SUGGESTION
+                    </span>
+                  </div>
+
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      padding: '4px 10px',
+                      borderRadius: 999,
+                      backgroundColor: 'rgba(255, 255, 255, 0.85)',
+                      border: `1px solid ${cardTheme.border}`,
+                      color: cardTheme.ink,
+                      fontSize: 11,
+                      fontWeight: 800,
+                      maxWidth: '100%',
+                    }}
+                  >
+                    {aiSuggestion.badge}
+                  </span>
+                </div>
 
             {/* Title (wraps naturally, max 3 lines) */}
             <div
@@ -1674,17 +1701,19 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
             {/* Animated 10-segment healthiness scale */}
             <HealthinessScale healthiness={aiSuggestion.healthiness} />
 
-            <div
-              style={{
-                marginTop: 10,
-                fontSize: 11,
-                color: 'var(--scan-muted)',
-                overflowWrap: 'anywhere',
-              }}
-            >
-              {aiSuggestion.statsSummary}
-            </div>
-          </div>
+                <div
+                  style={{
+                    marginTop: 10,
+                    fontSize: 11,
+                    color: 'var(--scan-muted)',
+                    overflowWrap: 'anywhere',
+                  }}
+                >
+                  {aiSuggestion.statsSummary}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* ─── Editable Restaurant / Kopitiam Location Bar (below AI Suggestion) ─── */}
           <LocationPicker variant="card" value={location} onChange={setLocation} animationDelay="400ms" />
