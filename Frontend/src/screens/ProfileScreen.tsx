@@ -27,6 +27,7 @@ import {
 } from '../ui';
 import StreakCard from '@/components/StreakCard';
 import StepSyncCard from '@/components/StepSyncCard';
+import { HealthAppsSheet, healthAppsSummary } from '@/components/HealthAppsSheet';
 import { streakText } from '../utils/streakText';
 
 interface ProfileScreenProps {
@@ -87,6 +88,7 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [showExportModal, setShowExportModal] = useState(false);
   const [showExportCardModal, setShowExportCardModal] = useState(false);
+  const [showHealthApps, setShowHealthApps] = useState(false);
   const [isExportingPilot, setIsExportingPilot] = useState(false);
   const [pilotMetrics, setPilotMetrics] = useState<PilotEvaluationMetrics | null>(null);
 
@@ -362,7 +364,9 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
         </Row>
       </Card>
       <StreakCard/>
-      <StepSyncCard />
+      <div id="step-sync-card" style={{ scrollMarginTop: 16 }}>
+        <StepSyncCard />
+      </div>
       {/* Health & Body Metrics Card */}
       <Card style={{ marginBottom: 16 }}>
         <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
@@ -436,7 +440,7 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
         {[
           { label: 'Account & Security', icon: 'lock', desc: userEmail, action: () => setShowSettingsModal(true) },
           { label: 'Nutrition & Macro Targets', icon: 'target', desc: `${calorieGoal.toLocaleString()} kcal · ${proteinGoal}g P · ${isCustomTarget ? 'Custom' : 'Calculated'}`, action: () => setShowTargetsModal(true) },
-          { label: 'Connected Health Apps', icon: 'smartphone', desc: 'Apple Health / Health Connect', action: () => showToast('Connected Devices: CalorieSnap Health Sync') },
+          { label: 'Connected Health Apps', icon: 'smartphone', desc: healthAppsSummary(), action: () => setShowHealthApps(true) },
           { label: 'Privacy & Group Circles', icon: 'shield', desc: isPrivateProfile ? 'Private' : 'Public', action: () => setShowSettingsModal(true) },
           { label: 'Vouchers & My Wallet', icon: 'gift', desc: 'Active student discounts', action: () => onNavigate('Rewards') },
           { label: 'Export My Card to Other Apps', icon: 'share', desc: 'Share PNG progress card to WhatsApp, X, Telegram', action: () => setShowExportCardModal(true) },
@@ -890,6 +894,16 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
         </ModalOverlay>
       )}
       <ExportCardModal visible={showExportCardModal} onClose={() => setShowExportCardModal(false)} />
+      <HealthAppsSheet
+        visible={showHealthApps}
+        onClose={() => setShowHealthApps(false)}
+        onOpenIphoneSetup={() =>
+          window.setTimeout(
+            () => document.getElementById('step-sync-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+            50,
+          )
+        }
+      />
     </Screen>
   );
 }
