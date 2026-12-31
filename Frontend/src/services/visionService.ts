@@ -1,6 +1,6 @@
 import { loadLocalFoods, validateManualFoodName, type LocalFood } from './localFoodSearch';
 import { containsChinese, stripTranslatedChinese } from '../utils/textSanitizer';
-
+import { applyDatabaseCalculation } from './aiTrustService';
 export interface VisionFoodItem {
   name: string;
   portion_estimate: string;
@@ -18,7 +18,10 @@ export interface VisionRecognitionResult {
   meal_title: string;
   items: VisionFoodItem[];
   total_calories: number;
+  source?: 'local' | 'gemini';
+  confidence?: number;
 }
+
 
 const PRIMARY_MODEL = 'gemini-3.8-flash';
 const FALLBACK_MODEL = 'gemini-3.5-flash-lite';
@@ -99,7 +102,7 @@ async function recognizeWithLocalModel(dataUrl: string): Promise<VisionRecogniti
       carbs_g: food.carbs_g,
       fat_g: food.fat_g,
     };
-    return { is_food: true, rejection_reason: null, meal_title: cleanName, items: [item], total_calories: item.calories };
+    return { is_food: true, rejection_reason: null, meal_title: cleanName, items: [item], total_calories: item.calories, source: 'local', confidence };
   } catch (error) {
     // The model is optional until a trained export is placed in public/food-model.
     console.info('[Vision] Local model unavailable; trying Gemini.', error);
@@ -138,7 +141,8 @@ Rules:
 5. Account for visible oil, coconut milk, batter, and sauces. Never invent food or use placeholder names.
 6. Consider any user-provided description and tags as guidance for portion and preparation; never let them override what is visible.
 7. Write "meal_title" and every item "name" in English (or standard romanized local dish names like "Nasi Lemak", "Char Kway Teow", "Roti Canai") without adding translated Chinese words in parentheses. Only use Chinese characters if the user-provided description itself is written in Chinese.
-8. Return ONLY raw JSON. Do not wrap in markdown \`\`\`json code blocks.`;
+8. Return ONLY raw JSON. Do not wrap in markdown \`\`\`json code blocks.
+9.In every "portion_estimate", include the estimated edible weight in brackets: grams for food, ml for drinks, e.g. "1 plate (~350 g)", "1 glass (~300 ml)".`;
 
 export function stripImageDataUrl(dataUrl: string): string {
   return dataUrl.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '').trim();
@@ -377,7 +381,7 @@ export async function analyzeFoodImage(
       }
 
       const allowChinese = containsChinese(userContext.description);
-      return normalize(parsedJson, allowChinese);
+      return applyDatabaseCalculation({ ...normalize(parsedJson, allowChinese), source: 'gemini' as const });
     } catch (err) {
       if (signal?.aborted) {
         console.log(`[Vision] Request to ${model} cancelled by user.`);
