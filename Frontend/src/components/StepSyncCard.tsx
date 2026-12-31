@@ -10,6 +10,7 @@ import {
 } from '../services/stepSyncService';
 import { useApp } from '../context/AppContext';
 import { Row, Txt, Card, c } from '../ui';
+import ShortcutBuildSteps from './ShortcutBuildSteps';
 
 // Member 5 · iPhone step sync card on Profile.
 // Shows the private code for the "CalorieSnap Steps" Apple Shortcut.
@@ -154,6 +155,7 @@ export default function StepSyncCard() {
               </Txt>
             </Pressable>
           </Row>
+          <ShortcutBuildSteps />
 
           <Txt s={11} color={c.mute} style={{ marginTop: 10 }}>
             {info.lastSyncedAt
