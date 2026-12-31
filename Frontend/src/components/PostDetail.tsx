@@ -7,6 +7,7 @@ import { postTitle } from './PostGrid';
 import { ProfileLink } from './ProfileViewer';
 import { Avatar, Icon, Pill, Row, Txt, c } from '../ui';
 import { stripTranslatedChinese } from '../utils/textSanitizer';
+import { streakText } from '../utils/streakText';
 
 // SCRUM-82 · One post, full page: author bar, big photo, title, nutrition,
 // tags, date, place, comments, and a like / comment bar pinned at the bottom.
@@ -108,7 +109,7 @@ export default function PostDetail({
             <Row style={{ gap: 4 }}>
               <Icon name="flame" size={11} color={c.mute} />
               <Txt s={11} color={c.mute} numberOfLines={1}>
-                {post.author_streak}-day streak{post.is_squadmate ? ' · squad' : ''}
+                {streakText(post.author_streak, post.is_me)}{post.is_squadmate ? ' · squad' : ''}
               </Txt>
             </Row>
           </View>

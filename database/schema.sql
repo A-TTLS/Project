@@ -36,7 +36,7 @@ CREATE TABLE public.profiles (
   full_name TEXT,
   username TEXT UNIQUE,
   avatar_url TEXT,
-  bio TEXT DEFAULT 'Uni life, good food & little wins',
+  bio TEXT, -- empty until the user writes one (member3_empty_bio_default.sql)
   gender TEXT CHECK (gender IN ('Female', 'Male', 'Other')),
   age INT CHECK (age > 0 AND age < 120),
   height_cm NUMERIC(5, 2),

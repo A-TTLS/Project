@@ -27,6 +27,7 @@ import {
 } from '../ui';
 import StreakCard from '@/components/StreakCard';
 import StepSyncCard from '@/components/StepSyncCard';
+import { streakText } from '../utils/streakText';
 
 interface ProfileScreenProps {
   onNavigate: (screen: string) => void;
@@ -34,7 +35,7 @@ interface ProfileScreenProps {
 }
 
 export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenProps) {
-  const { openConnections } = useProfileViewer();
+  const { openConnections, openProfile } = useProfileViewer();
   const {
     userId,
     userName,
@@ -45,7 +46,6 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
     snapPoints,
     followersCount,
     followingCount,
-    groupsCount,
     currentWeight,
     targetWeight,
     weightHistory,
@@ -138,7 +138,7 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
     }
   };
 
-  // Edit Profile Form State - starts empty for clean user inputs
+  // Edit Profile Form State - filled with the current values when the form opens
   const [editName, setEditName] = useState('');
   const [editHandle, setEditHandle] = useState('');
   const [editBio, setEditBio] = useState('');
@@ -193,11 +193,11 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
   const [deleteError, setDeleteError] = useState('');
 
   const openEditModal = () => {
-    setEditName('');
-    setEditHandle('');
-    setEditBio('');
-    setEditCurrentWeight('');
-    setEditTarget('');
+    setEditName(userName);
+    setEditHandle(userHandle);
+    setEditBio(userBio);
+    setEditCurrentWeight(currentWeight ? String(currentWeight) : '');
+    setEditTarget(targetWeight ? String(targetWeight) : '');
     setIsEditing(true);
   };
 
@@ -205,7 +205,8 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
     await updateProfile({
       name: editName.trim() ? editName.trim() : userName,
       username: editHandle.trim() ? (editHandle.trim().startsWith('@') ? editHandle.trim() : `@${editHandle.trim()}`) : userHandle,
-      bio: editBio.trim() ? editBio.trim() : userBio,
+      // An empty bio is allowed: clearing the box removes it.
+      bio: editBio.trim(),
       currentWeight: parseFloat(editCurrentWeight) || currentWeight,
       targetWeight: parseFloat(editTarget) || targetWeight,
     });
@@ -317,13 +318,17 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
         <Txt s={22} w="800" style={{ marginTop: 12 }}>{userName}</Txt>
         <Txt s={13} color={c.mute} style={{ marginTop: 2 }}>{userHandle}</Txt>
         
-        <Txt s={13} style={{ marginVertical: 8, textAlign: 'center', maxWidth: 300, lineHeight: 18 }} color="#4A5568">
-          {userBio}
-        </Txt>
+        {userBio.trim() ? (
+          <Txt s={13} style={{ marginVertical: 8, textAlign: 'center', maxWidth: 300, lineHeight: 18 }} color="#4A5568">
+            {userBio}
+          </Txt>
+        ) : (
+          <View style={{ height: 8 }} />
+        )}
 
         <Row style={{ gap: 8, marginTop: 4, flexWrap: 'wrap', justifyContent: 'center' }}>
           <Pill active bg={c.yellow} icon="flame" onPress={() => onNavigate('Rewards')}>
-            {shownStreak}-day streak
+            {streakText(shownStreak, true)}
           </Pill>
           <Pill bg={c.blue} icon="gift" onPress={() => onNavigate('Rewards')}>
             {shownPoints.toLocaleString()} SnapPoints
@@ -333,11 +338,12 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
         {/* Social Network Counters */}
         <Row style={{ width: '100%', justifyContent: 'space-around', marginTop: 18, paddingTop: 14, borderTopWidth: 1, borderColor: c.line }}>
           {([
+            // Same three numbers as on other people's profiles; Posts opens your own grid.
+            [live ? String(live.posts) : '–', live?.posts === 1 ? 'Post' : 'Posts', () => (userId ? openProfile(userId) : onNavigate('Social'))],
             [String(live?.followers ?? followersCount), 'Followers', () => (userId ? openConnections(userId, 'followers', userName) : onNavigate('Social'))],
             [String(live?.following ?? followingCount), 'Following', () => (userId ? openConnections(userId, 'following', userName) : onNavigate('Social'))],
-            [String(live?.circles ?? groupsCount), 'Circles', () => onNavigate('Social · Groups')],
           ] as [string, string, () => void][]).map(([n, l, open]) => (
-            // SCRUM-79: Followers / Following open the list of people; Circles opens Groups.
+            // SCRUM-79: Followers / Following open the list of people.
             <Pressable key={l} onPress={open} accessibilityRole="button" accessibilityLabel={`${n} ${l}`} style={{ alignItems: 'center', minWidth: 72, minHeight: 44, justifyContent: 'center', cursor: 'pointer' } as any}>
               <Txt s={18} w="800">{n}</Txt>
               <Txt s={11} color={c.mute}>{l}</Txt>
@@ -500,7 +506,7 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
                 <TextInput
                   value={editName}
                   onChangeText={setEditName}
-                  placeholder={userName || "Your full name"}
+                  placeholder="Your full name"
                   placeholderTextColor="#94A3B8"
                   style={{ borderWidth: 1, borderColor: c.line, borderRadius: 12, padding: 10, fontSize: 14, color: '#1E293B' }}
                 />
@@ -511,7 +517,7 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
                 <TextInput
                   value={editHandle}
                   onChangeText={setEditHandle}
-                  placeholder={userHandle || "@username"}
+                  placeholder="@username"
                   placeholderTextColor="#94A3B8"
                   style={{ borderWidth: 1, borderColor: c.line, borderRadius: 12, padding: 10, fontSize: 14, color: '#1E293B' }}
                 />
@@ -528,7 +534,7 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
                   maxLength={140}
                   multiline
                   numberOfLines={3}
-                  placeholder={userBio || "Tell your squad a little about you..."}
+                  placeholder="Tell your squad a little about you..."
                   placeholderTextColor="#94A3B8"
                   style={{ borderWidth: 1, borderColor: c.line, borderRadius: 12, padding: 10, fontSize: 14, minHeight: 64, color: '#1E293B' }}
                 />
@@ -541,7 +547,7 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
                     value={editCurrentWeight}
                     onChangeText={setEditCurrentWeight}
                     inputMode="decimal"
-                    placeholder={`Current: ${currentWeight || 60} kg`}
+                    placeholder="e.g. 60"
                     placeholderTextColor="#94A3B8"
                     style={{ borderWidth: 1, borderColor: c.line, borderRadius: 12, padding: 10, fontSize: 14, color: '#1E293B', minWidth: 0, width: '100%' }}
                   />
@@ -552,7 +558,7 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
                     value={editTarget}
                     onChangeText={setEditTarget}
                     inputMode="decimal"
-                    placeholder={`Target: ${targetWeight || 55} kg`}
+                    placeholder="e.g. 55"
                     placeholderTextColor="#94A3B8"
                     style={{ borderWidth: 1, borderColor: c.line, borderRadius: 12, padding: 10, fontSize: 14, color: '#1E293B', minWidth: 0, width: '100%' }}
                   />
@@ -571,7 +577,7 @@ export default function ProfileScreen({ onNavigate, onLogOut }: ProfileScreenPro
               </Pressable>
 
               <Btn bg={c.yellow} onPress={handleSaveProfile} style={{ marginTop: 12, height: 46 }}>
-                Save Changes to Supabase
+                Save changes
               </Btn>
             </ScrollView>
           </View>

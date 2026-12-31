@@ -72,7 +72,43 @@ export async function getFeed(tab: FeedTab, search = '', filter: FeedFilter = 'a
 export async function getPeopleToday(): Promise<PersonToday[]> {
   const { data, error } = await supabase.rpc('my_people_today');
   if (error) throw error;
-  return (data ?? []) as PersonToday[];
+  return withDistinctNames((data ?? []) as PersonToday[]);
+}
+
+/**
+ * my_people_today() gives first names only, so two people called "Tey" look the same.
+ * When a first name repeats, add the next initial ("Tey X.") or fall back to the username.
+ */
+async function withDistinctNames(people: PersonToday[]): Promise<PersonToday[]> {
+  const others = people.filter((p) => !p.is_me);
+  const count = new Map<string, number>();
+  for (const p of others) count.set(p.name.toLowerCase(), (count.get(p.name.toLowerCase()) ?? 0) + 1);
+  const repeated = others.filter((p) => (count.get(p.name.toLowerCase()) ?? 0) > 1);
+  if (repeated.length === 0) return people;
+
+  const { data } = await supabase
+    .from('profiles')
+    .select('id, full_name, username')
+    .in('id', repeated.map((p) => p.user_id));
+  const byId = new Map((data ?? []).map((r: { id: string; full_name: string | null; username: string | null }) => [r.id, r]));
+
+  const labels = new Map<string, string>();
+  for (const p of repeated) {
+    const row = byId.get(p.user_id);
+    const words = (row?.full_name ?? '').trim().split(/\s+/).filter(Boolean);
+    const user = row?.username?.replace(/^@/, '');
+    labels.set(p.user_id, words.length > 1 ? `${words[0]} ${words[1].charAt(0).toUpperCase()}.` : user ? `@${user}` : p.name);
+  }
+  // Still the same (e.g. two people with no surname): use the username where there is one.
+  const seen = new Map<string, number>();
+  for (const label of labels.values()) seen.set(label, (seen.get(label) ?? 0) + 1);
+  for (const p of repeated) {
+    const label = labels.get(p.user_id)!;
+    const user = byId.get(p.user_id)?.username?.replace(/^@/, '');
+    if ((seen.get(label) ?? 0) > 1 && user) labels.set(p.user_id, `@${user}`);
+  }
+
+  return people.map((p) => (labels.has(p.user_id) ? { ...p, name: labels.get(p.user_id)! } : p));
 }
 
 export async function setLike(postId: string, like: boolean): Promise<void> {
@@ -166,7 +202,7 @@ export async function shareDayCard(caption: string, visibility: Visibility, card
 export interface ProfileStats {
   followers: number;
   following: number;
-  circles: number;
+  posts: number;
   snapPoints: number;
   streakDays: number;
 }
@@ -176,21 +212,21 @@ export async function getProfileStats(): Promise<ProfileStats | null> {
   const userId = await currentUserId();
   if (!userId) return null;
 
-  const count = (table: 'follows' | 'group_members', column: string) =>
+  const count = (table: 'follows' | 'social_posts', column: string) =>
     supabase.from(table).select('*', { count: 'exact', head: true }).eq(column, userId);
 
-  const [followers, following, circles, profile] = await Promise.all([
+  const [followers, following, posts, profile] = await Promise.all([
     count('follows', 'following_id'),
     count('follows', 'follower_id'),
-    count('group_members', 'user_id'),
+    count('social_posts', 'user_id'),
     supabase.from('profiles').select('snap_points, streak_days').eq('id', userId).single(),
   ]);
-  for (const r of [followers, following, circles, profile]) if (r.error) throw r.error;
+  for (const r of [followers, following, posts, profile]) if (r.error) throw r.error;
 
   return {
     followers: followers.count ?? 0,
     following: following.count ?? 0,
-    circles: circles.count ?? 0,
+    posts: posts.count ?? 0,
     snapPoints: profile.data?.snap_points ?? 0,
     streakDays: profile.data?.streak_days ?? 0,
   };
