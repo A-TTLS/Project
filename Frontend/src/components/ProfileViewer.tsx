@@ -7,6 +7,7 @@ import { getConnections, getPublicProfile, getUserPosts, type Direction, type Pe
 import PostDetail from './PostDetail';
 import { MasonryGrid, PostGridTile } from './PostGrid';
 import { Avatar, Btn, Card, Icon, Pill, Row, Txt, c } from '../ui';
+import { streakText } from '../utils/streakText';
 
 // SCRUM-79 · Visit Profile.
 // Tap a name or photo anywhere in Social (posts, progress rings, squad board) or
@@ -232,7 +233,7 @@ function ProfilePage({ id, onBack, onClose, onChanged }: { id: string; onBack: (
               <Txt s={20} w="800" numberOfLines={1}>{person.name}</Txt>
               {person.username ? <Txt s={13} color={c.mute} numberOfLines={1}>{handle(person.username)}</Txt> : null}
               <Row style={{ gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-                <Badge icon="flame" bg={c.yellow}>{person.streak}-day streak</Badge>
+                <Badge icon="flame" bg={c.yellow}>{streakText(person.streak, person.isMe)}</Badge>
                 {person.isSquadmate ? <Badge icon="users" bg={c.green}>Squad</Badge> : null}
                 {person.followsMe && !person.isMe ? <Badge bg={c.card}>Follows you</Badge> : null}
               </Row>

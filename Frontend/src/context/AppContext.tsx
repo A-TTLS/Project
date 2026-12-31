@@ -309,9 +309,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     initialCache.username || '@user'
   );
   const [userBio, setUserBio] = useState<string>(
-    initialCache.bio || 'Uni life, good food & little wins'
+    initialCache.bio || ''
   );
-  const [streakDays, setStreakDays] = useState<number>(initialCache.streak_days ?? 1);
+  const [streakDays, setStreakDays] = useState<number>(initialCache.streak_days ?? 0);
   const [snapPoints, setSnapPoints] = useState<number>(initialCache.snap_points ?? 100);
   const [followersCount, setFollowersCount] = useState(0);
   const [followingCount, setFollowingCount] = useState(0);
@@ -545,6 +545,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setUserName(metaFullName);
       setUserHandle(metaUsername.startsWith('@') ? metaUsername : `@${metaUsername}`);
 
+      // Stored streaks only change when a meal is added or removed, so a streak
+      // that broke since then still shows its old number. Recalculate stale ones
+      // first (database/member3_refresh_streaks.sql). If that SQL has not been
+      // run yet, the call fails quietly and the stored number is used as before.
+      try {
+        await supabase.rpc('refresh_streaks');
+      } catch {
+        /* keep loading */
+      }
+
       // 1. Fetch user profile from database
       const { data: profile } = await supabase
         .from('profiles')
@@ -565,7 +575,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           const raw = profile.username.startsWith('@') ? profile.username : `@${profile.username}`;
           setUserHandle(raw);
         }
-        if (profile.bio) setUserBio(profile.bio);
+        setUserBio(profile.bio ?? '');
         if (profile.streak_days !== undefined && profile.streak_days !== null) setStreakDays(profile.streak_days);
         if (profile.snap_points !== undefined && profile.snap_points !== null) setSnapPoints(profile.snap_points);
         if (profile.height_cm) setUserHeightCm(Number(profile.height_cm));
@@ -624,7 +634,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           email: user.email,
           full_name: metaFullName,
           username: metaUsername.startsWith('@') ? metaUsername : `@${metaUsername}`,
-          bio: 'Uni life, good food & little wins',
+          bio: null,
           daily_calorie_target: 1850,
           streak_days: 1,
           snap_points: 100,
@@ -1588,7 +1598,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setUserEmail('');
     setUserName('CalorieSnap User');
     setUserHandle('@user');
-    setUserBio('Uni life, good food & little wins');
+    setUserBio('');
     setTodayMeals([]);
     setWeightHistory([]);
     setCapturedMeal(null);

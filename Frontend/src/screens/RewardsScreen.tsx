@@ -17,6 +17,7 @@ import {
   c,
   ModalOverlay,
 } from '../ui';
+import { streakText } from '../utils/streakText';
 
 interface RewardsScreenProps {
   onNavigate: (screen: string) => void;
@@ -488,7 +489,7 @@ export default function RewardsScreen({ onNavigate }: RewardsScreenProps) {
             </Txt>
             <Row style={{ alignItems: 'center', gap: 6, marginBottom: 14 }}>
               <Icon name="flame" size={14} color={c.ink} />
-              <Txt s={12}>{streakDays}-day streak</Txt>
+              <Txt s={12}>{streakText(streakDays, true)}</Txt>
             </Row>
 
             <Btn bg={c.card} onPress={() => setShowWallet(true)}>

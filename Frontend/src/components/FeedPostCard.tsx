@@ -4,6 +4,7 @@ import type { FeedPost, Visibility } from '../services/socialService';
 import { ProfileLink } from './ProfileViewer';
 import { stripTranslatedChinese } from '../utils/textSanitizer';
 import { Row, Txt, Avatar, Pill, Card, c, Icon } from '../ui';
+import { streakText } from '../utils/streakText';
 
 // Member 5 · One post in the Following or Discover feed (SCRUM-64).
 // Authors also get the "who can see this" switch (SCRUM-27).
@@ -271,7 +272,7 @@ export default function FeedPostCard({ post, onLike, onComment, onFollow, onVisi
         </Pressable>
         <Row style={{ alignItems: 'center', gap: 4 }}>
           <Icon name="flame" size={13} color={c.mute} />
-          <Txt s={12} color={c.mute}>{post.author_streak}-day streak</Txt>
+          <Txt s={12} color={c.mute}>{streakText(post.author_streak, post.is_me)}</Txt>
         </Row>
       </Row>
       {displayCaption ? <Txt s={13} style={{ marginVertical: 8 }}>{displayCaption}</Txt> : null}

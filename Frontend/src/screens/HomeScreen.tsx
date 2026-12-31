@@ -32,6 +32,7 @@ import QuickRelog from '../components/QuickRelog';
 import { TargetsModal } from '../components/TargetsModal';
 import { useQuickRelog } from '../hooks/useQuickRelog';
 import { AnimatedScaleIcon, AnimatedWorkoutIcon } from '../components/AnimatedIcons';
+import { streakText } from '../utils/streakText';
 
 interface HomeScreenProps {
   onNavigate: (screen: string) => void;
@@ -826,7 +827,7 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
       <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
         <Row style={{ gap: 8, flexShrink: 0 }}>
           <Pill active bg={c.yellow} icon="flame" onPress={() => onNavigate('Rewards')}>
-            {streakDays}-day streak
+            {streakText(streakDays, true)}
           </Pill>
           <Pill bg={c.blue} icon="gift" onPress={() => onNavigate('Rewards')}>
             {snapPoints.toLocaleString()} SnapPoints

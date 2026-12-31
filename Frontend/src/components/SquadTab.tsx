@@ -6,6 +6,7 @@ import { useSquad } from '../hooks/useSquad';
 import { CHEER_EMOJIS, slotPhoto, type BoardMember, type CheerCount, type CheerEmoji, type MealSlot, type SquadRole } from '../services/squadService';
 import { ProfileLink } from './ProfileViewer';
 import { Title, Row, Txt, Avatar, Ring, IconBox, Pill, Card, Btn, c, Icon } from '../ui';
+import { streakText } from '../utils/streakText';
 
 // Member 5 · Roomie Diet Squad (Social → Groups tab).
 // Signed in: real squads from Supabase. Signed out: the original demo board.
@@ -351,7 +352,7 @@ function BoardRow({
             <Row style={{ alignItems: 'center', gap: 3, marginTop: 1 }}>
               <Icon name="flame" size={11} color={member.streak_days > 0 ? '#E07A2E' : c.mute} />
               <Txt s={11} color={c.mute}>
-                {member.streak_days} {member.streak_days === 1 ? 'day' : 'days'} streak
+                {streakText(member.streak_days, member.is_me)}
               </Txt>
             </Row>
           </View>
