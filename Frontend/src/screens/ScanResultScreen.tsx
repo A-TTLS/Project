@@ -13,6 +13,8 @@ import {
   type MealNutritionInput,
 } from '../services/healthAdviceService';
 import { HealthinessScale } from '../components/HealthinessScale';
+import { AiTrustPanel } from '../components/scanner/AiTrustPanel';
+import { getMealCalc, type NutritionValues, type TrustItem } from '../services/aiTrustService';
 
 interface ScanResultScreenProps {
   onNavigate: (screen: string) => void;
@@ -437,6 +439,45 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
       setCalorieInput(String(Math.round(val)));
     }
   };
+
+  // SCRUM-91: replace the 1x values (database value or macro-consistent kcal).
+  const handleApplyNutrition = (values: NutritionValues) => {
+    const mult = PORTIONS[portionIndex]?.mult ?? 1;
+    setBaseKcal(values.calories);
+    setBaseProtein(values.protein_g);
+    setBaseCarbs(values.carbs_g);
+    setBaseFat(values.fat_g);
+    setCalorieInput(String(Math.round(values.calories * mult)));
+    showToast('Updated. You can still edit the number.');
+  };
+
+  const trustItems: TrustItem[] = useMemo(() => {
+    const items = visionResult?.is_food ? visionResult.items : [];
+    if (selectedItemIndex === 0) return items;
+    return activeItem ? [activeItem] : [];
+  }, [visionResult, selectedItemIndex, activeItem]);
+
+  // Hybrid calculation details (which items came from the database) for the current choice.
+  const trustCalc = useMemo(() => {
+    const calc = getMealCalc(visionResult);
+    const items = visionResult?.is_food ? visionResult.items : [];
+    if (!calc || calc.items.length !== items.length) return null;
+    const indexes = selectedItemIndex === 0 ? items.map((_, i) => i) : [selectedItemIndex - 1];
+    const picked = indexes.map((i) => calc.items[i]).filter(Boolean);
+    if (!picked.length) return null;
+    const total = indexes.reduce((sum, i) => sum + (items[i]?.calories || 0), 0);
+    const fromDb = indexes.reduce((sum, i) => sum + (calc.items[i]?.method === 'database' ? items[i]?.calories || 0 : 0), 0);
+    return {
+      items: picked,
+      dbShare: total > 0 ? fromDb / total : 0,
+      aiTotal: picked.reduce((sum, item) => sum + item.ai.calories, 0),
+    };
+  }, [visionResult, selectedItemIndex]);
+
+  const trustValues: NutritionValues = useMemo(
+    () => ({ calories: baseKcal, protein_g: baseProtein, carbs_g: baseCarbs, fat_g: baseFat }),
+    [baseKcal, baseProtein, baseCarbs, baseFat],
+  );
 
   const currentMult = PORTIONS[portionIndex]?.mult ?? 1;
   const currentKcal = Math.max(0, parseInt(calorieInput, 10) || Math.round(baseKcal * currentMult));
@@ -1243,6 +1284,23 @@ export default function ScanResultScreen({ onNavigate }: ScanResultScreenProps) 
               </div>
             )}
           </div>
+
+          {/* ─── SCRUM-91: Why you can trust this estimate ─── */}
+          {!editingMeal && visionResult?.is_food && activeItem && trustItems.length > 0 && (
+            <AiTrustPanel
+              source={visionResult.source ?? 'unknown'}
+              confidence={visionResult.confidence ?? null}
+              items={trustItems}
+              values={trustValues}
+              multiplier={currentMult}
+              portionLabel={PORTIONS[portionIndex]?.label ?? '1x'}
+              portionEstimate={activeItem.portion_estimate}
+              cookingMethod={activeItem.cooking_method}
+              sauce={activeItem.sauce_or_gravy}
+              onApply={handleApplyNutrition}
+              calc={trustCalc}
+            />
+          )}
 
           {/* ─── Macro Breakdown (3 Pastel Cards with Animated Goal Progress Bars) ─── */}
           <div className="scan-enter" style={{ animationDelay: '200ms', minWidth: 0 }}>

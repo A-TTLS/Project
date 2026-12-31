@@ -1,0 +1,457 @@
+[
+ {
+  "id": "xt_mee_siam",
+  "name": "Mee Siam",
+  "aliases": [
+   "mee siam"
+  ],
+  "calories": 694,
+  "protein_g": 28,
+  "carbs_g": 92,
+  "fat_g": 24,
+  "serving_size": "1 serving (655g)",
+  "category": "Malay",
+  "ref": "SingHealth HealthXchange / KKH: https://www.healthxchange.sg/food-nutrition/food-tips/best-worst-singapore-hawker-malay-breakfast-foods-nasi-lemak-mee-siam-soto"
+ },
+ {
+  "id": "xt_mee_soto",
+  "name": "Mee Soto",
+  "aliases": [
+   "mee soto",
+   "soto mee"
+  ],
+  "calories": 433,
+  "protein_g": 19,
+  "carbs_g": 60,
+  "fat_g": 13,
+  "serving_size": "1 serving (541g)",
+  "category": "Malay",
+  "ref": "SingHealth HealthXchange / KKH: https://www.healthxchange.sg/food-nutrition/food-tips/best-worst-singapore-hawker-malay-breakfast-foods-nasi-lemak-mee-siam-soto"
+ },
+ {
+  "id": "xt_soto_beehoon",
+  "name": "Soto Beehoon",
+  "aliases": [
+   "bihun soto",
+   "meehoon soto",
+   "beehoon soto",
+   "soto ayam"
+  ],
+  "calories": 359,
+  "protein_g": 20,
+  "carbs_g": 31,
+  "fat_g": 17,
+  "serving_size": "1 serving (902g)",
+  "category": "Malay",
+  "ref": "SingHealth HealthXchange / KKH: https://www.healthxchange.sg/food-nutrition/food-tips/best-worst-singapore-hawker-malay-breakfast-foods-nasi-lemak-mee-siam-soto"
+ },
+ {
+  "id": "xt_pisang_goreng",
+  "name": "Pisang Goreng (Banana Fritter)",
+  "aliases": [
+   "pisang goreng",
+   "banana fritter",
+   "goreng pisang"
+  ],
+  "calories": 197,
+  "protein_g": 1,
+  "carbs_g": 36,
+  "fat_g": 5,
+  "serving_size": "1 serving (65g)",
+  "category": "Snack",
+  "ref": "SingHealth HealthXchange / KKH: https://www.healthxchange.sg/food-nutrition/food-tips/best-worst-singapore-hawker-malay-breakfast-foods-nasi-lemak-mee-siam-soto"
+ },
+ {
+  "id": "xt_beef_rendang",
+  "name": "Beef Rendang",
+  "aliases": [
+   "rendang daging",
+   "rendang",
+   "daging rendang"
+  ],
+  "calories": 208,
+  "protein_g": 24,
+  "carbs_g": 1,
+  "fat_g": 12,
+  "serving_size": "1 serving (93g)",
+  "category": "Malay",
+  "ref": "SingHealth HealthXchange / KKH Dept of Nutrition & Dietetics: https://www.healthxchange.sg/food-nutrition/food-tips/best-worst-singapore-hawker-malay-foods-biryani-rendang-lemak-cili-padi"
+ },
+ {
+  "id": "xt_ayam_goreng_kkh",
+  "name": "Ayam Goreng (1 piece)",
+  "aliases": [
+   "fried chicken piece"
+  ],
+  "calories": 141,
+  "protein_g": 16,
+  "carbs_g": 0,
+  "fat_g": 9,
+  "serving_size": "1 serving (80g)",
+  "category": "Malay",
+  "ref": "SingHealth HealthXchange / KKH Dept of Nutrition & Dietetics: https://www.healthxchange.sg/food-nutrition/food-tips/best-worst-singapore-hawker-malay-foods-biryani-rendang-lemak-cili-padi"
+ },
+ {
+  "id": "xt_lemak_cili_padi",
+  "name": "Ayam Masak Lemak Cili Padi",
+  "aliases": [
+   "ayam masak lemak",
+   "lemak cili padi",
+   "chicken in coconut chilli gravy"
+  ],
+  "calories": 342,
+  "protein_g": 21,
+  "carbs_g": 2,
+  "fat_g": 28,
+  "serving_size": "1 serving (293g)",
+  "category": "Malay",
+  "ref": "SingHealth HealthXchange / KKH Dept of Nutrition & Dietetics: https://www.healthxchange.sg/food-nutrition/food-tips/best-worst-singapore-hawker-malay-foods-biryani-rendang-lemak-cili-padi"
+ },
+ {
+  "id": "xt_nasi_goreng",
+  "name": "Nasi Goreng (Fried Rice)",
+  "aliases": [
+   "nasi goreng",
+   "fried rice"
+  ],
+  "calories": 742,
+  "protein_g": 21,
+  "carbs_g": 103,
+  "fat_g": 27,
+  "serving_size": "1 serving (377g)",
+  "category": "Malay",
+  "ref": "SingHealth HealthXchange / KKH Dept of Nutrition & Dietetics: https://www.healthxchange.sg/food-nutrition/food-tips/best-worst-singapore-hawker-malay-foods-biryani-rendang-lemak-cili-padi"
+ },
+ {
+  "id": "xt_indian_rojak",
+  "name": "Indian Rojak",
+  "aliases": [
+   "rojak mamak",
+   "pasembur"
+  ],
+  "calories": 299,
+  "protein_g": 11,
+  "carbs_g": 25,
+  "fat_g": 17,
+  "serving_size": "1 serving (116g)",
+  "category": "Indian",
+  "ref": "SingHealth HealthXchange / KKH: https://www.healthxchange.sg/food-nutrition/food-tips/best-worst-singapore-hawker-indian-noodles-rice-dishes-mutton-dum-biryani-indian-rojak"
+ },
+ {
+  "id": "xt_samosa",
+  "name": "Vegetable Samosa",
+  "aliases": [
+   "samosa"
+  ],
+  "calories": 206,
+  "protein_g": 4,
+  "carbs_g": 22,
+  "fat_g": 11,
+  "serving_size": "1 serving (68g)",
+  "category": "Indian",
+  "ref": "SingHealth HealthXchange / KKH: https://www.healthxchange.sg/food-nutrition/food-tips/best-worst-singapore-hawker-indian-noodles-rice-dishes-mutton-dum-biryani-indian-rojak"
+ },
+ {
+  "id": "xt_chana",
+  "name": "Chickpeas in Curry",
+  "aliases": [
+   "chana masala",
+   "kari kacang kuda",
+   "chickpea curry"
+  ],
+  "calories": 305,
+  "protein_g": 18,
+  "carbs_g": 23,
+  "fat_g": 15,
+  "serving_size": "1 serving (253g)",
+  "category": "Indian",
+  "ref": "SingHealth HealthXchange / KKH: https://www.healthxchange.sg/food-nutrition/food-tips/best-worst-singapore-hawker-indian-noodles-rice-dishes-mutton-dum-biryani-indian-rojak"
+ },
+ {
+  "id": "xt_chapati",
+  "name": "Chapati",
+  "aliases": [
+   "capati",
+   "chapatti"
+  ],
+  "calories": 187,
+  "protein_g": 4,
+  "carbs_g": 28,
+  "fat_g": 7,
+  "serving_size": "1 serving (60g)",
+  "category": "Indian",
+  "ref": "SingHealth HealthXchange / KKH: https://www.healthxchange.sg/food-nutrition/food-tips/best-worst-singapore-hawker-indian-breads-prata-mutton-murtabak"
+ },
+ {
+  "id": "xt_naan",
+  "name": "Naan Bread",
+  "aliases": [
+   "naan",
+   "nan bread",
+   "garlic naan"
+  ],
+  "calories": 357,
+  "protein_g": 11,
+  "carbs_g": 57,
+  "fat_g": 9,
+  "serving_size": "1 serving (131g)",
+  "category": "Indian",
+  "ref": "SingHealth HealthXchange / KKH: https://www.healthxchange.sg/food-nutrition/food-tips/best-worst-singapore-hawker-indian-breads-prata-mutton-murtabak"
+ },
+ {
+  "id": "xt_roti_john",
+  "name": "Roti John",
+  "aliases": [
+   "roti john"
+  ],
+  "calories": 721,
+  "protein_g": 25,
+  "carbs_g": 77,
+  "fat_g": 35,
+  "serving_size": "1 serving (253g)",
+  "category": "Malay",
+  "ref": "SingHealth HealthXchange / KKH: https://www.healthxchange.sg/food-nutrition/food-tips/best-worst-singapore-hawker-indian-breads-prata-mutton-murtabak"
+ },
+ {
+  "id": "xt_char_siew_rice",
+  "name": "Char Siew Rice",
+  "aliases": [
+   "char siu rice",
+   "nasi char siew",
+   "bbq pork rice"
+  ],
+  "calories": 605,
+  "protein_g": 24,
+  "carbs_g": 91,
+  "fat_g": 16,
+  "serving_size": "1 serving (327g)",
+  "category": "Chinese",
+  "ref": "SingHealth HealthXchange / KKH: https://www.healthxchange.sg/food-nutrition/food-tips/best-worst-singapore-hawker-chinese-food-duck-rice-fishball-noodle"
+ },
+ {
+  "id": "xt_roast_chicken_rice",
+  "name": "Roasted Chicken Rice",
+  "aliases": [
+   "roast chicken rice",
+   "nasi ayam panggang"
+  ],
+  "calories": 607,
+  "protein_g": 25,
+  "carbs_g": 75,
+  "fat_g": 23,
+  "serving_size": "1 serving (382g)",
+  "category": "Chinese",
+  "ref": "SingHealth HealthXchange / KKH: https://www.healthxchange.sg/food-nutrition/food-tips/best-worst-singapore-hawker-chinese-food-duck-rice-fishball-noodle"
+ },
+ {
+  "id": "xt_duck_rice",
+  "name": "Roasted Duck Rice",
+  "aliases": [
+   "duck rice",
+   "roast duck rice",
+   "nasi itik"
+  ],
+  "calories": 673,
+  "protein_g": 24,
+  "carbs_g": 99,
+  "fat_g": 20,
+  "serving_size": "1 serving (410g)",
+  "category": "Chinese",
+  "ref": "SingHealth HealthXchange / KKH: https://www.healthxchange.sg/food-nutrition/food-tips/best-worst-singapore-hawker-chinese-food-duck-rice-fishball-noodle"
+ },
+ {
+  "id": "xt_fishball_dry",
+  "name": "Fishball Noodle (Dry)",
+  "aliases": [
+   "fishball noodle",
+   "fish ball noodle dry",
+   "fishball mee dry"
+  ],
+  "calories": 370,
+  "protein_g": 19,
+  "carbs_g": 55,
+  "fat_g": 8,
+  "serving_size": "1 serving (327g)",
+  "category": "Chinese",
+  "ref": "SingHealth HealthXchange / KKH: https://www.healthxchange.sg/food-nutrition/food-tips/best-worst-singapore-hawker-chinese-food-duck-rice-fishball-noodle"
+ },
+ {
+  "id": "xt_fishball_soup",
+  "name": "Fishball Noodle Soup",
+  "aliases": [
+   "fishball noodle soup",
+   "fish ball noodle soup",
+   "fishball mee soup"
+  ],
+  "calories": 551,
+  "protein_g": 30,
+  "carbs_g": 88,
+  "fat_g": 10,
+  "serving_size": "1 serving (798g)",
+  "category": "Chinese",
+  "ref": "SingHealth HealthXchange / KKH: https://www.healthxchange.sg/food-nutrition/food-tips/best-worst-singapore-hawker-chinese-food-duck-rice-fishball-noodle"
+ },
+ {
+  "id": "xt_herbal_chicken_soup",
+  "name": "Chicken Soup with Chinese Herbs",
+  "aliases": [
+   "herbal chicken soup",
+   "sup ayam herba"
+  ],
+  "calories": 145,
+  "protein_g": 24,
+  "carbs_g": 1,
+  "fat_g": 5,
+  "serving_size": "1 serving (534g)",
+  "category": "Chinese",
+  "ref": "SingHealth HealthXchange / KKH: https://www.healthxchange.sg/food-nutrition/food-tips/best-worst-singapore-hawker-chinese-food-duck-rice-fishball-noodle"
+ },
+ {
+  "id": "xt_ice_kacang",
+  "name": "Ice Kacang (ABC)",
+  "aliases": [
+   "ais kacang",
+   "ice kachang",
+   "abc",
+   "air batu campur"
+  ],
+  "calories": 255,
+  "protein_g": 4,
+  "carbs_g": 57,
+  "fat_g": 1,
+  "serving_size": "1 serving (500g)",
+  "category": "Dessert",
+  "ref": "Ladyironchef (2014) citing Health Promotion Board Singapore: https://ladyironchef.com/2014/10/singapore-healthy-hawker-food",
+  "note": "Protein not published; 4 g derived from energy balance (255 - 57x4 - 1x9) / 4"
+ },
+ {
+  "id": "xt_fried_egg",
+  "name": "Fried Egg (Telur Mata)",
+  "aliases": [
+   "fried egg",
+   "telur mata",
+   "telur goreng",
+   "sunny side up egg",
+   "sunny side up"
+  ],
+  "calories": 90,
+  "protein_g": 6.3,
+  "carbs_g": 0.4,
+  "fat_g": 6.8,
+  "serving_size": "1 large egg (46g)",
+  "category": "Side",
+  "ref": "USDA FoodData Central #173423 \"Egg, whole, cooked, fried\", scaled from per 100 g; serving weight is a typical household portion"
+ },
+ {
+  "id": "xt_scrambled_egg",
+  "name": "Scrambled Egg",
+  "aliases": [
+   "telur hancur",
+   "scrambled eggs"
+  ],
+  "calories": 89,
+  "protein_g": 6.0,
+  "carbs_g": 1.0,
+  "fat_g": 6.6,
+  "serving_size": "1 egg (60g)",
+  "category": "Side",
+  "ref": "USDA FoodData Central #172187 \"Egg, whole, cooked, scrambled\", scaled from per 100 g; serving weight is a typical household portion"
+ },
+ {
+  "id": "xt_cucumber",
+  "name": "Cucumber Slices (Timun)",
+  "aliases": [
+   "cucumber",
+   "timun",
+   "cucumber slices"
+  ],
+  "calories": 4,
+  "protein_g": 0.2,
+  "carbs_g": 1.1,
+  "fat_g": 0.0,
+  "serving_size": "4-5 slices (30g)",
+  "category": "Side",
+  "ref": "USDA FoodData Central #168409 \"Cucumber, with peel, raw\", scaled from per 100 g; serving weight is a typical household portion"
+ },
+ {
+  "id": "xt_peanuts",
+  "name": "Roasted Peanuts (Kacang)",
+  "aliases": [
+   "peanuts",
+   "kacang goreng",
+   "roasted peanuts",
+   "groundnuts"
+  ],
+  "calories": 90,
+  "protein_g": 4.2,
+  "carbs_g": 2.3,
+  "fat_g": 7.9,
+  "serving_size": "1 tbsp heap (15g)",
+  "category": "Side",
+  "ref": "USDA FoodData Central #174261 \"Peanuts, all types, oil-roasted, with salt\", scaled from per 100 g; serving weight is a typical household portion"
+ },
+ {
+  "id": "xt_chicken_curry",
+  "name": "Chicken Curry (Kari Ayam)",
+  "aliases": [
+   "chicken curry",
+   "kari ayam",
+   "curry chicken"
+  ],
+  "calories": 268,
+  "protein_g": 16.2,
+  "carbs_g": 16.2,
+  "fat_g": 16.2,
+  "serving_size": "1 bowl (250g)",
+  "category": "Malay",
+  "ref": "USDA FoodData Central #2706437 \"Chicken curry\", scaled from per 100 g; serving weight is a typical household portion"
+ },
+ {
+  "id": "xt_beef_curry",
+  "name": "Beef Curry (Kari Daging)",
+  "aliases": [
+   "beef curry",
+   "kari daging",
+   "curry beef"
+  ],
+  "calories": 282,
+  "protein_g": 19.0,
+  "carbs_g": 16.2,
+  "fat_g": 16.5,
+  "serving_size": "1 bowl (250g)",
+  "category": "Malay",
+  "ref": "USDA FoodData Central #2706388 \"Beef curry\", scaled from per 100 g; serving weight is a typical household portion"
+ },
+ {
+  "id": "xt_fried_squid",
+  "name": "Fried Squid (Sotong Goreng)",
+  "aliases": [
+   "sotong goreng",
+   "fried squid",
+   "calamari"
+  ],
+  "calories": 175,
+  "protein_g": 17.9,
+  "carbs_g": 7.8,
+  "fat_g": 7.5,
+  "serving_size": "1 small plate (100g)",
+  "category": "Side",
+  "ref": "USDA FoodData Central #171982 \"Mollusks, squid, mixed species, cooked, fried\", scaled from per 100 g; serving weight is a typical household portion"
+ },
+ {
+  "id": "xt_iced_lemon_tea",
+  "name": "Iced Lemon Tea",
+  "aliases": [
+   "ice lemon tea",
+   "lemon tea",
+   "teh limau ais"
+  ],
+  "calories": 117,
+  "protein_g": 0.0,
+  "carbs_g": 29.4,
+  "fat_g": 0.0,
+  "serving_size": "1 glass (300ml)",
+  "category": "Drink",
+  "ref": "USDA FoodData Central #175110 \"Beverages, ARIZONA, tea, ready-to-drink, lemon\", scaled from per 100 g; serving weight is a typical household portion"
+ }
+]
